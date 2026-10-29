@@ -35,3 +35,7 @@ For constrained EAS uploads, skip the temporary Git clone with EAS_NO_VCS and ex
 Pin the EAS package-manager major to the workspace rather than inheriting it from the moving latest image.
 **Why:** New pnpm major versions can change build-script approval behavior and reject the workspace's existing install policy before the app's release hooks execute.
 **How to apply:** Fix the toolchain mismatch without blanket approval of dependency lifecycle scripts or weakening supply-chain settings.
+
+EAS accepting local signing credentials does not establish that the provisioning profile covers the app's entitlements.
+**Why:** Structural credential validation can pass while Xcode later rejects missing Apple Pay, merchant identifier, or Associated Domains permissions.
+**How to apply:** Compare the profile's signed entitlements with the generated app entitlements before claiming signing readiness. Preserve the distribution certificate; obtain approval before replacing a provisioning profile.
