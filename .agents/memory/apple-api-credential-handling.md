@@ -39,3 +39,7 @@ Pin the EAS package-manager major to the workspace rather than inheriting it fro
 EAS accepting local signing credentials does not establish that the provisioning profile covers the app's entitlements.
 **Why:** Structural credential validation can pass while Xcode later rejects missing Apple Pay, merchant identifier, or Associated Domains permissions.
 **How to apply:** Compare the profile's signed entitlements with the generated app entitlements before claiming signing readiness. Preserve the distribution certificate; obtain approval before replacing a provisioning profile.
+
+Apple Pay capability enablement and merchant creation through ASC do not establish the merchant-to-App-ID association.
+**Why:** In October 2026, both operations returned success, but a regenerated profile contained an empty in-app-payments entitlement. The public bundleId merchantIds relationship returned PATH_ERROR, and Apple's documented capability API exposes no merchant linkage.
+**How to apply:** Have the owner associate the merchant in the Developer portal's App ID Apple Pay configuration, then regenerate the profile with the existing certificate. Do not blame key roles without a permission-denied response or retry builds with an empty merchant entitlement.
