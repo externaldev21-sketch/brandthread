@@ -12,13 +12,47 @@ The native app identity and Clerk callback contract are intentionally explicit:
 | Apple entitlement | `com.apple.developer.applesignin: ["Default"]` | `app.json` |
 | Expo Apple capability | `usesAppleSignIn: true` | `app.json` |
 | Native config plugin | `expo-apple-authentication` | `app.json` |
-| iOS build image | `macos-sequoia-15.6-xcode-26.0` | `eas.json` |
+| Minimum iOS | `16.4` | `app.json` and `expo-build-properties` |
+| iOS build image | `latest` | `eas.json` |
 
 `pnpm run verify:app-identity`, `pnpm run verify:apple-auth`, and
 `pnpm run verify:ios-build` run before native prebuild and EAS build install.
-The build image is pinned rather than using `auto`, `latest`, or an Expo SDK
-alias. Expo's build infrastructure lists this image as macOS Sequoia 15.6
-with Xcode 26.0 (17A324), which supplies the iOS 26 SDK.
+The build image uses Expo's current supported `latest` alias.
+
+### iOS 16 compatibility
+
+The owner requires retaining iOS 16 support. Do not raise the deployment target
+to 17 to satisfy Clerk's **optional native UI/client module**. Package autolinking
+excludes `@clerk/expo` on iOS only; the JavaScript Clerk provider, token cache,
+email/password and browser `oauth_apple` / Google flows remain unchanged.
+Clerk uses `requireOptionalNativeModule` when its native bridge is absent.
+Do not register the `@clerk/expo` native config plugin: it raises the target.
+
+`expo-apple-authentication` remains enabled and linked for native Apple
+operations (including account-deletion reauthentication); its pod supports
+iOS 16.4. It is separate from the intentionally excluded `ClerkExpo` pod.
+The last config plugin, `with-ios-auth-compatibility`, validates this contract
+even for direct Expo prebuilds, and aligns Podfile properties and every generated
+Xcode build configuration. Optional extension targets inherit the app minimum.
+
+After prebuild, check `ios/Podfile.properties.json` and all
+`IPHONEOS_DEPLOYMENT_TARGET` entries for 16.4. On the macOS release builder,
+confirm `Podfile.lock` contains `ExpoAppleAuthentication` but not `ClerkExpo`,
+and `ExpoModulesProvider.swift` registers `AppleAuthenticationModule`.
+These checks prove module selection, not a successful binary link or sign-in.
+Before release, archive successfully, inspect the compiled app for the Apple
+module, and exercise the device test matrix below on iOS 16.4 and a current iOS
+version. Do not treat a passing prebuild or browser screenshot as release proof.
+
+On macOS, inspect the signed archive with:
+
+```sh
+pnpm run verify:apple-auth:release /path/to/Brandthread.xcarchive/Products/Applications/Brandthread.app
+```
+
+This fails closed unless the compiled executable includes Apple Authentication,
+the signed app has the entitlement, and the packaged minimum OS is 16.4.
+It does not initiate a build, upload, or release.
 
 ## Build evidence
 

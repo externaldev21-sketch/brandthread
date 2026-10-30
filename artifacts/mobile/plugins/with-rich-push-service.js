@@ -70,7 +70,7 @@ function withRichPushServiceTarget(config) {
         entry.buildSettings.PRODUCT_NAME === `"${EXTENSION_NAME}"`
       ) {
         entry.buildSettings.SWIFT_VERSION = '5.0';
-        entry.buildSettings.IPHONEOS_DEPLOYMENT_TARGET = '15.1';
+        entry.buildSettings.IPHONEOS_DEPLOYMENT_TARGET = cfg.ios.deploymentTarget;
         entry.buildSettings.TARGETED_DEVICE_FAMILY = '"1,2"';
         entry.buildSettings.PRODUCT_BUNDLE_IDENTIFIER = `"${extensionBundleId}"`;
         entry.buildSettings.CODE_SIGN_ENTITLEMENTS = `"${EXTENSION_NAME}/${EXTENSION_NAME}.entitlements"`;

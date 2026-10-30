@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { getIosAuthCompatibilityErrors } = require("./ios-auth-compatibility");
 
 const projectRoot = path.resolve(__dirname, "..");
 const appConfigPath = path.join(projectRoot, "app.json");
@@ -44,7 +45,10 @@ function getAppleAuthErrors(expoConfig) {
 
 function verifyAppleAuth() {
   const appConfig = readJson(appConfigPath);
-  const errors = getAppleAuthErrors(appConfig?.expo);
+  const errors = [
+    ...getAppleAuthErrors(appConfig?.expo),
+    ...getIosAuthCompatibilityErrors(appConfig?.expo, readJson(path.join(projectRoot, "package.json"))),
+  ];
   if (errors.length > 0) {
     console.error([
       "Apple sign-in configuration verification failed:",

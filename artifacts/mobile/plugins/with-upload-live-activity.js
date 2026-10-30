@@ -39,7 +39,7 @@ const {
  *         doc comment) — never move it without updating both build phases
  *         below.
  *       - WidgetKit/SwiftUI/ActivityKit frameworks linked
- *       - iOS 16.1 minimum deployment target (Live Activities' floor)
+ *       - the app's minimum iOS deployment target
  *       - embedded into the main app target via a Copy Files ("Embed App
  *         Extensions") build phase, which `xcode`'s `addTarget('app_extension', ...)`
  *         sets up automatically.
@@ -178,7 +178,7 @@ function withUploadLiveActivityXcodeTarget(config) {
         entry.buildSettings.PRODUCT_NAME === `"${EXTENSION_NAME}"`
       ) {
         entry.buildSettings.SWIFT_VERSION = '5.0';
-        entry.buildSettings.IPHONEOS_DEPLOYMENT_TARGET = '16.1';
+        entry.buildSettings.IPHONEOS_DEPLOYMENT_TARGET = cfg.ios.deploymentTarget;
         entry.buildSettings.TARGETED_DEVICE_FAMILY = '"1,2"';
         entry.buildSettings.CODE_SIGN_ENTITLEMENTS = `"${EXTENSION_NAME}/${EXTENSION_NAME}.entitlements"`;
         entry.buildSettings.PRODUCT_BUNDLE_IDENTIFIER = `"${extensionBundleId}"`;

@@ -28,6 +28,7 @@ import {
 } from "../lib/accountProfiles";
 import { isUniqueViolation, violatedConstraint } from "../lib/dbErrors";
 import { revokeAppleSignInAfterDeletion } from "../lib/appleSignInRevoke";
+import { reauthContext } from "../lib/deletionReauthContext";
 
 // ─── /api/accounts ──────────────────────────────────────────────────────────
 // One login (email/password, Apple, Google) holds at most one buyer profile
@@ -240,7 +241,7 @@ router.delete("/login", rateLimit("authentication"), async (req, res) => {
     return;
   }
   try {
-    const reauth = await verifyDeletionReauth(caller, req.body ?? {});
+    const reauth = await verifyDeletionReauth(caller, req.body ?? {}, reauthContext(req));
     if (!reauth.ok) {
       res.status(reauth.status).json({ error: reauth.error, code: reauth.code });
       return;

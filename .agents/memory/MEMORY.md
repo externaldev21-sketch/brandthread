@@ -124,3 +124,4 @@
 - [First-run tip scope](first-run-tip-scope.md) — spotlight work preserves copy/triggers/persistence; only invisible measurement on exact existing targets is approved.
 - [Apple API credentials](apple-api-credential-handling.md) — normalize valid PEM payloads before rejecting keys; local preflight success is not remote Apple authentication.
 - [System story sharing](system-story-sharing.md) — story cards use the OS share sheet, not direct Instagram/Facebook Stories integrations or Meta app IDs.
+- [iPhone OS support](ios-support-policy.md) — owner requires preserving iOS 16 support; optional Clerk native components do not justify an iOS 17 minimum.

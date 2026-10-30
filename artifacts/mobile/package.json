@@ -72,6 +72,7 @@
     "perf:web": "node scripts/perf-harness.mjs",
     "verify:app-identity": "node scripts/verify-app-identity.js",
     "verify:apple-auth": "node scripts/verify-apple-auth.js",
+    "verify:apple-auth:release": "node scripts/verify-apple-auth-release.js",
     "verify:ios-build": "node scripts/verify-ios-build.js",
     "verify:privacy-manifest": "node scripts/verify-ios-privacy-manifest.js",
     "verify:privacy-manifest:config": "node scripts/verify-ios-privacy-manifest.js --config-only",
@@ -202,6 +203,11 @@
   },
   "expo": {
     "autolinking": {
+      "ios": {
+        "exclude": [
+          "@clerk/expo"
+        ]
+      },
       "exclude": [
         "upload-live-activity",
         "expo-runtime-app-icon"

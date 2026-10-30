@@ -17,7 +17,7 @@
       "fallbackToCacheTimeout": 0
     },
     "ios": {
-      "deploymentTarget": "17.0",
+      "deploymentTarget": "16.4",
       "icon": {
         "light": "./assets/images/app-icons/monochrome.png",
         "dark": "./assets/images/app-icons/monochrome-ios-dark.png",
@@ -372,7 +372,7 @@
         "expo-build-properties",
         {
           "ios": {
-            "deploymentTarget": "17.0"
+            "deploymentTarget": "16.4"
           }
         }
       ],
@@ -479,7 +479,8 @@
           "merchantIdentifier": "merchant.com.brandthread.mobile",
           "enableGooglePay": true
         }
-      ]
+      ],
+      "./plugins/with-ios-auth-compatibility"
     ],
     "extra": {
       "router": {
