@@ -13,7 +13,7 @@
     "legal:generate": "node scripts/generate-legal-content.mjs",
     "prebuild": "pnpm run verify:app-identity && pnpm run verify:apple-auth && pnpm run verify:ios-build",
     "eas-build-pre-install": "pnpm run verify:app-identity && pnpm run verify:apple-auth && pnpm run verify:ios-build && node scripts/verify-launch-config.js && node scripts/sentry-upload-status.js",
-    "eas-build-post-install": "install-skia",
+    "postinstall": "node scripts/install-native-dependencies.cjs",
     "native:prebuild": "node scripts/native-prebuild.js",
     "build:preview": "eas build --profile preview --platform all",
     "build:testflight": "node scripts/build-testflight.js",
