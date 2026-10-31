@@ -4,7 +4,9 @@ import crypto from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq, inArray, like } from "drizzle-orm";
-import { db, discountCodes, discountCodeUses, users } from "@workspace/db";
+import {
+  db, discountCodes, discountCodeUses, products, shopifyImportCollections, shopifyImportJobs, users,
+} from "@workspace/db";
 import { recordDiscountCodeUse, validateDiscountCode, DiscountValidationError } from "../../lib/discounts";
 
 vi.mock("../../middlewares/requireAuth", () => ({
@@ -23,6 +25,14 @@ const SELLER = id("seller");
 const OTHER_SELLER = id("other");
 const BUYER = id("buyer");
 const BUYER2 = id("buyer2");
+const PRODUCT_IDS = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+const COLLECTION_IDS = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+const IMPORT_JOB_IDS = [crypto.randomUUID(), crypto.randomUUID()];
+
+const targetingCases = [
+  { scope: "specific_products", field: "productIds", ids: PRODUCT_IDS, label: "product" },
+  { scope: "collections", field: "collectionIds", ids: COLLECTION_IDS, label: "collection" },
+] as const;
 
 let server: Server;
 let base = "";
@@ -53,6 +63,18 @@ beforeAll(async () => {
     clerkId, email: `${clerkId}@test.local`, name: clerkId === BUYER ? "Ada Buyer" : clerkId,
     role: "buyer", accountType: clerkId === SELLER || clerkId === OTHER_SELLER ? "seller" : "buyer",
   })));
+  await db.insert(products).values(PRODUCT_IDS.map((productId, index) => ({
+    id: productId, ownerId: index === 2 ? OTHER_SELLER : SELLER, name: id(`product-${index}`),
+  })));
+  await db.insert(shopifyImportJobs).values([SELLER, OTHER_SELLER].map((ownerId, index) => ({
+    id: IMPORT_JOB_IDS[index]!, ownerId, sourceUrl: "https://discount-fixture.myshopify.com",
+  })));
+  await db.insert(shopifyImportCollections).values(COLLECTION_IDS.map((collectionId, index) => ({
+    id: collectionId, ownerId: index === 2 ? OTHER_SELLER : SELLER,
+    importJobId: IMPORT_JOB_IDS[index === 2 ? 1 : 0]!,
+    sourceUrl: "https://discount-fixture.myshopify.com",
+    sourceCollectionId: id(`collection-${index}`), title: id(`Collection ${index}`),
+  })));
   const { default: router } = await import("../discount-codes");
   const app = express();
   app.use(express.json());
@@ -63,10 +85,144 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await new Promise<void>((r) => server.close(() => r()));
+  if (server) await new Promise<void>((r) => server.close(() => r()));
   await db.delete(discountCodeUses).where(like(discountCodeUses.sellerId, `dcx-${sfx}-%`));
   await db.delete(discountCodes).where(like(discountCodes.sellerId, `dcx-${sfx}-%`));
+  await db.delete(shopifyImportCollections).where(inArray(shopifyImportCollections.id, COLLECTION_IDS));
+  await db.delete(shopifyImportJobs).where(inArray(shopifyImportJobs.id, IMPORT_JOB_IDS));
+  await db.delete(products).where(inArray(products.id, PRODUCT_IDS));
   await db.delete(users).where(inArray(users.clerkId, [SELLER, OTHER_SELLER, BUYER, BUYER2]));
+});
+
+async function storedCode(codeId: string) {
+  const [row] = await db.select().from(discountCodes).where(eq(discountCodes.id, codeId));
+  expect(row).toBeDefined();
+  return row!;
+}
+
+const sellerCodes = () => db.select().from(discountCodes)
+  .where(eq(discountCodes.sellerId, SELLER)).orderBy(discountCodes.id);
+
+async function createTargetingCode(targeting: Record<string, unknown>) {
+  const result = await call("POST", "/", SELLER, {
+    code: crypto.randomUUID(), type: "percentage", value: 10, ...targeting,
+  });
+  expect(result.status).toBe(201);
+  return result.body.id as string;
+}
+
+describe.each(targetingCases)("discount targeting: $label ownership in the database", ({ scope, field, ids }) => {
+  const [owned, replacement, foreign] = ids;
+  // Well-formed UUIDs exercise missing-row ownership checks, not input parsing.
+  const missing = crypto.randomUUID();
+  const ownershipError = `One or more ${field} don't belong to this store`;
+  const emptyError = scope === "specific_products"
+    ? "Select at least one product for a specific-products discount code"
+    : "Select at least one collection for a collections discount code";
+  const invalidLists = [
+    { name: "empty", list: [], error: emptyError },
+    { name: "null", list: null, error: emptyError },
+    { name: "foreign", list: [foreign], error: ownershipError },
+    { name: "missing", list: [missing], error: ownershipError },
+    { name: "mixed owned and foreign", list: [owned, foreign], error: ownershipError },
+    { name: "mixed owned and missing", list: [owned, missing], error: ownershipError },
+  ];
+
+  it.each([
+    { name: "omitted", list: undefined, error: emptyError },
+    ...invalidLists,
+  ])("POST rejects $name lists without inserting a code", async ({ list, error }) => {
+    const before = await sellerCodes();
+    const result = await call("POST", "/", SELLER, {
+      code: crypto.randomUUID(), type: "percentage", value: 10, appliesTo: scope, [field]: list,
+    });
+    expect(result.status).toBe(400);
+    expect(result.body.error).toBe(error);
+    expect(await sellerCodes()).toEqual(before);
+  });
+
+  it.each(["POST", "PATCH"])("%s rejects foreign and missing IDs even outside the active scope", async method => {
+    const codeId = await createTargetingCode({ appliesTo: "entire_store" });
+    const before = await sellerCodes();
+    for (const list of [[foreign], [missing], [owned, foreign], [owned, missing]]) {
+      const result = await call(method, method === "POST" ? "/" : `/${codeId}`, SELLER, {
+        ...(method === "POST" ? { code: crypto.randomUUID(), type: "percentage", value: 10 } : {}),
+        [field]: list,
+      });
+      expect(result.status).toBe(400);
+      expect(result.body.error).toBe(ownershipError);
+      expect(await sellerCodes()).toEqual(before);
+    }
+  });
+
+  describe.each([false, true])("PATCH with explicit scope: %s", includeScope => {
+    it.each(invalidLists)("rejects $name lists and preserves the complete saved row", async ({ list, error }) => {
+      const codeId = await createTargetingCode({ appliesTo: scope, [field]: [owned] });
+      const before = await storedCode(codeId);
+      const result = await call("PATCH", `/${codeId}`, SELLER, {
+        ...(includeScope ? { appliesTo: scope } : {}), [field]: list,
+        active: false,
+      });
+      expect(result.status).toBe(400);
+      expect(result.body.error).toBe(error);
+      expect(await storedCode(codeId)).toEqual(before);
+    });
+  });
+
+  it.each([
+    { name: "empty", list: [], error: emptyError },
+    { name: "foreign", list: [foreign], error: ownershipError },
+    { name: "missing", list: [missing], error: ownershipError },
+  ])("PATCH scope-only rejects stored $name lists without changing targeting", async ({ list, error }) => {
+    const codeId = await createTargetingCode({ appliesTo: "entire_store" });
+    // Simulate pre-validation legacy rows; the API must recheck stored IDs.
+    await db.update(discountCodes).set({ [field]: list }).where(eq(discountCodes.id, codeId));
+    const before = await storedCode(codeId);
+    const result = await call("PATCH", `/${codeId}`, SELLER, { appliesTo: scope });
+    expect(result.status).toBe(400);
+    expect(result.body.error).toBe(error);
+    expect(await storedCode(codeId)).toEqual(before);
+  });
+
+  it("persists valid owner lists through POST, combined PATCH, list-only PATCH and scope-only PATCH", async () => {
+    const codeId = await createTargetingCode({ appliesTo: scope, [field]: [owned, replacement] });
+    expect(await storedCode(codeId)).toMatchObject({ appliesTo: scope, [field]: [owned, replacement] });
+
+    for (const edit of [
+      { appliesTo: scope, [field]: [owned] },
+      { [field]: [replacement] },
+      { appliesTo: "entire_store" },
+      { appliesTo: scope },
+    ]) {
+      const before = await storedCode(codeId);
+      const result = await call("PATCH", `/${codeId}`, SELLER, edit);
+      expect(result.status).toBe(200);
+      const expected = {
+        appliesTo: edit.appliesTo ?? before.appliesTo,
+        productIds: before.productIds, collectionIds: before.collectionIds,
+        ...edit,
+      };
+      expect(result.body).toMatchObject(expected);
+      expect(await storedCode(codeId)).toMatchObject(expected);
+    }
+  });
+
+  it("accepts duplicate owner IDs without treating them as missing rows", async () => {
+    const codeId = await createTargetingCode({ appliesTo: scope, [field]: [owned, owned] });
+    expect(await storedCode(codeId)).toMatchObject({ appliesTo: scope, [field]: [owned, owned] });
+    const result = await call("PATCH", `/${codeId}`, SELLER, { [field]: [replacement, replacement] });
+    expect(result.status).toBe(200);
+    expect(await storedCode(codeId)).toMatchObject({ appliesTo: scope, [field]: [replacement, replacement] });
+  });
+
+  it("allows switching to entire store while clearing previously scoped lists", async () => {
+    const codeId = await createTargetingCode({ appliesTo: scope, [field]: [owned] });
+    const targeting = { appliesTo: "entire_store", productIds: [], collectionIds: [] };
+    const result = await call("PATCH", `/${codeId}`, SELLER, targeting);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject(targeting);
+    expect(await storedCode(codeId)).toMatchObject(targeting);
+  });
 });
 
 describe("discount codes: limits and active dates", () => {
