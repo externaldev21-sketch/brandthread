@@ -1,6 +1,6 @@
 # Refund Policy
 
-Version: 2026-09-23
+Version: 2026-10-31
 
 ## The short version
 
@@ -9,7 +9,7 @@ Version: 2026-09-23
 - Once an order ships, you can request a return from your order page. The seller approves or denies it under their return policy.
 - If a drop is cancelled or isn’t fulfilled by its deadline, every unshipped order is refunded in full automatically. You don’t need to ask.
 - Refunds go back to your original payment method. Any part you paid with Thread Cash goes back to your Thread Cash balance.
-- Problem with an order? Contact the seller first from your order, then Brandthread support at support@brandthread.app.
+- Not received? Report it from your order. A parcel still in transit or out for delivery gets one five-day extension of its original item deadline, then a refund if still undelivered; carrier failure can end the extension early. See below, or contact support@brandthread.app.
 
 ## Overview
 
@@ -22,6 +22,18 @@ This policy explains how cancellations, returns and refunds work when you buy on
 - If an order doesn’t arrive, isn’t as described, or a seller can’t ship it, contact the seller first from your order. If you can’t resolve it, contact Brandthread support and we’ll review it.
 - Funds for preorders and drops are held by Brandthread until the seller ships your order, which is what lets us refund you if the drop doesn’t happen.
 - Refunds always go back to the original payment method. If you paid any part with Thread Cash, that part returns to your Thread Cash balance.
+
+## Delivery deadlines and carrier delays
+
+- Delivery deadlines apply per item. Regular items have 15 days from payment. Preorders normally have 15 days after the seller’s promised ship date, capped at 180 days from payment, or 60 days from payment if no ship date was recorded. These are original deadlines, subject to the exception below.
+- If an item has not arrived by its deadline, report it from your order as “Order not received”. A missing delivery scan alone does not automatically refund a parcel the carrier has scanned.
+- If your not-received claim concerns a parcel still in transit or out for delivery, its original item deadline gets one five-day extension, not five days from your claim. There is no second extension under this rule. You and the seller are notified with tracking information.
+- If the carrier reports a delivery failure or return to sender during the extension, the undelivered item is refunded without waiting for the extension to end. Otherwise, it is refunded automatically if still undelivered after the extended deadline, even if the claim has closed.
+- No tracking, no carrier scans, or carrier failure outside an extension keep the original deadline refund rules. A label alone does not count as a carrier scan. Open payment disputes can pause automatic refunds while your bank handles the dispute.
+- Only eligible undelivered items are refunded under this process, so a mixed order may receive a partial refund. Card payments return to the original payment method and Thread Cash returns to your Thread Cash balance. Bank processing can take additional time after a refund is issued.
+
+This is not a general guarantee of every purchase and does not limit your statutory consumer rights.
+[LAWYER REVIEW] Confirm delay notices, renewed acceptance, treatment of existing purchases and regional statutory refund deadlines. The carrier-delay exception must not be presented as retroactively accepted for earlier orders.
 
 ## Cancelling an order
 

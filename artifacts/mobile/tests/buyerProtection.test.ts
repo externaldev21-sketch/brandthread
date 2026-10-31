@@ -5,9 +5,9 @@ describe('checkout information', () => {
   it('describes checkout without promising a Brandthread guarantee', () => {
     expect(BUYER_PROTECTION_TITLE).toBe('Secure checkout');
   });
-  it('always supplies the exact approved regular-order copy', () => {
+  it('preserves checkout information before the delivery exception', () => {
     const lines = buyerProtectionLines();
-    expect(lines).toEqual([
+    expect(lines.slice(0, 3)).toEqual([
       'You pay through Brandthread, and your card details go to Stripe, never the seller.',
       "Returns and cancellations follow the seller's policy, shown on their store.",
       "If you and the seller can't sort out a problem, Brandthread support will review it.",
@@ -18,7 +18,18 @@ describe('checkout information', () => {
     const regular = buyerProtectionLines();
     const preorder = buyerProtectionLines({ preorder: true });
     expect(preorder).toEqual([...regular, "Your payment is held until the seller ships. If the drop is cancelled or doesn't ship by its deadline, you're refunded automatically."]);
-    expect(regular.join(' ')).not.toContain('refunded automatically');
+    expect(regular.join(' ')).not.toContain('Your payment is held until the seller ships');
     expect(buyerProtectionLines({ preorder: false })).toEqual(regular);
+  });
+  it.each([false, true])('explains the moving-parcel exception before purchase (preorder=%s)', preorder => {
+    const copy = buyerProtectionLines({ preorder }).join(' ');
+    expect(copy).toContain('"Order not received"');
+    expect(copy).toContain('A missing delivery scan alone does not automatically refund');
+    expect(copy).toContain('still in transit or out for delivery');
+    expect(copy).toContain('original item deadline gets one five-day extension, not five days from your claim');
+    expect(copy).toContain('You and the seller are notified');
+    expect(copy).toContain('delivery failure or return to sender during the extension');
+    expect(copy).toContain('without waiting for the extension to end');
+    expect(copy).toContain('refunded automatically if still undelivered after the extended deadline, even if the claim has closed');
   });
 });

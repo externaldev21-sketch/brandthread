@@ -31,8 +31,8 @@
 import { LEGAL_MARKDOWN } from './legal/generated';
 import { parseLegalMarkdown, type LegalBlock } from './legal/parse';
 
-export const LEGAL_VERSION = '2026-09-23';
-export const EFFECTIVE_DATE = 'September 23, 2026';
+export const LEGAL_VERSION = '2026-10-31';
+export const EFFECTIVE_DATE = 'October 31, 2026';
 export const IS_DRAFT = true;
 
 export const LEGAL_CONTACT = {
@@ -52,6 +52,7 @@ export const LEGAL_OPEN_ITEMS = [
   'Final data-retention schedule and international transfer mechanism',
   'Whether Stripe processing fees are absorbed by Brandthread or passed to sellers',
   'Drop refund deadlines and any regional preorder/consumer rules (e.g. FTC Mail Order Rule)',
+  'Notice, acceptance and treatment of existing orders for the one-time five-day carrier-delay extension; preserve statutory refund rights',
 ] as const;
 
 export interface LegalSection {

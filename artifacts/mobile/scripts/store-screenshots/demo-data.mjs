@@ -18,7 +18,7 @@ export const IMAGE_HOST = 'https://cdn.brandthread.test';
 // because this file runs under plain `node`, not a TS-aware runtime — kept
 // in sync by tests/legal-documents-demo-data-sync.test.ts, which fails the
 // suite the moment the two drift.
-const DEMO_LEGAL_VERSION = '2026-09-23';
+const DEMO_LEGAL_VERSION = '2026-10-31';
 const img = (name) => `${IMAGE_HOST}/demo/${name}.jpg`;
 export const DEMO_AVATAR_VIDEO_URL = `${IMAGE_HOST}/demo/avatar-video.mp4`;
 

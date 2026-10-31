@@ -8,3 +8,9 @@ A buyer's not-received claim must not immediately refund an overdue package whos
 **Why:** The owner explicitly approved this exception to prevent a buyer keeping both an in-transit item and its refund. This is a narrow change to the existing delivery guarantee, not approval of a broader guarantee.
 
 **How to apply:** Preserve per-shipment boundaries and the one-extension limit under concurrent delivery/refund processing. A verified delivery after an automatic refund must trigger admin review and a seller notification, never silently restore payout or charge the buyer again.
+
+Treat disclosures that delay an expected refund as material legal changes, not minor copy edits. Renewed account acceptance must not be assumed to authorize changes to an earlier purchase.
+
+**Why:** An already-approved server rule and a member accepting updated terms are separate facts; neither establishes purchase-time consent or displaces statutory rights.
+
+**How to apply:** Keep checkout and commerce legal disclosures consistent with the narrow server exception, use the existing versioned acceptance process, and require counsel to resolve existing-order and regional consent treatment before launch.

@@ -1,12 +1,12 @@
 # Terms of Service
 
-Version: 2026-09-23
+Version: 2026-10-31
 
 ## The short version
 
 - These Terms are an agreement between you and Brandthread, Inc. Using Brandthread means you agree to them, the Community Guidelines and the Privacy Policy.
 - You need to be 13 or older to use Brandthread, and 18 or older to sell, get payouts or work with manufacturers.
-- Sellers, not Brandthread, sell the products in their stores. Each seller’s return, cancellation and shipping policies apply on top of your legal rights.
+- Sellers, not Brandthread, sell the products in their stores. Seller policies and your legal rights apply. A not-received claim for a parcel still in transit or out for delivery allows one five-day extension of its original item deadline; see “Delivery deadlines and carrier delays” below.
 - Money for preorders and drops is held until the seller adds tracking for your order. If a drop is cancelled, fails to reach production, or the seller can’t ship your order, you get a full refund to your original payment method.
 - Sellers pay a 5% platform fee on each marketplace order’s subtotal, not counting shipping and sales tax.
 - You own what you post and give Brandthread a license to show it. Break the Community Guidelines and we can remove content or suspend or close your account.
@@ -42,6 +42,19 @@ Sellers — not Brandthread — are the sellers of the products listed in their 
 - Orders are subject to availability, fraud checks and seller acceptance. Colors and details can vary slightly between screens and production runs.
 - Each seller’s return, exchange, cancellation and shipping policies apply in addition to your legal rights. You can request a cancellation, return or refund in the app; outcomes depend on the seller’s policy and the law.
 - Contact the seller first about problems with an order. If you can’t resolve it, contact Brandthread support and we’ll help review it. Card disputes are handled through Stripe and your bank.
+
+## Delivery deadlines and carrier delays
+
+The [Refund Policy](/refund-policy) forms part of these Terms. Delivery deadlines apply to each item, so items shipped separately or sold as preorders can have different deadlines.
+
+- Regular items have a delivery deadline of 15 days from payment. Preorders normally have 15 days after the seller’s promised ship date, capped at 180 days from payment, or 60 days from payment if no ship date was recorded. These are original item deadlines, subject to the carrier-delay exception below.
+- If an item has not arrived by its deadline, report it from your order as “Order not received”. A missing delivery scan alone does not automatically refund a parcel the carrier has scanned.
+- If your not-received claim concerns a parcel still in transit or out for delivery, the original item deadline gets one five-day extension, not five days from the claim date. It cannot be extended again under this rule. We notify you and the seller and provide tracking.
+- If the carrier reports a delivery failure or return to sender during the extension, the undelivered item is refunded without waiting for the extension to end. Otherwise, it is refunded automatically if still undelivered after the extended deadline, even if the claim has closed.
+- Missing tracking, no carrier scans, and carrier failure outside an extension keep the original deadline refund rules. The exception does not add five days to every order. Open payment disputes can pause automatic refunds while the bank handles the dispute.
+
+This is a specific non-delivery refund process, not a guarantee of every purchase or a waiver of statutory consumer rights. Refunds cover the eligible undelivered items; delivered items are not automatically refunded under this rule.
+[LAWYER REVIEW] Confirm regional delay-notice and consent requirements, treatment of orders purchased under earlier terms, and statutory refund rights. This carrier-delay disclosure is a material change requiring notice and renewed in-app acceptance; acceptance must not be treated as retroactive consent for an earlier purchase.
 
 ## Preorders and drops
 

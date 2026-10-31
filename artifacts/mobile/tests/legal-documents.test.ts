@@ -94,8 +94,29 @@ describe('agreement at sign-up', () => {
 
   it('treats only the current (or newer) version as accepted', () => {
     expect(hasAcceptedCurrentTerms(LEGAL_VERSION, LEGAL_VERSION)).toBe(true);
+    expect(hasAcceptedCurrentTerms('2026-09-23', LEGAL_VERSION)).toBe(false);
     expect(hasAcceptedCurrentTerms('2026-01-01', '2026-09-23')).toBe(false);
     expect(hasAcceptedCurrentTerms('2026-09-23.2', '2026-09-23')).toBe(true);
     expect(hasAcceptedCurrentTerms(null, LEGAL_VERSION)).toBe(false);
+  });
+});
+
+describe('carrier-delay disclosures', () => {
+  it.each(['terms', 'refund-policy', 'seller-agreement'] as const)('explains the same limited exception in %s', id => {
+    const copy = text(id);
+    expect(copy).toContain('15 days from payment');
+    expect(copy).toContain('180 days from payment');
+    expect(copy).toContain('60 days from payment');
+    expect(copy).toMatch(/not-received claim/);
+    expect(copy).toContain('still in transit or out for delivery');
+    expect(copy).toContain('one five-day extension');
+    expect(copy).toMatch(/original item deadline/);
+    expect(copy).toMatch(/not five days from (your |the )?claim/);
+    expect(copy).toMatch(/delivery failure or return to sender during the extension/);
+    expect(copy).toContain('without waiting for the extension to end');
+    expect(copy).toContain('refunded automatically if still undelivered after the extended deadline, even if the claim has closed');
+    expect(copy).toMatch(/no carrier scans/);
+    expect(copy).toMatch(/Open payment disputes can pause automatic refunds/);
+    expect(copy).toMatch(/statutory/);
   });
 });

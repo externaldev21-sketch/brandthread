@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version: 2026-09-23
+Version: 2026-10-31
 
 ## The short version
 

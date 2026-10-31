@@ -1,6 +1,6 @@
 # Seller Agreement
 
-Version: 2026-09-23
+Version: 2026-10-31
 
 ## The short version
 
@@ -8,7 +8,7 @@ Version: 2026-09-23
 - Brandthread’s fee is 5% of each marketplace order’s subtotal: item prices after discounts, not counting shipping or sales tax. Stripe charges its own processing fees.
 - When an order is refunded, we return our fee on the refunded part. Stripe doesn’t return its processing fee.
 - Drop money is held and released to you one order at a time when you add tracking. If a drop is cancelled or misses its fulfillment deadline, unshipped orders are refunded to buyers automatically.
-- You’re the seller of record. Accurate listings, shipping, customer service, your store’s return policy and taxes on your sales are on you.
+- You’re the seller of record. Accurate listings, shipping, customer service, your store’s return policy and taxes on your sales are on you. A not-received claim for a parcel still in transit or out for delivery allows one five-day extension of its original item deadline; see below.
 - No counterfeits, stolen designs, weapons, drugs, adult products, or payments taken off Brandthread.
 - You keep ownership of your designs, photos and listings. Questions: support@brandthread.app.
 
@@ -53,6 +53,17 @@ This Seller Agreement applies to you when you open a store, list products, run a
 - Publish a return and cancellation policy on your store. You must honor it, and you must follow the Refund Policy and applicable consumer law.
 - Respond to return requests promptly. An approved return is refunded to the buyer, for the full order or the amount you approve, through Brandthread.
 - When a buyer opens a payment dispute, you can respond with evidence or accept it from your dashboard within the deadline shown. Missing the deadline can mean the dispute is decided against you.
+
+## Delivery deadlines and carrier delays
+
+- Deadlines apply per item: regular items have 15 days from payment; preorders normally have 15 days after the promised ship date, capped at 180 days from payment, or 60 days from payment without a recorded ship date. These are original deadlines, subject to the exception below.
+- A buyer’s not-received claim for a parcel still in transit or out for delivery grants one five-day extension of the original item deadline, not five days from the claim date. No second extension is allowed under this rule. Both you and the buyer receive a notice with tracking information.
+- If the carrier reports a delivery failure or return to sender during the extension, the undelivered item is refunded without waiting for the extension to end. Otherwise, it is refunded automatically if still undelivered after the extended deadline, even if the claim has closed.
+- Missing tracking, no carrier scans, and carrier failure outside an extension keep the original deadline refund rules. A missing delivery scan alone does not automatically refund a carrier-scanned parcel without a not-received claim. Open payment disputes can pause automatic refunds.
+- Refunds apply to eligible undelivered items, not automatically to delivered items in the same order. A later carrier-confirmed delivery after an automatic refund is referred for review and you are notified; it does not automatically reverse the refund, charge the buyer again or restart your payout.
+
+Follow the [Refund Policy](/refund-policy) and applicable consumer law. This exception does not replace your shipping obligations or limit a buyer’s statutory rights.
+[LAWYER REVIEW] Confirm seller notice and renewed acceptance, existing-order treatment and regional consumer rights before launch. Do not treat renewed acceptance as retroactive consent to change an earlier purchase.
 
 ## Prohibited items and conduct
 
