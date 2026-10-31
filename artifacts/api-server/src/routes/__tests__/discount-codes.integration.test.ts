@@ -401,6 +401,60 @@ describe("discount codes: limits and active dates", () => {
     expect(other.status).toBe(404);
   });
 
+  it.each([false, true])("rejects conflicting concurrent date edits (end submitted first: %s)", async (endFirst) => {
+    const startsAt = "2031-01-01T01:00:00.000Z";
+    const expiresAt = "2031-01-01T05:00:00.000Z";
+    const laterStart = "2031-01-01T04:00:00.000Z";
+    const earlierEnd = "2031-01-01T02:00:00.000Z";
+    const created = await call("POST", "/", SELLER, {
+      code: crypto.randomUUID(), type: "percentage", value: 10, startsAt, expiresAt,
+    });
+    expect(created.status).toBe(201);
+    // Each edit is valid against the original window, but not against the other edit.
+    const edits = [{ startsAt: laterStart }, { expiresAt: earlierEnd }];
+    if (endFirst) edits.reverse();
+
+    const locker = await pool.connect();
+    const requests: ReturnType<typeof call>[] = [];
+    let results: Awaited<ReturnType<typeof call>>[] = [];
+    try {
+      await locker.query("BEGIN");
+      await locker.query("SELECT id FROM discount_codes WHERE id = $1 FOR UPDATE", [created.body.id]);
+      const { rows: [{ pid }] } = await locker.query("SELECT pg_backend_pid() AS pid");
+      for (const edit of edits) {
+        requests.push(call("PATCH", `/${created.body.id}`, SELLER, edit));
+        // Observe both waiters (including indirect blockers) before releasing
+        // the row. Without the route's read lock, both reach UPDATE with stale
+        // validated dates; with it, the second revalidates the winner's dates.
+        await expect.poll(async () => {
+          await locker.query("SELECT pg_stat_clear_snapshot()");
+          const { rows } = await locker.query(`
+            WITH RECURSIVE blocked AS (
+              SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))
+              UNION
+              SELECT a.pid FROM pg_stat_activity a JOIN blocked b ON b.pid = ANY(pg_blocking_pids(a.pid))
+            )
+            SELECT count(*)::int AS count FROM blocked
+          `, [pid]);
+          return rows[0].count;
+        }, { timeout: 3_000, interval: 20 }).toBe(requests.length);
+      }
+    } finally {
+      await locker.query("ROLLBACK");
+      locker.release();
+      results = await Promise.all(requests);
+    }
+
+    // Lock acquisition order is not guaranteed, so either edit may win.
+    expect(results.map(r => r.status).sort()).toEqual([200, 400]);
+    expect(results.find(r => r.status === 400)!.body.error).toBe("expiresAt must be after startsAt");
+    const winner = edits[results.findIndex(r => r.status === 200)];
+    const saved = await storedCode(created.body.id);
+    expect(saved.startsAt!.toISOString()).toBe(winner.startsAt ?? startsAt);
+    expect(saved.expiresAt!.toISOString()).toBe(winner.expiresAt ?? expiresAt);
+    expect(saved.expiresAt!.getTime()).toBeGreaterThan(saved.startsAt!.getTime());
+  }, 15_000);
+
   it("rejects a code that starts in the future, then accepts it once the start moves to now", async () => {
     const created = await call("POST", "/", SELLER, { code: "LATER", type: "percentage", value: 15, startsAt: iso(HOUR) });
     expect(created.body.status).toBe("scheduled");
