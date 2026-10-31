@@ -25,6 +25,7 @@ const h = vi.hoisted(() => {
   const clerk = {
     listeners: new Set<() => void>(),
     signedIn: false,
+    userId: 'user_1',
     ageBand: null as string | null,
     existingEmails: new Set<string>(),
     missingFields: [] as string[],
@@ -68,7 +69,7 @@ const h = vi.hoisted(() => {
   const rec = (name: string, value: unknown = {}) => async (...args: unknown[]) => { calls.push(name); (rec as any).last ??= {}; (rec as any).last[name] = args; return value; };
   const api = {
     auth: {
-      sync: vi.fn(async () => { calls.push('api.auth.sync'); return { clerkId: 'user_1', ageBand: clerk.ageBand as '13_17' | '18_plus' | null }; }),
+      sync: vi.fn(async () => { calls.push('api.auth.sync'); return { clerkId: clerk.userId, ageBand: clerk.ageBand as '13_17' | '18_plus' | null }; }),
       checkUsername: vi.fn(async (u: string) => (u === 'taken' ? { available: false, error: 'Username is already taken.' } : { available: true })),
       updateProfile: vi.fn(async (body: any) => { calls.push('api.auth.updateProfile'); return { name: body.name, displayName: body.displayName, username: body.username, bio: '' }; }),
       uploadAvatar: vi.fn(async () => { calls.push('api.auth.uploadAvatar'); return { profileImageUrl: 'https://cdn/avatar.jpg' }; }),
@@ -155,7 +156,7 @@ vi.mock('@clerk/expo', () => {
   };
   return {
     useAuth: () => { useClerkTick(); return { isSignedIn: h.clerk.signedIn, isLoaded: true }; },
-    useUser: () => { useClerkTick(); return { isLoaded: true, user: h.clerk.signedIn ? { id: 'user_1', firstName: 'Sam', lastName: 'Lee', primaryEmailAddress: { emailAddress: 'sam@example.com' } } : null }; },
+    useUser: () => { useClerkTick(); return { isLoaded: true, user: h.clerk.signedIn ? { id: h.clerk.userId, firstName: 'Sam', lastName: 'Lee', primaryEmailAddress: { emailAddress: 'sam@example.com' } } : null }; },
     useSignUp: () => ({ signUp: h.signUp }),
     useSignIn: () => ({ signIn: h.signIn }),
     useSSO: () => ({ startSSOFlow: h.startSSOFlow }),
@@ -242,6 +243,7 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
     h.calls.length = 0;
     h.storage.clear();
     h.clerk.signedIn = false;
+    h.clerk.userId = 'user_1';
     h.clerk.ageBand = null;
     h.clerk.existingEmails.clear();
     h.clerk.missingFields = [];
@@ -597,6 +599,67 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
     await press('onboarding-dob-continue');
     expect(h.calls).toEqual(['clerk.sso:oauth_apple', 'api.auth.sync', 'api.ageGate.submit']);
     expect(has('onboarding-username')).toBe(true);
+  });
+
+  it.each(['apple', 'google'])('%s cancellation creates no profile and can be retried', async (provider) => {
+    h.startSSOFlow.mockResolvedValueOnce({ createdSessionId: null, setActive: undefined } as never);
+    await render();
+    await press(`onboarding-${provider}`);
+    await type('onboarding-dob', '01152000');
+    await press('onboarding-dob-continue');
+    expect(h.clerk.signedIn).toBe(false);
+    expect(h.api.auth.sync).not.toHaveBeenCalled();
+    expect(h.api.auth.updateProfile).not.toHaveBeenCalled();
+    expect(h.api.auth.completeOnboarding).not.toHaveBeenCalled();
+    await press('onboarding-dob-continue');
+    expect(h.clerk.signedIn).toBe(true);
+    expect(h.calls).toContain(`clerk.sso:oauth_${provider}`);
+    expect(has('onboarding-username')).toBe(true);
+  });
+
+  it.each(['apple', 'google'])('%s identity without an age answer survives restart but cannot use completion flags', async (provider) => {
+    // Login-mode SSO can create a Clerk identity without a prior birthday.
+    await render();
+    await press('onboarding-toggle-mode');
+    await press(`onboarding-${provider}`);
+    expect(h.clerk.signedIn).toBe(true);
+    expect(h.calls).toContain(`clerk.sso:oauth_${provider}`);
+    expect(has('onboarding-birthday')).toBe(true);
+    expect(h.api.ageGate.submit).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+    setPendingDob(null); // new JS process, same native persistent storage
+    h.storage.set('onboarding_complete', 'true');
+    h.storage.set('onboarding_owner_id', 'user_1');
+    h.storage.set('user_role', 'seller');
+    await render();
+    expect(has('onboarding-birthday')).toBe(true);
+    expect(has('onboarding-username')).toBe(false);
+    expect(h.api.auth.completeOnboarding).not.toHaveBeenCalled();
+    expect(h.api.auth.updateProfile).not.toHaveBeenCalled();
+    expect(h.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('switching from a completed identity does not reuse its draft or birthday', async () => {
+    h.clerk.signedIn = true;
+    h.clerk.ageBand = '18_plus';
+    await render();
+    h.storage.set('onboarding_complete', 'true');
+    h.storage.set('onboarding_owner_id', 'user_1');
+    h.storage.set('user_role', 'seller');
+    h.storage.set('onboarding_draft:user_1', JSON.stringify({
+      version: 1, ownerId: 'user_1', step: 'STORE', storeName: 'Prior private store',
+    }));
+    await act(async () => {
+      h.clerk.userId = 'user_2';
+      h.clerk.ageBand = null;
+      h.clerk.notify();
+    });
+    await flush();
+    expect(has('onboarding-birthday')).toBe(true);
+    expect(has('onboarding-store')).toBe(false);
+    expect(has('onboarding-username')).toBe(false);
+    expect(h.api.ageGate.submit).not.toHaveBeenCalled();
+    expect(h.api.auth.updateProfile).not.toHaveBeenCalled();
   });
 
   it('opens the code layout immediately while email preparation runs, without allowing premature verification', async () => {

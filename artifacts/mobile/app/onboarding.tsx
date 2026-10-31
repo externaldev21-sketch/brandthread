@@ -101,6 +101,24 @@ function apiErrorMessage(error: unknown, fallback: string): string {
 }
 
 export default function OnboardingScreen() {
+  const { user, isLoaded } = useUser();
+  const params = useLocalSearchParams<{ addAccount?: string }>();
+  const sourceUserId = useRef<string | null | undefined>(params.addAccount === '1' ? undefined : null);
+  const boundary = useRef({ owner: user?.id, generation: 0 });
+  // Keep the signed-out -> first-sign-in handoff intact, but never reuse a
+  // signed-in account's answers/restoration latch for another identity. A key
+  // change removes its screen state in the same render, not a later effect.
+  if (isLoaded && boundary.current.owner && boundary.current.owner !== user?.id) {
+    boundary.current.generation += 1;
+    setPendingDob(null);
+  }
+  if (isLoaded) boundary.current.owner = user?.id;
+  return <OnboardingFlow key={boundary.current.generation} sourceUserId={sourceUserId} />;
+}
+
+function OnboardingFlow({ sourceUserId }: {
+  sourceUserId: React.RefObject<string | null | undefined>;
+}) {
   const { theme } = useAppTheme();
   const router = useRouter();
   const api = useApi();
@@ -153,7 +171,6 @@ export default function OnboardingScreen() {
   const [storeName, setStoreName] = useState('');
   const [stage, setStage] = useState<string | null>(null);
 
-  const sourceUserId = useRef<string | null | undefined>(isAddAccount ? undefined : null);
   const restored = useRef(false);
   const emailRequest = useRef(0);
   const profileWork = useRef<Partial<Record<'PHOTO' | 'BRANDS', Promise<ProfileWorkOutcome>>>>({});
@@ -224,6 +241,7 @@ export default function OnboardingScreen() {
         await AsyncStorage.removeItem(LEGACY_DRAFT_KEY);
         // The birthday typed before verification belongs to this account until /auth/age succeeds.
         const pending = parsePendingSignUp(await AsyncStorage.getItem(PENDING_DRAFT_KEY));
+        if (!mounted.current || currentOwner.current !== user.id) return;
         if (pending?.dobInput && pendingDraftBelongsTo(pending, user.primaryEmailAddress?.emailAddress)) {
           const dobCheck = checkDobInput(pending.dobInput);
           if (dobCheck.ok) { setPendingDob(dobCheck.dob); setAgeBand(dobCheck.band); }
@@ -257,7 +275,9 @@ export default function OnboardingScreen() {
           const pending = await AsyncStorage.getItem(PENDING_USERNAME_KEY);
           if (pending) setUsername(pending);
         }
+        if (!mounted.current || currentOwner.current !== user.id) return;
         const ageProfile = await api.auth.sync();
+        if (!mounted.current || currentOwner.current !== user.id) return;
         if (ageProfile.ageBand !== '13_17' && ageProfile.ageBand !== '18_plus') {
           if (pending?.dobInput && pendingDraftBelongsTo(pending, user.primaryEmailAddress?.emailAddress)) {
             await submitPendingAge(api);

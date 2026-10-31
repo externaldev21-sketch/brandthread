@@ -21,7 +21,9 @@ export default function FeesScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const schedule = useFeeSchedule();
   const [priceText, setPriceText] = useState('');
+  const [shippingText, setShippingText] = useState('');
   const priceCents = parseDecimalToCents(priceText);
+  const shippingCents = shippingText.trim() === '' ? 0 : parseDecimalToCents(shippingText);
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
@@ -56,12 +58,29 @@ export default function FeesScreen() {
                     />
                   </View>
                 </View>
-                {priceCents && priceCents > 0 ? (
+                <View style={styles.inputRow}>
+                  <Text style={styles.inputLabel}>Shipping you charge</Text>
+                  <View style={styles.inputWrap}>
+                    <Text style={styles.currency}>$</Text>
+                    <TextInput returnKeyType="done"
+                      testID="fees-shipping-input"
+                      style={styles.input}
+                      value={shippingText}
+                      onChangeText={setShippingText}
+                      placeholder="0.00"
+                      placeholderTextColor={theme.subtle}
+                      keyboardType="decimal-pad"
+                      accessibilityLabel="Shipping you charge"
+                    />
+                  </View>
+                </View>
+                {priceCents && priceCents > 0 && shippingCents != null ? (
                   <View style={styles.result}>
-                    <FeeBreakdown flat priceCents={priceCents} schedule={schedule} testID="fees-calculator-result" />
+                    <FeeBreakdown flat priceCents={priceCents} shippingCents={shippingCents} schedule={schedule} testID="fees-calculator-result" />
                   </View>
                 ) : null}
               </View>
+              <Text style={styles.feeNote}>Payment processing is also charged on any sales tax the buyer pays.</Text>
             </>
           )}
         </ScrollView>

@@ -36,6 +36,14 @@ describe('feeSchedule', () => {
     expect(quoteFromSchedule(S, 0)).toEqual({ grossCents: 0, platformFeeCents: 0, processingFeeCents: 0, sellerNetCents: 0 });
   });
 
+  it('includes $8 shipping in the fees and net for a $50 item', () => {
+    const quote = quoteFromSchedule(S, 5000, { shippingCents: 800 });
+    expect(quote).toEqual({
+      grossCents: 5800, platformFeeCents: 290, processingFeeCents: 198, sellerNetCents: 5312,
+    });
+    expect(5000 + 800 - quote.platformFeeCents - quote.processingFeeCents).toBe(quote.sellerNetCents);
+  });
+
   it('labels rates', () => {
     expect(bpsToPercentLabel(500)).toBe('5%');
     expect(bpsToPercentLabel(290)).toBe('2.9%');

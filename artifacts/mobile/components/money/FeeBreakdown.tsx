@@ -1,5 +1,5 @@
 /**
- * Sale price -> Brandthread fee -> payment processing -> "You receive".
+ * Sale price + shipping -> Brandthread fee -> payment processing -> "You receive".
  * Numbers come from the server's fee schedule (useFeeSchedule); with no
  * schedule (signed out / offline) or no price the component renders nothing.
  *
@@ -42,6 +42,9 @@ export function FeeBreakdown({ priceCents, shippingCents, collapsible, flat, sch
   const rows = (
     <View style={flat ? undefined : styles.rows}>
       <Row styles={styles} label="Sale price" value={formatCents(priceCents)} />
+      {shippingCents != null && shippingCents > 0 ? (
+        <Row styles={styles} label="Shipping" value={formatCents(shippingCents)} />
+      ) : null}
       <Row styles={styles} label={`Brandthread fee (${bpsToPercentLabel(schedule.platformFeeBps)})`} value={`-${formatCents(quote.platformFeeCents)}`} />
       <Row styles={styles} label="Payment processing" value={`-${formatCents(quote.processingFeeCents)}`} />
       <View style={styles.rule} />

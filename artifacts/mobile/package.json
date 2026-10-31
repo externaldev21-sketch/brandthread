@@ -56,6 +56,7 @@
     "test:navigation:native": "vitest run tests/navigation-scene-isolation.native.test.tsx tests/navigation-scene-isolation.test.ts && node tests/navigation-scene-isolation.device.mjs",
     "test:navigation:native:ci": "NATIVE_GESTURE_REQUIRED=1 pnpm run test:navigation:native",
     "test:onboarding:native": "node tests/onboarding-transitions.device.mjs",
+    "verify:release:age-gate": "node tests/age-gate-signup.device.mjs",
     "test:onboarding:native:ci": "NATIVE_ONBOARDING_REQUIRED=1 pnpm run test:onboarding:native",
     "test:seller-dashboard:native": "node tests/seller-dashboard.device.mjs",
     "test:seller-dashboard:native:ci": "NATIVE_SELLER_DASHBOARD_REQUIRED=1 pnpm run test:seller-dashboard:native",

@@ -831,3 +831,17 @@ mtime_ms = 1793400857259
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/edcb1ec4-e619-462f-90a8-738df9124c51/70086407-7d74-4442-a0bd-a4f45dec1a66"
 storage_version_token = "1793401029156723"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "UCIxdA1Y9mflzM4YpmWrx"
+uri = "file://generated-artifacts/fees/fees-and-payments.jpg"
+type = "image"
+title = "Fees & payments — $50 item + $8 shipping"
+description = "Updated calculator showing shipping, both fees, a $53.12 seller estimate, and the sales-tax processing note."
+logical_id = "87194536-a4b4-4a40-ad9b-01faa8693c31"
+content_hash = "sha256:8f38c9f07093caceabb7902deddbd04ff77ba11a86b1fa0e49afa8de414d9891"
+size = 38245
+mtime_ms = 1793477143702
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/87194536-a4b4-4a40-ad9b-01faa8693c31/223365a6-e139-4d77-b52a-02787854529b"
+storage_version_token = "1793477297008732"
+content_type = "image/jpeg"
