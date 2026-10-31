@@ -295,6 +295,59 @@ describe.each([
   }, 15_000);
 });
 
+describe.each([
+  {
+    type: "percentage",
+    invalidValues: [0, 0.5, 101],
+    validValues: [1, 100],
+    error: "value must be between 1 and 100 for percentage codes",
+  },
+  {
+    type: "fixed",
+    invalidValues: [0],
+    validValues: [0.01, 150],
+    error: "value must be greater than 0 for fixed codes",
+  },
+])("discount amounts: PATCH stored $type codes", ({ type, invalidValues, validValues, error }) => {
+  async function createAmountCode() {
+    const created = await call("POST", "/", SELLER, {
+      code: crypto.randomUUID(), type, value: 10,
+    });
+    expect(created.status).toBe(201);
+    return created.body.id as string;
+  }
+
+  it.each(invalidValues)("rejects value %s with a clear 400 and preserves the complete row", async value => {
+    const codeId = await createAmountCode();
+    const before = await storedCode(codeId);
+    // Omit type so validation must use the saved type, not a request field.
+    const result = await call("PATCH", `/${codeId}`, SELLER, { value, active: false });
+    expect(result.status).toBe(400);
+    expect(result.body.error).toBe(error);
+    expect(await storedCode(codeId)).toEqual(before);
+  });
+
+  it.each(validValues)("persists valid value %s", async value => {
+    const codeId = await createAmountCode();
+    const result = await call("PATCH", `/${codeId}`, SELLER, { value });
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ id: codeId, sellerId: SELLER, type });
+    expect(Number(result.body.value)).toBe(value);
+    const saved = await storedCode(codeId);
+    expect(saved).toMatchObject({ sellerId: SELLER, type });
+    expect(Number(saved.value)).toBe(value);
+  });
+
+  it("rejects another seller's amount edit without changing the row", async () => {
+    const codeId = await createAmountCode();
+    const before = await storedCode(codeId);
+    const result = await call("PATCH", `/${codeId}`, OTHER_SELLER, { value: validValues[0] });
+    expect(result.status).toBe(404);
+    expect(result.body.error).toBe("Discount code not found");
+    expect(await storedCode(codeId)).toEqual(before);
+  });
+});
+
 describe("discount codes: limits and active dates", () => {
   it("creates a code with total + per-customer limits, a start/end time and the seller's time zone", async () => {
     const startsAt = iso(-HOUR);
