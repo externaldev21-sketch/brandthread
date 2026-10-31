@@ -5,10 +5,17 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import crypto from "node:crypto";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, sellerSubscriptionEntitlements, sellerTrialReminderEvents, users } from "@workspace/db";
 
 const sent = vi.hoisted(() => ({ emails: [] as any[], pushes: [] as any[] }));
+const stripeRetrieve = vi.hoisted(() => vi.fn(async (id: string) => ({
+  items: { data: [{ price: {
+    unit_amount: id.includes("both") ? 49000 : 4900, currency: "usd",
+    recurring: { interval: id.includes("both") ? "year" : "month", interval_count: 1 },
+  } }] },
+})));
+vi.mock("../../lib/stripe", () => ({ requireStripe: () => ({ subscriptions: { retrieve: stripeRetrieve } }) }));
 vi.mock("../../lib/brandthreadEmail", () => ({
   sendTrialReminderEmail: async (options: any) => { sent.emails.push(options); return true; },
 }));
@@ -22,21 +29,26 @@ const suffix = crypto.randomBytes(5).toString("hex");
 const web = `remind-web-${suffix}`;
 const apple = `remind-apple-${suffix}`;
 const cancelled = `remind-cancelled-${suffix}`;
-const everyone = [web, apple, cancelled];
+const both = `remind-both-${suffix}`;
+const google = `remind-google-${suffix}`;
+const retry = `remind-retry-${suffix}`;
+const everyone = [web, apple, cancelled, both, google, retry];
 const DAY = 86_400_000;
-const now = new Date();
+const end = new Date("2026-11-01T02:00:00Z");
 // Day 5 of a 7-day trial.
-const start = new Date(now.getTime() - 4.5 * DAY);
-const end = new Date(start.getTime() + 7 * DAY);
+const start = new Date(end.getTime() - 7 * DAY);
+const now = new Date(start.getTime() + 4.5 * DAY);
 
 beforeAll(async () => {
   await db.insert(users).values(everyone.map((clerkId) => ({
-    clerkId, email: `${clerkId}@remind.invalid`, name: clerkId, role: "seller", accountType: "seller",
+    clerkId, email: `${clerkId}@remind.invalid`, name: clerkId, role: "seller",
+    accountType: clerkId === both ? "both" : "seller", timezone: "America/Chicago", ageBand: "18_plus" as const,
   })));
   const { eq } = await import("drizzle-orm");
-  for (const id of [web, cancelled]) {
+  for (const id of [web, cancelled, both]) {
     await db.update(users).set({
       subscriptionStatus: "trialing", subscriptionPlanId: "growth",
+      subscriptionId: `sub_${id}`,
       subscriptionTrialStartedAt: start, subscriptionTrialEndsAt: end,
       subscriptionCancelAtPeriodEnd: id === cancelled,
     }).where(eq(users.clerkId, id));
@@ -45,6 +57,11 @@ beforeAll(async () => {
     clerkUserId: apple, provider: "revenuecat", planId: "starter", status: "trial",
     trialEndsAt: end, expiresAt: end, productIdentifier: "brandthread_starter_monthly",
     providerData: { items: [{ status: "trialing", store: "app_store", auto_renewal_status: "will_renew" }] },
+  });
+  await db.insert(sellerSubscriptionEntitlements).values({
+    clerkUserId: google, provider: "revenuecat", planId: "growth", status: "trial",
+    trialEndsAt: end, expiresAt: end, productIdentifier: "brandthread_growth_annual:annual",
+    providerData: { items: [{ status: "trialing", store: "play_store", auto_renewal_status: "will_renew" }] },
   });
 });
 
@@ -60,25 +77,50 @@ describe("runSellerTrialReminder", () => {
     await runSellerTrialReminder(now);
 
     const mine = sent.emails.filter((e) => everyone.some((id) => e.to.startsWith(id)));
-    expect(mine.map((e) => e.to).sort()).toEqual([`${apple}@remind.invalid`, `${web}@remind.invalid`]);
+    expect(mine.map((e) => e.to).sort()).toEqual([apple, web, both, google].map((id) => `${id}@remind.invalid`).sort());
     const webEmail = mine.find((e) => e.to.startsWith(web));
-    expect(webEmail).toMatchObject({ planLabel: "Growth", amount: "$49", trialEndsAt: end });
+    expect(webEmail).toMatchObject({ planLabel: "Growth", billing: { source: "stripe", amount: "$49", period: "month" }, trialEndsAt: end, timezone: "America/Chicago" });
     expect(webEmail.manageUrl).toMatch(/\/subscription$/);
     expect(webEmail.idempotencyKey).toMatch(/^trial-reminder\//);
     expect(mine.find((e) => e.to.startsWith(apple))).toMatchObject({
-      planLabel: "Starter", amount: "$19.99", manageUrl: "https://apps.apple.com/account/subscriptions",
+      planLabel: "Starter", billing: { source: "app_store", amount: null, period: "month" }, manageUrl: "https://apps.apple.com/account/subscriptions",
     });
     const push = sent.pushes.find((p) => p.userId === web);
     expect(push.message.body).toContain("Cancel anytime before then and you won't be charged.");
     expect(push.message.data.manageUrl).toBe(webEmail.manageUrl);
+    expect(push.message.title).toBe("Your free trial ends Oct 31");
+    expect(mine.find((e) => e.to.startsWith(both)).billing).toEqual({ source: "stripe", amount: "$490", period: "year" });
+    expect(sent.pushes.find((p) => p.userId === both).message.body).toContain("$490/year");
+    expect(sent.pushes.find((p) => p.userId === google).message.body).toContain("Your Google account");
+    expect(sent.pushes.find((p) => p.userId === apple).message.body).not.toContain("$19.99");
 
     const events = await db.select().from(sellerTrialReminderEvents).where(inArray(sellerTrialReminderEvents.sellerId, everyone));
-    expect(events.filter((e) => e.status === "sent").map((e) => e.sellerId).sort()).toEqual([apple, web].sort());
+    expect(events.filter((e) => e.status === "sent").map((e) => e.sellerId).sort()).toEqual([apple, web, both, google].sort());
     expect(events.some((e) => e.sellerId === cancelled)).toBe(false);
 
     // Hourly re-runs never send a second reminder for the same trial.
     const before = sent.emails.length;
     await runSellerTrialReminder(new Date(now.getTime() + 60 * 60 * 1000));
     expect(sent.emails.length).toBe(before);
+  });
+
+  it("retries a failed Stripe price lookup instead of sending an invented catalogue price", async () => {
+    await db.update(users).set({
+      subscriptionStatus: "trialing", subscriptionPlanId: "growth", subscriptionId: `sub_${retry}`,
+      subscriptionTrialStartedAt: start, subscriptionTrialEndsAt: end,
+      subscriptionCancelAtPeriodEnd: false,
+    }).where(eq(users.clerkId, retry));
+    stripeRetrieve.mockRejectedValueOnce(new Error("price lookup unavailable"));
+    const { runSellerTrialReminder } = await import("../sellerTrialReminder");
+    await runSellerTrialReminder(now);
+    const [event] = await db.select().from(sellerTrialReminderEvents).where(eq(sellerTrialReminderEvents.sellerId, retry));
+    expect(event.status).toBe("pending");
+    expect(event.lastError).toContain("price lookup unavailable");
+    expect(sent.emails.some((email) => email.to === `${retry}@remind.invalid`)).toBe(false);
+    expect(sent.pushes.some((push) => push.userId === retry)).toBe(false);
+    await runSellerTrialReminder(new Date(now.getTime() + 6 * 60 * 1000));
+    expect(sent.emails.find((email) => email.to === `${retry}@remind.invalid`).billing).toEqual({
+      source: "stripe", amount: "$49", period: "month",
+    });
   });
 });

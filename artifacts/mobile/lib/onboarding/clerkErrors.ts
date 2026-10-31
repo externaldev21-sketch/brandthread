@@ -26,8 +26,12 @@ export function mapClerkError(err: any): string {
     return 'An account already exists with this email. Log in instead.';
   if (code === 'session_exists' || code === 'identifier_already_signed_in')
     return 'You are already signed in. Sign out to create another account.';
-  if (code === 'form_password_pwned' || code === 'form_password_strength_insufficient')
-    return 'This password is too common or weak. Choose a stronger one.';
+  if (code === 'form_password_pwned')
+    return 'This password has appeared in a data breach. Choose a different one.';
+  if (code === 'form_password_strength_insufficient' || code === 'form_password_not_strong_enough' || code === 'form_password_validation_failed')
+    return 'Choose a stronger password. Avoid common words and passwords.';
+  if (code === 'form_password_size_in_bytes_exceeded')
+    return 'This password is too long. Choose a shorter one.';
   if (code === 'form_password_length_too_short')
     return 'Use at least 8 characters.';
   if (code === 'form_param_format_invalid' || code === 'form_param_nil')

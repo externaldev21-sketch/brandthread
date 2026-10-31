@@ -10,11 +10,12 @@
  * first session of an account never alerts, and neither does signing in again
  * on a device kind already seen.
  *
- * Opt-out: notification preference `login_alerts: false`.
+ * Opt-out: the shared Login alerts preference (including either legacy opt-out).
  */
 import { and, eq, ne, sql } from "drizzle-orm";
-import { db, notificationsFeed, signInEvents, users } from "@workspace/db";
+import { db, notificationsFeed, signInEvents } from "@workspace/db";
 import { logger } from "../logger";
+import { getLoginAlerts } from "./loginAlertPreference";
 
 export type SessionActivity = {
   deviceType?: string | null;
@@ -98,8 +99,7 @@ export const dbSignInDeps: SignInDeps = {
     return { priorSessions: Number(row?.prior ?? 0), seenDevice: row?.seen === true };
   },
   async alertsEnabled(userId) {
-    const [row] = await db.select({ prefs: users.notificationPreferences }).from(users).where(eq(users.clerkId, userId)).limit(1);
-    return (row?.prefs as Record<string, unknown> | null | undefined)?.[LOGIN_ALERTS_PREF] !== false;
+    return getLoginAlerts(userId);
   },
   async notify(userId, sessionId, content) {
     await db.update(signInEvents).set({ alerted: 1 }).where(eq(signInEvents.sessionId, sessionId));

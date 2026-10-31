@@ -801,7 +801,8 @@ router.get("/:id/payment-options", async (req, res) => {
   }
 });
 
-/** Bulk payments made or in flight from each wallet, excluding one order. */
+/** Cumulative paid/claimed bulk allowance, excluding one order. Reversals do
+ * not recycle the cap: even a partial reversal changes the whole card's state. */
 async function walletBulkPaidCents(walletIds: string[], excludeOrderId: string): Promise<Map<string, number>> {
   if (walletIds.length === 0) return new Map();
   const rows = await db.select({
@@ -809,7 +810,7 @@ async function walletBulkPaidCents(walletIds: string[], excludeOrderId: string):
     total: sql<string>`COALESCE(SUM(${sampleOrders.priceCents}), 0)`,
   }).from(sampleOrders).where(and(
     inArray(sampleOrders.walletId, walletIds),
-    inArray(sampleOrders.walletPaymentState, ["processing", "paid"]),
+    inArray(sampleOrders.walletPaymentState, ["processing", "paid", "reversed"]),
     ne(sampleOrders.id, excludeOrderId),
   )).groupBy(sampleOrders.walletId);
   return new Map(rows.map((row) => [row.walletId as string, Number(row.total)]));
@@ -951,7 +952,7 @@ router.post("/:id/pay-from-wallet", async (req, res) => {
       }
       const [spent] = await tx.select({ total: sql<string>`COALESCE(SUM(${sampleOrders.priceCents}), 0)` })
         .from(sampleOrders).where(and(eq(sampleOrders.walletId, walletId),
-          ne(sampleOrders.id, order.id), inArray(sampleOrders.walletPaymentState, ["processing", "paid"])));
+          ne(sampleOrders.id, order.id), inArray(sampleOrders.walletPaymentState, ["processing", "paid", "reversed"])));
       if (!currentWallet || order.priceCents > bulkWalletRemainingCents(currentWallet.balanceCents, Number(spent?.total ?? 0))) {
         throw new Error("BULK_EXCEEDS_PREORDER_CAP");
       }

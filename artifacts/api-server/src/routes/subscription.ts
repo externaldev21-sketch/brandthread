@@ -30,6 +30,8 @@ import { getEffectiveEntitlement, reconcileRevenueCatEntitlement } from "../lib/
 import { PLAN_CATALOGUE, TRIAL_DAYS, isSellerPlanId, type SellerPlanId as PlanId } from "../lib/planCatalogue";
 import { buildPlanPerks, hasAdvancedAnalytics } from "../lib/planPerks";
 import { buildTrialReminderMessage, isDayFourOfFive } from "../jobs/sellerTrialReminder";
+import { stripeTrialBilling } from "../lib/trialReminderCopy";
+import { resolveUserTimezone } from "../lib/userTimezone";
 import { cancellationDetailsFor, isCancelReasonId } from "../lib/cancelReasons";
 import { personHadTrial } from "../lib/personTrial";
 import { syncProductsToPlanSoon } from "../lib/planProductSync";
@@ -165,6 +167,8 @@ router.get("/status", requireRole("owner"), async (req, res) => {
     const [user] = await db
       .select({
         subscriptionId:        users.subscriptionId,
+        timezone: users.timezone,
+        savedTimezone: users.quietHoursTimezone,
         subscriptionStatus:    users.subscriptionStatus,
         subscriptionPeriodEnd: users.subscriptionPeriodEnd,
         subscriptionPlanId:    users.subscriptionPlanId,
@@ -250,7 +254,11 @@ router.get("/status", requireRole("owner"), async (req, res) => {
           daysRemaining: Math.max(0, Math.ceil((trialEndsAt!.getTime() - Date.now()) / (24 * 60 * 60 * 1000))),
           trialEndsAt: trialEndsAt!.toISOString(),
           // Same words as the push / email reminder: what is charged and when.
-          message: buildTrialReminderMessage({ plan: planId, trialEndsAt: trialEndsAt! }).body,
+          message: buildTrialReminderMessage({
+            plan: planId, trialEndsAt: trialEndsAt!,
+            timezone: resolveUserTimezone({ userTimezone: user.timezone, quietHoursTimezone: user.savedTimezone }),
+            billing: stripeTrialBilling(sub),
+          }).body,
           cta: "Manage subscription",
         }
       : null;

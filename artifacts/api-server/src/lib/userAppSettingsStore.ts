@@ -1,6 +1,7 @@
-import { db, userSettings as userAppSettings, forYouFeedCache, buyerTasteProfiles, feedNotInterested } from "@workspace/db";
+import { db, users, userSettings as userAppSettings, forYouFeedCache, buyerTasteProfiles, feedNotInterested } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import { logger } from "./logger";
+import { getLoginAlerts, writeLoginAlerts } from "./security/loginAlertPreference";
 import {
   mergeUserAppSettings, patchInvalidatesForYou, resolveUserAppSettings,
   type UserAppSettings, type UserAppSettingsPatch,
@@ -10,7 +11,7 @@ import {
 export async function getUserAppSettings(userId: string): Promise<{ settings: UserAppSettings; updatedAt: string | null }> {
   try {
     const [row] = await db.select().from(userAppSettings).where(eq(userAppSettings.userId, userId)).limit(1);
-    return { settings: { ...(row?.settings ?? {}), ...resolveUserAppSettings(row?.settings) }, updatedAt: row?.updatedAt?.toISOString() ?? null };
+    return { settings: { ...(row?.settings ?? {}), ...resolveUserAppSettings(row?.settings), loginAlerts: await getLoginAlerts(userId) }, updatedAt: row?.updatedAt?.toISOString() ?? null };
   } catch (err) {
     logger.error({ err, userId }, "user app settings read failed; using defaults");
     return { settings: resolveUserAppSettings(null), updatedAt: null };
@@ -35,6 +36,9 @@ export async function getUserAppSettingsMany(userIds: string[]): Promise<Map<str
 /** Validated partial update. Throws on DB failure so the route can return a real error. */
 export async function updateUserAppSettings(userId: string, patch: UserAppSettingsPatch): Promise<{ settings: UserAppSettings; updatedAt: string }> {
   const { before, after, updatedAt } = await db.transaction(async (tx) => {
+    if (patch.loginAlerts !== undefined) {
+      await tx.select({ id: users.id }).from(users).where(eq(users.clerkId, userId)).limit(1).for("update");
+    }
     const [existing] = await tx.select().from(userAppSettings)
       .where(eq(userAppSettings.userId, userId)).limit(1).for("update");
     const prior = resolveUserAppSettings(existing?.settings);
@@ -43,10 +47,11 @@ export async function updateUserAppSettings(userId: string, patch: UserAppSettin
     const stored = { ...(existing?.settings ?? {}), ...next };
     await tx.insert(userAppSettings).values({ userId, settings: stored, updatedAt: now })
       .onConflictDoUpdate({ target: userAppSettings.userId, set: { settings: stored, updatedAt: now } });
+    if (patch.loginAlerts !== undefined) await writeLoginAlerts(tx, userId, patch.loginAlerts);
     return { before: prior, after: next, updatedAt: now };
   });
   if (patchInvalidatesForYou(before, after)) await clearForYouCache(userId);
-  return { settings: after, updatedAt: updatedAt.toISOString() };
+  return { settings: { ...after, loginAlerts: await getLoginAlerts(userId) }, updatedAt: updatedAt.toISOString() };
 }
 
 export async function clearForYouCache(userId: string): Promise<void> {

@@ -19,7 +19,7 @@ import { z } from "@workspace/api-zod";
  *   sensitiveContent     stored; the API has no sensitive-content classifier yet
  *   reduceMotion, captions, autoplayVideos, highQualityUploads, dataSaver,
  *   highContrast         client display preferences, synced across devices
- *   loginAlerts          new-sign-in security email (lib/loginAlerts.ts, from /auth/sync)
+ *   loginAlerts          compatibility alias of notificationPreferences.login_alerts; gates all new-device alerts
  *   appLanguage          preferred app language (BCP-47); UI is English-only today
  */
 export const USER_APP_SETTINGS_DEFAULTS = {

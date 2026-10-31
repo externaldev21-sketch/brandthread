@@ -25,6 +25,18 @@ export const PROMOTIONAL_PUSH_TYPES: ReadonlySet<string> = new Set([
   "digest",
   "order_anniversary", // "One year ago today" brand nudge (jobs/orderAnniversary.ts)
   "offer",
+  "seller_winback",
+  "seller_weekly_summary",
+  "seller_nudge_onboarding_abandoned",
+  "seller_nudge_no_product",
+  "seller_nudge_no_payouts",
+  "seller_nudge_not_published",
+  "announcement", // general admin broadcasts, not security/moderation notices
+  "drop_early_access",
+  "live_started", // follower broadcasts; requested reminders use explicitRequest
+  "product_launched",
+  "bag_restock",
+  "waitlist_restock",
 ]);
 
 export interface PromoClassifiable {
@@ -37,7 +49,7 @@ export function isPromotionalPush(payload: PromoClassifiable): boolean {
   if (payload.kind === "promotional") return true;
   if (payload.kind === "transactional") return false;
   const type = payload.data?.type;
-  return typeof type === "string" && PROMOTIONAL_PUSH_TYPES.has(type);
+  return typeof type === "string" && (PROMOTIONAL_PUSH_TYPES.has(type) || type.startsWith("seller_nudge_"));
 }
 
 /**

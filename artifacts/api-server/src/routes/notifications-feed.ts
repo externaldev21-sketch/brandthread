@@ -570,6 +570,11 @@ async function sendFeedlessPush(n: PublishInput, pushCategory: PushEventCategory
 }
 
 export async function publishNotification(n: PublishInput): Promise<void> {
+  // Reclassify queued legacy tips as well as current job payloads.
+  if (n.type.startsWith("seller_nudge_") || n.type === "seller_weekly_summary") {
+    n = { ...n, category: "seller_tips", pushCategory: "seller_tips",
+      pushKind: "promotional", pushChannelId: "default", pushSound: "default", pushCategoryId: undefined };
+  }
   // New order / review / failed payout also reach the seller by email (own preference gate).
   if (isMirroredSellerType(n.type)) void mirrorSellerEmail(n);
   const pushCategory = n.pushCategory ?? normalizePushEventCategory(n.category);

@@ -25,6 +25,7 @@ import {
   sendReturnStatusEmail,
   sendTeamInviteEmail,
   sendWelcomeEmail,
+  renderTrialReminderEmail,
 } from "../brandthreadEmail";
 
 beforeEach(() => {
@@ -34,6 +35,26 @@ beforeEach(() => {
   vi.stubEnv("RESEND_API_KEY", "");
   vi.stubEnv("MAIL_FROM", "");
   vi.stubEnv("RESEND_FROM_EMAIL", "");
+});
+
+describe("trial reminder email", () => {
+  it.each([
+    ["stripe", "$490", "year", "Your card will be charged $490/year."],
+    ["app_store", null, "month", "Your Apple ID will be charged the renewal price shown in your App Store subscriptions (billed every month)."],
+    ["play_store", null, "year", "Your Google account will be charged the renewal price shown in your Google Play subscriptions (billed every year)."],
+  ] as const)("renders %s billing in the seller's timezone", (source, amount, period, text) => {
+    const email = renderTrialReminderEmail({
+      to: "seller@example.test", planLabel: "Growth",
+      billing: { source, amount, period }, timezone: "America/Chicago",
+      trialEndsAt: new Date("2026-11-01T02:00:00Z"),
+      manageUrl: "https://example.test/subscription", idempotencyKey: "trial-test",
+    });
+    expect(email.subject).toBe("Your Brandthread free trial ends October 31");
+    expect(email.html).toContain(text);
+    expect(email.html).not.toContain("November 1");
+    if (source !== "stripe") expect(email.html).not.toContain("your card");
+    expect(email.html).toContain("https://example.test/subscription");
+  });
 });
 
 afterEach(() => {

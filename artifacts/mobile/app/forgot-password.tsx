@@ -2,7 +2,7 @@
  * Forgot / Reset password — Brandthread premium dark design
  * Steps: email → code + new password → done
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { goBackOr } from '@/lib/navigation/goBackOr';
 
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ScrollView, StatusBar } from 'react-native';
@@ -53,6 +53,16 @@ export default function ForgotPasswordScreen() {
   const [error, setError]       = useState('');
   const [notice, setNotice]     = useState('');
   const [loading, setLoading]   = useState(false);
+  const [resendSeconds, setResendSeconds] = useState(0);
+  const resendUntil = useRef(0);
+  const sending = useRef(false);
+
+  useEffect(() => {
+    if (!resendSeconds) return;
+    const tick = () => setResendSeconds(Math.max(0, Math.ceil((resendUntil.current - Date.now()) / 1000)));
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [resendSeconds > 0]);
 
   const isFetching = loading;
   // Matches the "Use at least 8 characters" hint under the field.
@@ -60,17 +70,21 @@ export default function ForgotPasswordScreen() {
 
   // ─── Send reset code ─────────────────────────────────────────────────────────
   async function handleSendCode() {
-    if (!email.trim() || isFetching) return;
+    if (!email.trim() || isFetching || sending.current || Date.now() < resendUntil.current) return;
+    sending.current = true;
     setLoading(true);
     setError('');
     setNotice('');
     try {
       await api.auth.requestPasswordReset(email.trim().toLowerCase());
-      if (step === 'code') setNotice(`New code sent to ${email.trim()}.`);
+      resendUntil.current = Date.now() + 30_000;
+      setResendSeconds(30);
+      if (step === 'code') setNotice(`We sent a new code to ${email.trim()}. Any code from the last 15 minutes will work.`);
       setStep('code');
     } catch (e: any) {
       setError(mapError(e));
     } finally {
+      sending.current = false;
       setLoading(false);
     }
   }
@@ -247,14 +261,17 @@ export default function ForgotPasswordScreen() {
               <TouchableOpacity
                 style={s.resendBtn}
                 onPress={handleSendCode}
-                disabled={isFetching}
+                disabled={isFetching || resendSeconds > 0}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel="Resend code"
+                accessibilityLabel={resendSeconds > 0 ? `Resend in 0:${String(resendSeconds).padStart(2, '0')}` : 'Resend code'}
+                accessibilityState={{ disabled: isFetching || resendSeconds > 0 }}
               >
                 <Text style={s.resendText}>
                   {"Didn't get it? "}
-                  <Text style={{ color: theme.accent, fontFamily: FONT.semibold }}>Resend code</Text>
+                  <Text style={{ color: theme.accent, fontFamily: FONT.semibold, opacity: resendSeconds > 0 ? 0.5 : 1 }}>
+                    {resendSeconds > 0 ? `Resend in 0:${String(resendSeconds).padStart(2, '0')}` : 'Resend code'}
+                  </Text>
                 </Text>
               </TouchableOpacity>
               {notice ? <Text style={s.noticeText} accessibilityLiveRegion="polite">{notice}</Text> : null}
@@ -312,9 +329,11 @@ function mapError(err: any): string {
       case 'INVALID_CODE':
         return "That code isn't right. Check your email and try again.";
       case 'CODE_EXPIRED':
-        return 'Code expired. Request a new one.';
+      case 'TOO_MANY_ATTEMPTS':
+        return 'That code has expired. Tap Resend to get a new one.';
+      case 'PASSWORD_REJECTED':
       case 'WEAK_PASSWORD':
-        return 'Use at least 8 characters.';
+        return err.message?.replace(/^API \d+: /, '') || 'Choose a stronger password.';
       case 'RATE_LIMITED':
         return 'Too many attempts. Please wait a moment.';
       case 'timeout':

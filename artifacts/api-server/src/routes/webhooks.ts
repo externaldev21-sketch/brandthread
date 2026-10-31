@@ -5,7 +5,7 @@
 import { assignEditionNumbers } from "../lib/editions";
 import { Router, type Request, type Response } from "express";
 import crypto from "crypto";
-import { generateOrderNumberIn } from "../lib/orderNumber";
+import { withOrderNumber } from "../lib/orderNumber";
 import type Stripe from "stripe";
 import {
   db, checkoutSessions, orders, orderItems, productVariants, products, users, notificationsFeed,
@@ -80,7 +80,6 @@ import { productThumbnail } from "../lib/activityEvents";
 import { loadReceiptExtras } from "../lib/orderReceipt";
 import { notifyBuyerOrderCancelled, notifyBuyerOrderConfirmed, notifySellerOrderOversold, newOrderCopy } from "../lib/orderNotifications";
 import { ORDER_SOUND_FILE, sendPushToUser, stableNotificationId } from "../lib/push";
-import { nextOrderNumber } from "../lib/orderNumber";
 import { notifyStockLevelChanged } from "../lib/stockNotifications";
 import { profilesById } from "../lib/safety";
 import { NEW_ORDER_PUSH_SOUND } from "../lib/newOrderPushSound";
@@ -1210,12 +1209,10 @@ export async function handleCheckoutPaid(
       }
     }
 
-    // Step 3: Short order number (BT-4821), unique across every store
-    const orderNumber = await generateOrderNumberIn(tx);
-
-    // Step 4: Insert order — pending if stock OK, refund_pending if oversold
+    // Steps 3–4: insert with a unique BT number, retrying just this savepoint
+    // on a number collision — never repeat stock or money operations.
     const dropId: string | null = orderDropId;
-    const [order] = await tx
+    const [order] = await withOrderNumber(tx, (sp, orderNumber) => sp
       .insert(orders)
       .values({
         ownerId,
@@ -1251,7 +1248,7 @@ export async function handleCheckoutPaid(
           isGift: true, giftTo: csRecord.giftTo, giftFrom: csRecord.giftFrom, giftMessage: csRecord.giftMessage,
         } : {}),
       })
-      .returning();
+      .returning());
     createdOrderId = order.id;
 
     // "Day 1": the brand's first 100 distinct buyers (lib/dayOne.ts).

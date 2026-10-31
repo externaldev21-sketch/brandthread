@@ -50,10 +50,10 @@ vi.mock("@workspace/db", () => {
   };
 });
 
-import { sendPushToUser } from "./push";
-import { isPromotionalPush, promoConsentAllows } from "./pushPolicy";
+import { sendPushToUser, buildExpoPushMessages, preferenceKey } from "./push";
+import { isPromotionalPush, promoConsentAllows, PROMOTIONAL_PUSH_TYPES } from "./pushPolicy";
 
-const base = { accountType: "buyer", preferences: {}, pushEnabled: true, quietHoursStart: null, quietHoursEnd: null, quietHoursTimezone: "UTC" };
+const base = { accountType: "buyer", ageBand: "18_plus", underageBlockedAt: null, deletedAt: null, preferences: {}, pushEnabled: true, quietHoursStart: null, quietHoursEnd: null, quietHoursTimezone: "UTC" };
 
 beforeEach(() => {
   state.tokenQueries = 0;
@@ -62,6 +62,16 @@ beforeEach(() => {
 });
 
 describe("promotional push classification", () => {
+  it.each([...PROMOTIONAL_PUSH_TYPES, "seller_nudge_future_tip"])("%s requires affirmative promotional consent", async (type) => {
+    expect(isPromotionalPush({ data: { type } })).toBe(true);
+    for (const promoPushOptIn of [undefined, null, false]) {
+      expect(promoConsentAllows({ data: { type } }, { promoPushOptIn })).toBe(false);
+    }
+    state.recipient = { ...base, promoPushOptIn: false };
+    expect(await sendPushToUser("u1", { title: "Tip", body: "x", data: { type } }, "seller_tips")).toBe(false);
+    expect(state.tokenQueries).toBe(0);
+    expect(promoConsentAllows({ data: { type } }, { promoPushOptIn: true })).toBe(true);
+  });
   it("classifies marketing types as promotional and orders/messages as transactional", () => {
     for (const type of ["drop_live", "new_product", "price_drop", "back_in_stock", "abandoned_cart"]) {
       expect(isPromotionalPush({ data: { type } })).toBe(true);
@@ -82,6 +92,29 @@ describe("promotional push classification", () => {
 });
 
 describe("sendPushToUser promotional chokepoint", () => {
+  it("uses the tips switch, never the new-orders switch, even for legacy queued tips", async () => {
+    expect(preferenceKey("seller", "seller_tips")).toBe("seller_tips");
+    expect(preferenceKey("both", "seller_tips")).toBe("seller_tips");
+    const payload = { title: "Set up", body: "x", data: { type: "seller_nudge_no_product", category: "orders" } };
+    state.recipient = { ...base, accountType: "seller", promoPushOptIn: true, preferences: { new_orders: false, seller_tips: true } };
+    await sendPushToUser("u1", payload, "order");
+    expect(state.tokenQueries).toBe(1);
+    state.tokenQueries = 0;
+    state.recipient = { ...base, accountType: "seller", promoPushOptIn: true, preferences: { new_orders: true, seller_tips: false } };
+    await sendPushToUser("u1", payload, "order");
+    expect(state.tokenQueries).toBe(0);
+  });
+
+  it.each(["seller_nudge_no_product", "seller_weekly_summary"])("%s cannot inherit the sales channel or chime", (type) => {
+    const [message] = buildExpoPushMessages([{ token: "ExponentPushToken[test]", platform: "android" }], {
+      title: "Tip", body: "x", data: { type, category: "orders" },
+      channelId: "orders", sound: "order_received.wav", categoryId: "new_order",
+    });
+    expect(message.channelId).toBe("default");
+    expect(message.sound).toBe("default");
+    expect(message.data?.category).toBe("seller_tips");
+    expect(message.categoryId).toBeUndefined();
+  });
   it("blocks promotional pushes when promo opt-in is off (default)", async () => {
     state.recipient = { ...base, promoPushOptIn: false };
     const sent = await sendPushToUser("u1", { title: "Drop is live!", body: "x", data: { type: "drop_live" } }, "drop");

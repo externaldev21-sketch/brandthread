@@ -10,6 +10,7 @@ import { accountPrivacyFromAppSettings, mirrorAccountPrivacy } from "../lib/priv
 import { requireAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
 import { clearForYouCache, resetRecommendations } from "../lib/userAppSettingsStore";
+import { getLoginAlerts, writeLoginAlerts } from "../lib/security/loginAlertPreference";
 import {
   mergeUserSettings, parseUserSettingsPatch, storedSizeOk, toUserSettingsDto,
 } from "../lib/userSettings";
@@ -22,6 +23,8 @@ router.get("/", async (req, res) => {
   try {
     const [row] = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1);
     const dto = toUserSettingsDto(row);
+    const alerts = await getLoginAlerts(userId);
+    if (!alerts || "loginAlerts" in dto.settings) dto.settings.loginAlerts = alerts;
     // Preserve the generic KV wire contract (including {} on first load).
     // Policy consumers and typed settings clients resolve their own defaults.
     res.json(dto);
@@ -42,7 +45,7 @@ router.patch("/", rateLimit("mutation"), async (req, res) => {
     let personalizationChanged = false;
     const result = await db.transaction(async (tx) => {
       const privacyPatch = accountPrivacyFromAppSettings(parsed.patch);
-      if (Object.keys(privacyPatch).length) {
+      if (Object.keys(privacyPatch).length || parsed.patch.loginAlerts !== undefined) {
         await tx.select({ id: users.id }).from(users).where(eq(users.clerkId, userId)).limit(1).for("update");
       }
       const [existing] = await tx.select().from(userSettings)
@@ -63,6 +66,7 @@ router.patch("/", rateLimit("mutation"), async (req, res) => {
       const updatedAt = new Date();
       const [row] = await tx.insert(userSettings).values({ userId, settings, updatedAt })
         .onConflictDoUpdate({ target: userSettings.userId, set: { settings, updatedAt } }).returning();
+      if (parsed.patch.loginAlerts !== undefined) await writeLoginAlerts(tx, userId, parsed.patch.loginAlerts !== false);
       await mirrorAccountPrivacy(tx, userId, privacyPatch);
       if (Object.keys(privacyPatch).length) {
         const [merged] = await tx.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1);
@@ -76,6 +80,8 @@ router.patch("/", rateLimit("mutation"), async (req, res) => {
     }
     if (personalizationChanged) await clearForYouCache(userId);
     const dto = toUserSettingsDto(result);
+    const alerts = await getLoginAlerts(userId);
+    if (!alerts || "loginAlerts" in dto.settings) dto.settings.loginAlerts = alerts;
     res.json(dto);
   } catch (err) {
     (req as any).log?.error?.({ err }, "user settings save failed");

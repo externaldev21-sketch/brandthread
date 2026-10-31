@@ -115,6 +115,7 @@ async function notifyLaunch(productId: string, notifyFollowers: boolean, now: Da
     .where(and(eq(productLaunchAlerts.productId, productId), isNull(productLaunchAlerts.notifiedAt)))
     .returning({ userId: productLaunchAlerts.userId });
   const recipients = new Set(claimedAlerts.map((a) => a.userId));
+  const requested = new Set(recipients);
 
   if (notifyFollowers) {
     const followerRows = await db
@@ -132,6 +133,7 @@ async function notifyLaunch(productId: string, notifyFollowers: boolean, now: Da
         userId,
         category: "stock",
         type: "product_launched",
+        pushExplicitRequest: requested.has(userId),
         title: "New drop",
         body: `${product.name} is live now.`,
         targetId: productId,

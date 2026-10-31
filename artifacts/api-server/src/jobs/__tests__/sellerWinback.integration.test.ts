@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import crypto from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { db, sellerWinbackMessages, users } from "@workspace/db";
+import { sellerFromUnsubscribeToken, turnOffSellerTipsEmail } from "../../lib/sellerLifecycle/unsubscribe";
 
 const sendEmail = vi.fn().mockResolvedValue(true);
 const push = vi.fn().mockResolvedValue(true);
@@ -13,7 +14,7 @@ const { runSellerWinback } = await import("../sellerWinback");
 const suffix = crypto.randomBytes(5).toString("hex");
 const now = new Date("2026-10-10T12:00:00Z");
 const DAY = 86_400_000;
-const ids = [`wb-due-${suffix}`, `wb-early-${suffix}`, `wb-active-${suffix}`];
+const ids = [`wb-due-${suffix}`, `wb-early-${suffix}`, `wb-active-${suffix}`, `wb-unsub-${suffix}`, `wb-no-link-${suffix}`];
 
 afterAll(async () => {
   await db.delete(sellerWinbackMessages).where(inArray(sellerWinbackMessages.sellerId, ids));
@@ -32,10 +33,36 @@ describe("seller win-back job", () => {
     expect(to).toContain(`${ids[0]}@test.local`);
     expect(to).not.toContain(`${ids[1]}@test.local`);
     expect(to).not.toContain(`${ids[2]}@test.local`);
-    expect(push).toHaveBeenCalledWith(ids[0], expect.objectContaining({ data: expect.objectContaining({ route: "/subscription" }) }), "subscription");
+    expect(push).toHaveBeenCalledWith(ids[0], expect.objectContaining({ kind: "promotional", data: expect.objectContaining({ route: "/subscription" }) }), "subscription");
+    const html = sendEmail.mock.calls.find(([a]) => a.to === `${ids[0]}@test.local`)![0].html as string;
+    const unsubscribe = html.match(/href="([^"]+\/api\/public\/seller-emails\/unsubscribe\/[^"]+)"/)![1];
+    expect(sellerFromUnsubscribeToken(decodeURIComponent(new URL(unsubscribe).pathname.split("/").pop()!))).toBe(ids[0]);
 
     sendEmail.mockClear();
     await runSellerWinback(new Date(now.getTime() + DAY));
     expect(sendEmail.mock.calls.map(([a]) => (a as any).to)).not.toContain(`${ids[0]}@test.local`);
+  });
+  it("honours the same signed unsubscribe preference as activation tips", async () => {
+    await db.insert(users).values({
+      clerkId: ids[3], email: `${ids[3]}@test.local`, name: "Unsubscribed", accountType: "seller",
+      subscriptionStatus: "canceled", subscriptionPeriodEnd: new Date(now.getTime() - 8 * DAY),
+    });
+    await turnOffSellerTipsEmail(ids[3]);
+    sendEmail.mockClear();
+    await runSellerWinback(now);
+    expect(sendEmail.mock.calls.some(([a]) => a.to === `${ids[3]}@test.local`)).toBe(false);
+  });
+  it("never sends a commercial email without a signed unsubscribe link", async () => {
+    await db.insert(users).values({
+      clerkId: ids[4], email: `${ids[4]}@test.local`, name: "No link", accountType: "seller",
+      subscriptionStatus: "expired", subscriptionPeriodEnd: new Date(now.getTime() - 8 * DAY),
+    });
+    vi.stubEnv("EMAIL_TOKEN_SECRET", "");
+    vi.stubEnv("SESSION_SECRET", "");
+    sendEmail.mockClear();
+    try {
+      await runSellerWinback(now);
+      expect(sendEmail.mock.calls.some(([a]) => a.to === `${ids[4]}@test.local`)).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
   });
 });

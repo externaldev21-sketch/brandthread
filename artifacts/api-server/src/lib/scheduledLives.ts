@@ -111,6 +111,7 @@ export async function markScheduledLiveStarted(input: {
     userId,
     category: "drops",
     type: "live_started",
+    pushExplicitRequest: true, // these recipients explicitly requested this scheduled live
     title: `${label} is live now`,
     body: `${row.title} just started.`,
     targetId: input.streamId,

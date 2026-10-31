@@ -146,7 +146,7 @@ export async function failedDropShortfallReport(limit = 100, offset = 0) {
     recoveredCents: sellerRecoveries.recoveredCents, forgivenCents: sellerRecoveries.forgivenCents,
     outstandingCents: sql<number>`(${sellerRecoveries.amountCents} - ${sellerRecoveries.recoveredCents} - ${sellerRecoveries.forgivenCents})::int`,
     createdAt: sellerRecoveries.createdAt,
-  }).from(sellerRecoveries).innerJoin(drops, eq(drops.id, sellerRecoveries.dropId))
+  }).from(sellerRecoveries).leftJoin(drops, eq(drops.id, sellerRecoveries.dropId))
     .where(and(eq(sellerRecoveries.source, "failed_drop"), eq(sellerRecoveries.status, "open"),
       sql`${sellerRecoveries.amountCents} > ${sellerRecoveries.recoveredCents} + ${sellerRecoveries.forgivenCents}`))
     .orderBy(sellerRecoveries.createdAt, sellerRecoveries.id).limit(limit).offset(offset);

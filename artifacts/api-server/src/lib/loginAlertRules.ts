@@ -1,4 +1,4 @@
-// Pure Login-alerts decisions (unit-tested); the DB + email side is loginAlerts.ts.
+// Historical session-rule/label helpers only; production alerts use security/signInAlerts.ts.
 
 /** Short, human device label from a User-Agent ("iPhone", "Android", "Mac", …). Pure. */
 export function describeDevice(userAgent: string | null | undefined): string {

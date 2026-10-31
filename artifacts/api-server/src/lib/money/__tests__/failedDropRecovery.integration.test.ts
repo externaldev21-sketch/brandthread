@@ -114,8 +114,13 @@ describe("failed preorder shortfalls become collectable seller debt", () => {
     const beforeTransfer = fake.state.transfers.length;
     const released = await releaseOrderFunds(next.id, "sweeper", { now: new Date(delivered.payoutReleaseAt!.getTime() + 1) });
     expect(released, JSON.stringify(released)).toMatchObject({ execution: { state: "paid" } });
-    expect(released.execution?.amountCents).toBe(next.sellerNetCents - debt.amountCents);
+    // Release records keep the original entitlement plus the separate netted
+    // amount. Only the provider transfer is reduced.
+    expect(released.execution).toMatchObject({
+      amountCents: next.sellerNetCents, recoveryNettedCents: debt.amountCents,
+    });
     expect(fake.state.transfers).toHaveLength(beforeTransfer + 1);
+    expect(fake.state.transfers.at(-1)?.amount).toBe(next.sellerNetCents - debt.amountCents);
     const [settled] = await db.select().from(sellerRecoveries).where(eq(sellerRecoveries.id, debt.id));
     expect(settled).toMatchObject({ status: "recovered", recoveredCents: debt.amountCents });
     expect(await sellerRecoveryOwedCents(db, f.seller)).toBe(0);
@@ -185,6 +190,18 @@ describe("failed preorder shortfalls become collectable seller debt", () => {
       expect(response).toMatchObject({ status: 403, body: { code: "MANUFACTURER_SAME_AS_SELLER" } });
       expect(fake.state.transfers).toHaveLength(0);
     } finally { fake.stripe.accounts.listExternalAccounts = original; }
+  });
+
+  it("does not let a partial reversal recycle the whole manufacturer allowance", async () => {
+    const f = await fundedDrop();
+    await payBulk(f);
+    // The provider marks the entire card reversed even for a small partial
+    // return. Do not remove its historical spend from the cumulative cap.
+    await db.update(sampleOrders).set({ walletPaymentState: "reversed" }).where(eq(sampleOrders.id, f.bulk.id));
+    const second = await seedBulkOrder(f.seller, f.manufacturer.id, Math.floor(f.wallet.balanceCents / 4));
+    expect(await call(app.base, "POST", `/api/sample-orders/${second.id}/pay-from-wallet`, f.seller, { walletId: f.wallet.id }))
+      .toMatchObject({ status: 409, body: { code: "BULK_EXCEEDS_PREORDER_CAP" } });
+    expect(fake.state.transfers).toHaveLength(1);
   });
 
   it("refuses held funds when Stripe cannot verify bank independence", async () => {

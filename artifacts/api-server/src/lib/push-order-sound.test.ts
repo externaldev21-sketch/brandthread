@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ORDER_SOUND_FILE, buildExpoPushMessages, resolvePushSound } from "./push";
+import { newOrderPushDelivery } from "./saleAlerts";
 
 describe("new order sound (Settings › Sounds & haptics)", () => {
   it("plays the order chime by default", () => {
@@ -28,6 +29,7 @@ describe("new order sound (Settings › Sounds & haptics)", () => {
     expect(() => readFileSync(asset)).not.toThrow();
     const webhooks = readFileSync(resolve(__dirname, "../routes/webhooks.ts"), "utf8");
     expect(webhooks).not.toMatch(/order-received\.wav/);
-    expect(webhooks).toMatch(/pushSound: ORDER_SOUND_FILE/);
+    expect(webhooks).toContain("...newOrderPushDelivery(sellerPrefs?.preferences)");
+    expect(newOrderPushDelivery({})).toEqual({ pushSound: ORDER_SOUND_FILE, pushChannelId: "orders" });
   });
 });

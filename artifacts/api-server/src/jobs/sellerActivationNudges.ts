@@ -56,8 +56,10 @@ export async function runSellerActivationNudges(now = new Date()): Promise<{ sen
       if (decision.push && sellerTipsEnabled(seller.preferences, "push")) {
         await publishNotification({
           userId: seller.clerkId,
-          category: "orders",
-          pushCategory: "order",
+          category: "seller_tips",
+          pushCategory: "seller_tips",
+          pushKind: "promotional",
+          pushChannelId: "default",
           type: `seller_nudge_${decision.kind}`,
           title: copy.title,
           body: copy.body,
@@ -67,8 +69,9 @@ export async function runSellerActivationNudges(now = new Date()): Promise<{ sen
         }).then(() => { pushed = true; }).catch((err) => logger.warn({ err, sellerId: seller.clerkId }, "Activation nudge push failed"));
       }
       let emailed = false;
-      if (seller.email && sellerTipsEnabled(seller.preferences, "email")) {
-        const email = nudgeEmail(decision.kind, sellerTipsUnsubscribeUrl(seller.clerkId));
+      const unsubscribeUrl = sellerTipsUnsubscribeUrl(seller.clerkId);
+      if (seller.email && unsubscribeUrl && sellerTipsEnabled(seller.preferences, "email")) {
+        const email = nudgeEmail(decision.kind, unsubscribeUrl);
         emailed = await sendBrandthreadEmail({
           to: seller.email, subject: email.subject, html: email.html,
           idempotencyKey: `${decision.claimKind}/${seller.clerkId}`,

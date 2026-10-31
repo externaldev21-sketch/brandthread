@@ -144,7 +144,9 @@ payouts are not netted (the money goes straight to the seller).
 * `PREORDER_BULK_MAX_PCT` caps cumulative paid **and processing** wallet bulk
   orders at a percentage of collected wallet funds, after fees (default **60%**).
   The cap and open-drop state are rechecked under the drop lock when reserving
-  funds; concurrent cards cannot each consume the same allowance.
+  funds; concurrent cards cannot each consume the same allowance. Reversed
+  cards still count toward cumulative spend, so a small partial reversal
+  cannot recycle an entire manufacturer's allowance.
 * Wallet-funded factories must be verified and independent: same owning login
   (including linked profiles), Stripe account, live bank fingerprint, email or
   private company email domain is refused. Stripe bank-list failures or missing

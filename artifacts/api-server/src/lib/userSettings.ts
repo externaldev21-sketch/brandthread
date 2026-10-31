@@ -15,6 +15,8 @@ import { z } from "@workspace/api-zod";
  * style interests (buyer_preferences), the push categories handled by
  * /api/notification-prefs, DM privacy + private account (/api/auth/privacy),
  * and device-only switches (biometric lock, saved login).
+ * `loginAlerts` is a compatibility alias of notificationPreferences.login_alerts;
+ * both settings APIs share the same master security-alert preference.
  */
 
 /** Max serialized size of one PATCH body and of the stored object. */

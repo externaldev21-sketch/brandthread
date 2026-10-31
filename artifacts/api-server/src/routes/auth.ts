@@ -13,7 +13,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { RATE_LIMIT_POLICIES, consumeRateLimitBucket, rateLimit } from "../middlewares/rateLimit";
 import { awardLoyaltyPointsOnce } from "./loyalty";
 import { eraseUnderageAccount, isUnderageEmailBlocked, UNDER_13_MESSAGE } from "../lib/underagePrivacy";
-import { recordSignInAndAlert } from "../lib/loginAlerts";
+import { passwordPolicyMessage } from "../lib/security/passwordPolicy";
 import { isMailerConfigured, sendPasswordResetEmail } from "../lib/mailer";
 import {
   DELETION_GRACE_DAYS,
@@ -325,16 +325,6 @@ router.post("/sync", requireAuth, validateRequest({ body: syncBodySchema }), asy
     }
     const { user, created, deletionCancelled } = synced;
     if (deletionCancelled) void resumeSubscriptionAfterRestore(clerkUserId, req.log);
-    // Login alerts (Settings → Password and security): records this Clerk
-    // session and emails the owner when it's a new sign-in. Off the
-    // request path; never fails the sync.
-    if (user.ageBand === "13_17" || user.ageBand === "18_plus") void recordSignInAndAlert({
-      userId: clerkUserId,
-      sessionId: getAuth(req).sessionId,
-      email: user.email,
-      name: user.displayName ?? user.name,
-      userAgent: req.get("user-agent") ?? null,
-    });
     res.status(created ? 201 : 200).json({ ...user, deletionCancelled });
     // New-device sign-in alert (lib/security/signInAlerts.ts); never delays or fails sync.
     if (user.ageBand === "13_17" || user.ageBand === "18_plus") {
@@ -1444,11 +1434,16 @@ router.post(
       const clerkUser = list.data[0];
       if (clerkUser) {
         const code = generateResetCode();
-        await db.insert(passwordResetCodes).values({
-          email,
-          clerkId: clerkUser.id,
-          codeHash: hashResetCode(code),
-          expiresAt: new Date(Date.now() + PASSWORD_RESET_CODE_TTL_MS),
+        await db.transaction(async (tx) => {
+          // Serialize issuance with completion for this email only, so a
+          // concurrent resend cannot escape successful-reset invalidation.
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`password-reset:${hashResetCode(email)}`}))`);
+          await tx.insert(passwordResetCodes).values({
+            email,
+            clerkId: clerkUser.id,
+            codeHash: hashResetCode(code),
+            expiresAt: new Date(Date.now() + PASSWORD_RESET_CODE_TTL_MS),
+          });
         });
         const sent = await sendPasswordResetEmail({ to: email, code });
         if (!sent) {
@@ -1493,61 +1488,84 @@ router.post(
     }
 
     try {
-      const [latest] = await db
+      const now = new Date();
+      const cutoff = new Date(now.getTime() - PASSWORD_RESET_CODE_TTL_MS);
+      const codeHash = hashResetCode(code);
+      // Include the submitted hash even outside the window to return an
+      // explicit expiry error, without loading the email's whole history.
+      const issued = await db
         .select()
         .from(passwordResetCodes)
-        .where(eq(passwordResetCodes.email, email))
-        .orderBy(desc(passwordResetCodes.createdAt))
-        .limit(1);
+        .where(sql`${passwordResetCodes.email} = ${email} AND
+          (${passwordResetCodes.createdAt} >= ${cutoff} OR ${passwordResetCodes.codeHash} = ${codeHash})`)
+        .orderBy(desc(passwordResetCodes.createdAt));
+      const active = issued.filter((row) =>
+        !row.usedAt && row.expiresAt.getTime() > now.getTime() && row.createdAt.getTime() >= cutoff.getTime());
+      const matching = active.find((row) => row.codeHash === codeHash);
 
-      if (!latest || latest.usedAt) {
+      if (!active.length) {
+        const expired = issued.some((row) => !row.usedAt &&
+          (row.expiresAt.getTime() <= now.getTime() || row.createdAt.getTime() < cutoff.getTime()));
         res.status(400).json({
-          error: "That code isn't valid. Request a new one.",
-          code: "INVALID_CODE",
+          error: expired ? "That code has expired. Tap Resend to get a new one." : "That code isn't valid. Request a new one.",
+          code: expired ? "CODE_EXPIRED" : "INVALID_CODE",
         });
         return;
       }
-      if (latest.expiresAt.getTime() < Date.now()) {
+      // An earlier expired code must not be misreported as a typo just
+      // because a newer, still-valid email has also been sent.
+      if (!matching && issued.some((row) => !row.usedAt && row.codeHash === codeHash)) {
         res.status(400).json({
-          error: "That code has expired. Request a new one.",
+          error: "That code has expired. Tap Resend to get a new one.",
           code: "CODE_EXPIRED",
         });
         return;
       }
-      // Counted per code (atomic, shared by every instance) before comparing,
-      // so parallel guesses can't slip past the cap.
-      const attempts = await consumeRateLimitBucket(
-        `password-reset-attempt:${latest.id}`,
-        { ...RATE_LIMIT_POLICIES.authentication, limit: PASSWORD_RESET_MAX_ATTEMPTS, windowMs: PASSWORD_RESET_CODE_TTL_MS },
-      );
-      if (attempts.count > PASSWORD_RESET_MAX_ATTEMPTS) {
-        await db
-          .update(passwordResetCodes)
-          .set({ usedAt: new Date() })
-          .where(sql`${passwordResetCodes.id} = ${latest.id} AND ${passwordResetCodes.usedAt} IS NULL`);
+      // Only wrong code guesses spend the code budget. A correct code with
+      // a rejected password (or a provider outage) is not a failed guess.
+      if (!matching) {
+        let anyAllowed = false;
+        for (const row of active) {
+          const attempts = await consumeRateLimitBucket(
+            `password-reset-attempt:${row.id}`,
+            { ...RATE_LIMIT_POLICIES.authentication, limit: PASSWORD_RESET_MAX_ATTEMPTS, windowMs: PASSWORD_RESET_CODE_TTL_MS },
+          );
+          if (attempts.count <= PASSWORD_RESET_MAX_ATTEMPTS) anyAllowed = true;
+        }
         res.status(400).json({
-          error: "Too many attempts. Request a new code.",
-          code: "TOO_MANY_ATTEMPTS",
-        });
-        return;
-      }
-      if (hashResetCode(code) !== latest.codeHash) {
-        res.status(400).json({
-          error: "That code isn't right. Check your email and try again.",
-          code: "INVALID_CODE",
+          error: anyAllowed ? "That code isn't right. Check your email and try again." : "That code has expired. Tap Resend to get a new one.",
+          code: anyAllowed ? "INVALID_CODE" : "TOO_MANY_ATTEMPTS",
         });
         return;
       }
 
-      await clerkClient.users.updateUser(latest.clerkId, { password: newPassword });
-
-      // Marked used only after Clerk confirms the password change, guarded so
-      // a concurrent retry of the same code can't both report success.
-      const [claimed] = await db
-        .update(passwordResetCodes)
-        .set({ usedAt: new Date() })
-        .where(sql`${passwordResetCodes.id} = ${latest.id} AND ${passwordResetCodes.usedAt} IS NULL`)
-        .returning({ id: passwordResetCodes.id });
+      const claimed = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`password-reset:${hashResetCode(email)}`}))`);
+        const [fresh] = await tx.select().from(passwordResetCodes).where(sql`
+          ${passwordResetCodes.id} = ${matching.id}
+          AND ${passwordResetCodes.usedAt} IS NULL
+        `).limit(1);
+        if (!fresh) return false;
+        const checkedAt = Date.now();
+        if (fresh.expiresAt.getTime() <= checkedAt ||
+          fresh.createdAt.getTime() < checkedAt - PASSWORD_RESET_CODE_TTL_MS) return "expired";
+        const budget = await tx.execute(sql`SELECT request_count FROM rate_limit_buckets
+          WHERE bucket_key = ${`password-reset-attempt:${fresh.id}`} AND expires_at > now()`);
+        if (Number(budget.rows[0]?.request_count ?? 0) >= PASSWORD_RESET_MAX_ATTEMPTS) return "exhausted";
+        await clerkClient.users.updateUser(fresh.clerkId, { password: newPassword, signOutOfOtherSessions: true });
+        // All codes, not only the submitted one. The per-email lock prevents
+        // two different codes from changing the password concurrently.
+        await tx.update(passwordResetCodes).set({ usedAt: new Date() })
+          .where(sql`${passwordResetCodes.email} = ${email} AND ${passwordResetCodes.usedAt} IS NULL`);
+        return true;
+      });
+      if (claimed === "expired" || claimed === "exhausted") {
+        res.status(400).json({
+          error: "That code has expired. Tap Resend to get a new one.",
+          code: claimed === "expired" ? "CODE_EXPIRED" : "TOO_MANY_ATTEMPTS",
+        });
+        return;
+      }
       if (!claimed) {
         res.status(400).json({
           error: "That code isn't valid. Request a new one.",
@@ -1558,6 +1576,11 @@ router.post(
 
       res.json({ ok: true });
     } catch (err) {
+      const policyMessage = passwordPolicyMessage(err);
+      if (policyMessage) {
+        res.status(400).json({ error: policyMessage, code: "PASSWORD_REJECTED" });
+        return;
+      }
       req.log.error({ err, email }, "Password reset confirmation failed");
       res.status(502).json({
         error: "We couldn't reset your password right now. Try again.",

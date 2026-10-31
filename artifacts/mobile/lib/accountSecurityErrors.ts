@@ -52,7 +52,10 @@ export function mapSecurityError(err: unknown, context: SecurityErrorContext = '
   if (has('form_password_pwned', 'form_password_pwned__sign_in')) {
     return { kind: 'breached_password', message: 'That password appeared in a data breach. Choose a different one.' };
   }
-  if (has('form_password_length_too_short', 'form_password_not_strong_enough', 'form_password_validation_failed', 'form_password_size_in_bytes_exceeded')) {
+  if (has('form_password_size_in_bytes_exceeded')) {
+    return { kind: 'weak_password', message: 'This password is too long. Choose a shorter one.' };
+  }
+  if (has('form_password_length_too_short', 'form_password_not_strong_enough', 'form_password_strength_insufficient', 'form_password_validation_failed')) {
     return { kind: 'weak_password', message: 'Use at least 8 characters and avoid common passwords.' };
   }
   if (has('form_identifier_exists', 'form_email_address_exists', 'form_phone_number_exists')) {

@@ -20,7 +20,6 @@ import { sendOrderShippingEmail } from "../lib/brandthreadEmail";
 import { loadStoreBrandingForOrderSafe } from "../lib/orderReceipt";
 import { withRiskView } from "../lib/risk/orderRisk";
 import { reserveStockForOrder, restoreStockForOrder } from "../lib/stockReservation";
-import { nextOrderNumber } from "../lib/orderNumber";
 import { notifyStockRestored } from "../lib/stockNotifications";
 import { recordDelivery, shipItems } from "../lib/delivery/deliveryState";
 import { buyerEmailOf, orderShippedCopy } from "../lib/orderNotifications";
@@ -31,7 +30,7 @@ import { z } from "@workspace/api-zod";
 import { bodyObject, centsLike, idArray, idParams, intLike, str, validateInput } from "../lib/commerceValidation";
 import { formatRefundAmount, parseSellerRefundRequest, sellerRefundBlockedReason } from "../lib/sellerRefundRequest";
 import { notifyOrderLiveActivity } from "../lib/liveActivityPush";
-import { generateOrderNumberIn } from "../lib/orderNumber";
+import { withOrderNumber } from "../lib/orderNumber";
 import { giftResponse } from "../lib/giftOptions";
 import { carrierTrackingUrl } from "../lib/delivery/buyerView";
 import { isUuid } from "../lib/uuid";
@@ -351,9 +350,6 @@ router.post("/", requireRole("manager"), validateInput({ body: createOrderBody }
         throw Object.assign(new Error("Order total is too large"), { status: 400 });
       }
 
-      // Short order number (BT-4821), unique across every store.
-      const orderNumber = await generateOrderNumberIn(tx);
-
       // Deduct stock for non-drop orders BEFORE inserting the order, so an
       // oversold cart never creates an order row at all (a drop's stock is
       // tracked separately — drop orders skip this). Same all-or-nothing,
@@ -373,7 +369,7 @@ router.post("/", requireRole("manager"), validateInput({ body: createOrderBody }
       }
 
       // Insert order
-      const [order] = await tx.insert(orders).values({
+      const [order] = await withOrderNumber(tx, (sp, orderNumber) => sp.insert(orders).values({
         ownerId,
         customerId: customerId ?? null,
         dropId: dropId ?? null,
@@ -385,7 +381,7 @@ router.post("/", requireRole("manager"), validateInput({ body: createOrderBody }
         grossChargedCents: totalCents,
         notes: notes?.trim() || null,
         ...(shippingAddress ? { shippingAddress } : {}),
-      }).returning();
+      }).returning());
 
       // Insert items
       await tx.insert(orderItems).values(

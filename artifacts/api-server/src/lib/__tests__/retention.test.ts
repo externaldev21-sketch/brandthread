@@ -37,9 +37,11 @@ describe("win-back", () => {
     expect(isWinbackDue({ status: "active", periodEnd: new Date(now.getTime() - 8 * DAY) }, now)).toBe(false);
   });
   it("names the store and what's saved", () => {
-    const email = winbackEmail({ brandName: "Halo", productCount: 12 });
+    const email = winbackEmail({ brandName: "Halo", productCount: 12, unsubscribeUrl: "https://example.test/unsubscribe/signed" });
     expect(email.subject).toBe("Halo is ready when you are");
     expect(email.html).toContain("Your 12 products are saved");
     expect(email.html).toContain("/plans");
+    expect(email.html).toContain('href="https://example.test/unsubscribe/signed"');
+    expect(email.html).toContain("Stop these emails");
   });
 });

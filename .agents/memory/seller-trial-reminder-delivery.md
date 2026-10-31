@@ -8,3 +8,9 @@ description: Timing, copy, retry, preference, and deduplication rules for seller
 **Why:** Approved catalogue changes can leave old client trial copy behind. Worker crashes, partial multi-device push failures, and late-day retries can also lose reminders or send duplicates. Generic urgency claims damage trust when their timing is inaccurate.
 
 **How to apply:** Separate eligibility-based event creation from delivery draining. Lease claims, retry bounded failures while the trial remains valid, preserve successful per-token deliveries, and keep banner dismissal server-scoped to that trial.
+
+**Rule:** Reminder dates use the seller's resolved timezone. Stripe renewal wording uses the actual recurring Price, not the web catalogue. Never treat RevenueCat's revenue-to-date or indicative product price as a customer's next renewal amount.
+
+**Why:** UTC can shift the displayed cancellation day, annual subscriptions are not monthly, and native-store prices can differ from web prices. The existing RevenueCat v2 subscription response does not provide an exact customer-specific renewal quote.
+
+**How to apply:** Name Apple ID or Google account for native billing and refer to that store's subscription-management price when an exact verified renewal amount is unavailable. Preserve the known native product period, include both seller account types, and retry a failed Stripe lookup rather than send a guessed amount.

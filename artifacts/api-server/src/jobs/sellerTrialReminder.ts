@@ -28,6 +28,9 @@ import { scheduleJob } from "./runner";
 import { PLAN_CATALOGUE, TRIAL_DAYS, TRIAL_REMINDER_DAYS_BEFORE, type SellerPlanId } from "../lib/planCatalogue";
 import { manageUrlFor, nativeSubscriptionDetails } from "../lib/sellerTrial";
 import { sendTrialReminderEmail } from "../lib/brandthreadEmail";
+import { resolveUserTimezone } from "../lib/userTimezone";
+import { formatTrialEnd, trialChargeCopy, stripeTrialBilling, nativeTrialBilling, type TrialReminderBilling } from "../lib/trialReminderCopy";
+import { requireStripe } from "../lib/stripe";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const INTERVAL_MS = 60 * 60 * 1000;
@@ -70,6 +73,8 @@ export function buildTrialReminderMessage(input: {
   ordersUsed?: number;
   plan?: string | null;
   trialEndsAt: Date;
+  timezone?: string;
+  billing?: TrialReminderBilling;
 }): TrialReminderMessage {
   const usedFeatures: string[] = [];
   if (typeof input.productsUsed === "number" && input.productsUsed > 0) {
@@ -79,8 +84,8 @@ export function buildTrialReminderMessage(input: {
     usedFeatures.push(`${input.ordersUsed} order${input.ordersUsed === 1 ? "" : "s"}`);
   }
   const plan = PLAN_CATALOGUE[planOf(input.plan)];
-  const ends = input.trialEndsAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  const charge = `Your ${plan.label} plan starts on ${ends} at ${formatPlanAmount(plan.amountCents)}/month. Cancel anytime before then and you won't be charged.`;
+  const ends = formatTrialEnd(input.trialEndsAt, input.timezone);
+  const charge = `Your ${plan.label} plan starts on ${ends}. ${trialChargeCopy(input.billing)} Cancel anytime before then and you won't be charged.`;
   const body = usedFeatures.length
     ? `You've built ${usedFeatures.join(" and ")} so far. ${charge}`
     : charge;
@@ -156,7 +161,7 @@ async function createEligibleEvents(now: Date): Promise<void> {
     trialStartedAt: users.subscriptionTrialStartedAt,
     trialEndsAt: users.subscriptionTrialEndsAt,
   }).from(users).where(and(
-    eq(users.accountType, "seller"),
+    or(eq(users.accountType, "seller"), eq(users.accountType, "both")),
     eq(users.subscriptionStatus, "trialing"),
     eq(users.subscriptionCancelAtPeriodEnd, false),
     lte(users.subscriptionTrialStartedAt, now),
@@ -265,6 +270,9 @@ async function drainEvents(now: Date): Promise<void> {
     stripeTrialEndsAt: users.subscriptionTrialEndsAt,
     stripeCancelAtPeriodEnd: users.subscriptionCancelAtPeriodEnd,
     stripePlan: users.subscriptionPlanId,
+    stripeSubscriptionId: users.subscriptionId,
+    timezone: users.timezone,
+    savedTimezone: users.quietHoursTimezone,
     email: users.email,
     preferences: users.notificationPreferences,
     digest: users.notificationDigest,
@@ -331,6 +339,14 @@ async function drainEvents(now: Date): Promise<void> {
     if (!claimed) continue;
 
     try {
+      const timezone = resolveUserTimezone({ userTimezone: event.timezone, quietHoursTimezone: event.savedTimezone });
+      // A provider failure uses the existing leased retry path. Never substitute
+      // the monthly catalogue price when the actual Stripe lookup fails.
+      const billing: TrialReminderBilling = row.stripeStatus === "trialing"
+        ? event.stripeSubscriptionId
+          ? stripeTrialBilling(await requireStripe().subscriptions.retrieve(event.stripeSubscriptionId))
+          : { source: "stripe", amount: null, period: null }
+        : nativeTrialBilling(row.native ?? {});
       const [[{ value: productsUsed }], [{ value: ordersUsed }]] = await Promise.all([
         db.select({ value: count() }).from(products).where(eq(products.ownerId, event.sellerId)),
         db.select({ value: count() }).from(orders).where(eq(orders.ownerId, event.sellerId)),
@@ -340,6 +356,8 @@ async function drainEvents(now: Date): Promise<void> {
         ordersUsed: Number(ordersUsed ?? 0),
         plan: event.plan,
         trialEndsAt: event.trialEndAt,
+        timezone,
+        billing,
       });
       const notificationId = stableNotificationId(
         "seller-trial-day-4", event.sellerId, event.trialEndAt.toISOString(),
@@ -352,7 +370,8 @@ async function drainEvents(now: Date): Promise<void> {
         ? await sendTrialReminderEmail({
             to: event.email,
             planLabel: plan.label,
-            amount: formatPlanAmount(plan.amountCents),
+            billing,
+            timezone,
             trialEndsAt: event.trialEndAt,
             manageUrl: trial.manageUrl,
             idempotencyKey: `trial-reminder/${event.eventId}`,

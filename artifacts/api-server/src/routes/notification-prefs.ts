@@ -17,6 +17,7 @@
  */
 
 import { Router } from "express";
+import { getLoginAlerts, writeLoginAlerts } from "../lib/security/loginAlertPreference";
 import { db, users } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -140,7 +141,7 @@ router.get("/", async (req, res) => {
         end: row?.quietHoursEnd ?? null,
         timezone: row?.quietHoursTimezone ?? "UTC",
       },
-      categories: { ...defaultsFor(row?.accountType), ...booleanPrefs(row?.preferences) },
+      categories: { ...defaultsFor(row?.accountType), ...booleanPrefs(row?.preferences), login_alerts: await getLoginAlerts(clerkId) },
       channels: channelView(row?.accountType, row?.preferences),
       pushTypes: pushTypeView(row?.accountType, row?.preferences as Record<string, unknown> | null),
       pausedUntil: await readPausedUntil(clerkId),
@@ -287,7 +288,17 @@ router.put("/", validateBody(updateNotificationPrefsBody), async (req, res) => {
       updates.quietHoursEnd = quietHoursPatch.end;
       if (quietHoursPatch.timezone !== undefined) updates.quietHoursTimezone = quietHoursPatch.timezone;
     }
-    await db.update(users).set(updates).where(eq(users.clerkId, clerkId));
+    // Never overwrite the canonical login flag with a stale/default snapshot
+    // when updating an unrelated preference.
+    const prefsPatch = { ...patch, ...salePatch.patch };
+    updates.notificationPreferences = sql`coalesce(${users.notificationPreferences}::jsonb, '{}'::jsonb) || ${JSON.stringify(prefsPatch)}::jsonb`;
+    await db.transaction(async (tx) => {
+      await tx.select({ id: users.id }).from(users).where(eq(users.clerkId, clerkId)).limit(1).for("update");
+      await tx.update(users).set(updates).where(eq(users.clerkId, clerkId));
+      if (typeof categories?.login_alerts === "boolean") {
+        await writeLoginAlerts(tx, clerkId, categories.login_alerts);
+      }
+    });
 
     // Use raw SQL for the new column (not yet in the typed schema columns)
     if (digest !== undefined) {
@@ -318,7 +329,7 @@ router.put("/", validateBody(updateNotificationPrefsBody), async (req, res) => {
         end: saved?.quietHoursEnd ?? null,
         timezone: saved?.quietHoursTimezone ?? "UTC",
       },
-      categories: booleanPrefs(merged),
+      categories: { ...booleanPrefs(merged), login_alerts: await getLoginAlerts(clerkId) },
       channels: channelView(current.accountType, merged),
       pushTypes: pushTypeView(current.accountType, merged),
       pausedUntil: await readPausedUntil(clerkId),

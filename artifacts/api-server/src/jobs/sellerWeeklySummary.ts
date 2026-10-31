@@ -34,7 +34,8 @@ export async function runSellerWeeklySummary(now = new Date()): Promise<{ sent: 
     ));
     for (const seller of sellers) {
       if (!isWeeklySummaryHour(now, seller.timeZone)) continue;
-      const wantsEmail = !!seller.email && sellerTipsEnabled(seller.preferences, "email");
+      const unsubscribeUrl = sellerTipsUnsubscribeUrl(seller.clerkId);
+      const wantsEmail = !!seller.email && !!unsubscribeUrl && sellerTipsEnabled(seller.preferences, "email");
       const wantsPush = sellerTipsEnabled(seller.preferences, "push");
       if (!wantsEmail && !wantsPush) continue;
       const week = isoWeekKey(now, seller.timeZone);
@@ -42,15 +43,17 @@ export async function runSellerWeeklySummary(now = new Date()): Promise<{ sent: 
       const summary = await buildWeeklySummary(seller.clerkId, now);
       let emailed = false;
       if (wantsEmail) {
-        const email = weeklySummaryEmail(summary, weekLabel(now), sellerTipsUnsubscribeUrl(seller.clerkId));
+        const email = weeklySummaryEmail(summary, weekLabel(now), unsubscribeUrl);
         emailed = await sendBrandthreadEmail({ to: seller.email!, subject: email.subject, html: email.html, idempotencyKey: `${WEEKLY_SUMMARY_KIND}/${seller.clerkId}/${week}` });
       }
       let pushed = false;
       if (wantsPush) {
         await publishNotification({
           userId: seller.clerkId,
-          category: "orders",
-          pushCategory: "order",
+          category: "seller_tips",
+          pushCategory: "seller_tips",
+          pushKind: "promotional",
+          pushChannelId: "default",
           type: "seller_weekly_summary",
           title: summary.orderCount > 0 ? `Your week: ${money(summary.salesCents)} in sales` : "Your week on Brandthread",
           body: summary.orderCount > 0

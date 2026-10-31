@@ -79,9 +79,7 @@ export default function NotificationSettingsPage() {
       setValues({ ...values, [key]: value });
       try {
         await api.notificationPrefs.update({ categories: { [key]: value !== 'off' } });
-        // Login alerts also gate the sign-in email, which reads the account
-        // setting (the same pair Password & security writes).
-        if (key === 'login_alerts') await api.meSettings.update({ loginAlerts: value !== 'off' });
+        // The server atomically updates the Login alerts compatibility alias.
       } catch {
         setValues(prior);
       }

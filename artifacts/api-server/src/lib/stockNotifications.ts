@@ -142,6 +142,7 @@ export async function notifyWaitlistRestock(input: {
       userId: entry.userId,
       category: "order",
       type: "waitlist_restock",
+      pushExplicitRequest: true, // recipient explicitly joined this item's waitlist
       title: "Restock",
       body: `${input.productName}${entry.variantLabel ? ` (${entry.variantLabel})` : ""} is back.`,
       targetId: input.productId,

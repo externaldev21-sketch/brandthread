@@ -3,6 +3,19 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isClerkKeyInvalid, mapClerkError } from './clerkErrors';
 
+describe('sign-up password policy feedback', () => {
+  it.each([
+    ['form_password_pwned', 'data breach'],
+    ['form_password_strength_insufficient', 'stronger password'],
+    ['form_password_not_strong_enough', 'stronger password'],
+    ['form_password_validation_failed', 'stronger password'],
+    ['form_password_length_too_short', '8 characters'],
+    ['form_password_size_in_bytes_exceeded', 'too long'],
+  ])('explains %s without a generic outage message', (code, expected) => {
+    expect(mapClerkError({ errors: [{ code }] })).toContain(expected);
+  });
+});
+
 describe('clerk errors', () => {
   it('recognises clerk_key_invalid from our API and from Clerk', () => {
     expect(isClerkKeyInvalid({ code: 'clerk_key_invalid' })).toBe(true);

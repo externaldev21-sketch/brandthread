@@ -343,16 +343,17 @@ export async function requestOrderRelease(
     // Hold-until-delivered (lib/delivery/payoutGate.ts): a guaranteed order's
     // funds stay held until it is delivered + the buffer, even though it has
     // tracking. Drop orders without a deadline keep the old tracking release.
-    if (payoutHoldApplies({ deliverBy: order.deliver_by })) {
-      const reached = payoutTimeReached({
-        // Raw execute() timestamps bypass Drizzle's column Date mapper and
-        // arrive as strings. Comparing an ISO string to epoch milliseconds
-        // always failed, leaving delivered held orders unreleasable.
-        deliverBy: order.deliver_by ? new Date(order.deliver_by) : null,
-        deliveredAt: order.delivered_at ? new Date(order.delivered_at) : null,
-        payoutReleaseAt: order.payout_release_at ? new Date(order.payout_release_at) : null,
-        disputePausedAt: order.dispute_paused_at ? new Date(order.dispute_paused_at) : null,
-      }, now);
+    // Raw execute() timestamps bypass Drizzle's column Date mapper and
+    // arrive as strings. Comparing an ISO string to epoch milliseconds
+    // always failed, leaving delivered held orders unreleasable.
+    const deliveryTiming = {
+      deliverBy: order.deliver_by ? new Date(order.deliver_by) : null,
+      deliveredAt: order.delivered_at ? new Date(order.delivered_at) : null,
+      payoutReleaseAt: order.payout_release_at ? new Date(order.payout_release_at) : null,
+      disputePausedAt: order.dispute_paused_at ? new Date(order.dispute_paused_at) : null,
+    };
+    if (payoutHoldApplies(deliveryTiming)) {
+      const reached = payoutTimeReached(deliveryTiming, now);
       if (!reached || await hasOpenReturn(tx, orderId)) return { status: "awaiting_delivery" } as const;
     }
 
@@ -364,7 +365,7 @@ export async function requestOrderRelease(
     // A drop that failed its production deadline still pays the orders that
     // shipped and were then delivered (hold-until-delivered keeps those
     // held past the deadline instead of refunding them).
-    const heldDelivered = drop?.escrow_state === "failing" && payoutHoldApplies({ deliverBy: order.deliver_by });
+    const heldDelivered = drop?.escrow_state === "failing" && payoutHoldApplies(deliveryTiming);
     if (!drop?.escrow_state || !((DROP_OPEN_STATES as string[]).includes(drop.escrow_state) || heldDelivered)) {
       return { status: "drop_closed" } as const;
     }

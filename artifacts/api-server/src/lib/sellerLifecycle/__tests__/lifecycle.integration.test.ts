@@ -61,6 +61,7 @@ describe("activation nudges job", () => {
     await runSellerActivationNudges(now);
     expect(callsFor(publish, "userId", s)).toEqual([[expect.objectContaining({
       type: "seller_nudge_no_product", targetType: "seller_setup", targetId: "/add-product",
+      category: "seller_tips", pushCategory: "seller_tips", pushKind: "promotional", pushChannelId: "default",
     })]]);
     expect(callsFor(sendEmail, "to", `${s}@test.local`)).toHaveLength(1);
 
@@ -108,7 +109,7 @@ describe("weekly summary job", () => {
     expect(email).toHaveLength(1);
     expect(email[0][0]).toMatchObject({ subject: "Your week on Brandthread: $45.00 in sales" });
     expect((email[0][0] as any).html).toContain("Halo Tee (2 sold)");
-    expect(callsFor(publish, "userId", s)[0][0]).toMatchObject({ type: "seller_weekly_summary", targetId: "/(tabs)/orders" });
+    expect(callsFor(publish, "userId", s)[0][0]).toMatchObject({ type: "seller_weekly_summary", targetId: "/(tabs)/orders", category: "seller_tips", pushCategory: "seller_tips", pushKind: "promotional", pushChannelId: "default" });
 
     sendEmail.mockClear();
     await runSellerWeeklySummary(new Date(now.getTime() + 10 * 60_000));

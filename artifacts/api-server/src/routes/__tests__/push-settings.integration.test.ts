@@ -85,7 +85,9 @@ describe("push settings + multi-account push", () => {
       { clerkId: B, email: `${B}@example.test`, name: "Bo Shop", displayName: "Bo Shop", username: `boshop${process.pid}`, accountType: "seller", onboardingComplete: true },
       { clerkId: FAN, email: `${FAN}@example.test`, name: "Fan", displayName: "Fan", accountType: "buyer", onboardingComplete: true },
       { clerkId: STRANGER, email: `${STRANGER}@example.test`, name: "Stranger", displayName: "Stranger", accountType: "buyer", onboardingComplete: true },
-    ]);
+    // Exercise type/category controls with eligible, opted-in adults.
+    // Otherwise the independent age/marketing guards hide those behaviours.
+    ].map((user) => ({ ...user, ageBand: "18_plus" as const, promoPushOptIn: true })));
   });
 
   afterAll(async () => {

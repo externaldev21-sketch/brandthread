@@ -9,6 +9,7 @@ vi.mock("../newLoginEmail", () => ({ sendNewLoginEmail: vi.fn().mockResolvedValu
 
 import { dbSignInDeps, recordSignIn } from "../signInAlerts";
 import { sendPushToUser } from "../../push";
+import { sendNewLoginEmail } from "../newLoginEmail";
 
 const suffix = crypto.randomBytes(6).toString("hex");
 const USER = `sie-user-${suffix}`;
@@ -36,12 +37,17 @@ describe("sign-in alerts against the database", () => {
     expect(await recordSignIn(dbSignInDeps, { userId: USER, sessionId: `sess_a_${suffix}`, activity: phone })).toBe("first_session");
     expect(await recordSignIn(dbSignInDeps, { userId: USER, sessionId: `sess_a_${suffix}`, activity: phone })).toBe("already_recorded");
     expect(await recordSignIn(dbSignInDeps, { userId: USER, sessionId: `sess_b_${suffix}`, activity: phone })).toBe("known_device");
+    expect(sendPushToUser).not.toHaveBeenCalled();
+    expect(sendNewLoginEmail).not.toHaveBeenCalled();
     expect(await recordSignIn(dbSignInDeps, { userId: USER, sessionId: `sess_c_${suffix}`, activity: laptop })).toBe("alerted");
+    expect(await recordSignIn(dbSignInDeps, { userId: USER, sessionId: `sess_c_${suffix}`, activity: laptop })).toBe("already_recorded");
 
     const feed = await db.select().from(notificationsFeed).where(eq(notificationsFeed.userId, USER));
     expect(feed).toHaveLength(1);
     expect(feed[0]).toMatchObject({ type: "new_login", targetType: "login_session", targetId: `sess_c_${suffix}`, title: "New login" });
     expect(sendPushToUser).toHaveBeenCalledTimes(1);
+    expect(sendNewLoginEmail).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(sendNewLoginEmail).mock.calls[0][2].body).toContain("Chrome on Macintosh near Austin, US");
     const [row] = await db.select().from(signInEvents).where(eq(signInEvents.sessionId, `sess_c_${suffix}`));
     expect(row).toMatchObject({ alerted: 1, deviceLabel: "Chrome on Macintosh", location: "Austin, US" });
   });

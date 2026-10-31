@@ -53,6 +53,22 @@ export interface PushPayload {
 /** The seller's new-order chime (artifacts/mobile/assets/sounds/order_received.wav). */
 export const ORDER_SOUND_FILE = "order_received.wav";
 
+/** Tips never inherit sales channels/sounds, including older queued payloads. */
+export function isSellerTipsPush(payload: PushPayload, category?: string): boolean {
+  const type = payload.data?.type;
+  return category === "seller_tips" || payload.data?.category === "seller_tips"
+    || type === "seller_weekly_summary"
+    || (typeof type === "string" && type.startsWith("seller_nudge_"));
+}
+
+export function sellerTipsPushPayload(payload: PushPayload): PushPayload {
+  return {
+    ...payload, channelId: "default", sound: payload.silent ? null : "default",
+    categoryId: undefined,
+    data: { ...payload.data, category: "seller_tips" },
+  };
+}
+
 /**
  * Seller Settings › Sounds & haptics › New order sound. When the seller turns
  * it off, new-order pushes use the standard notification sound instead of the
@@ -114,6 +130,7 @@ export type PushEventCategory =
   | "cart"
   | "announcement"
   | "giveaway"
+  | "seller_tips"
   // Saved items alerts (restock / price drop). Published with feed category
   // "stock" and an explicit pushCategory, so it has no feed-category alias.
   | "saved";
@@ -125,6 +142,7 @@ const PUSH_CATEGORY_BY_FEED_CATEGORY: Readonly<Record<string, PushEventCategory>
   messages: "message",
   order: "order",
   orders: "order",
+  seller_tips: "seller_tips",
   social: "social",
   production: "production",
   payout: "payout",
@@ -232,6 +250,7 @@ export function isValidTimeZone(value: unknown): value is string {
 }
 
 export function preferenceKey(accountType: string | null, category: PushEventCategory): string | null {
+  if (category === "seller_tips") return "seller_tips";
   if (accountType === "seller") {
     const sellerPreferences: Partial<Record<PushEventCategory, string>> = {
       order: "new_orders",
@@ -291,6 +310,7 @@ export function buildExpoPushMessages(
   payload: PushPayload,
   accountHandle?: string | null,
 ): ExpoPushMessage[] {
+  if (isSellerTipsPush(payload)) payload = sellerTipsPushPayload(payload);
   const image = safePushImageUrl(payload.imageUrl);
   const safeBadge = typeof payload.badge === "number" && Number.isFinite(payload.badge) ? Math.max(0, Math.floor(payload.badge)) : undefined;
   const categoryId = payload.categoryId ?? inferNotificationCategoryId(payload.data);
@@ -365,6 +385,10 @@ export async function sendPushToUser(
   category?: PushEventCategory,
   analyticsOwnerId = userId,
 ): Promise<boolean> {
+  if (isSellerTipsPush(payload, category)) {
+    category = "seller_tips";
+    payload = sellerTipsPushPayload(payload);
+  }
   let delivered = true;
   try {
     const [recipient] = await db

@@ -39,6 +39,18 @@ describe('mapSecurityError (password change)', () => {
   });
 });
 
+describe('password policy errors while changing a password', () => {
+  it.each([
+    ['form_password_pwned', 'data breach'],
+    ['form_password_strength_insufficient', 'avoid common'],
+    ['form_password_not_strong_enough', 'avoid common'],
+    ['form_password_length_too_short', '8 characters'],
+    ['form_password_size_in_bytes_exceeded', 'too long'],
+  ])('explains %s', (code, expected) => {
+    expect(mapSecurityError({ errors: [{ code }] }, 'password').message).toContain(expected);
+  });
+});
+
 describe('validatePasswordChange', () => {
   const ok = { current: 'old-password', next: 'new-password-1', confirm: 'new-password-1', requireCurrent: true };
   it('accepts a valid change', () => {
