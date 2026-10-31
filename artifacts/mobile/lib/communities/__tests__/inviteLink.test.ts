@@ -10,7 +10,7 @@ describe('parseInviteCode', () => {
   it('parses web and deep links', () => {
     expect(parseInviteCode('https://brandthread.app/community-join?code=abc123xy')).toBe('abc123xy');
     expect(parseInviteCode('https://brandthread.app/community-join?g=1&code=ABC123XY#x')).toBe('abc123xy');
-    expect(parseInviteCode('mobile://community-join?code=zz99zz99')).toBe('zz99zz99');
+    expect(parseInviteCode('brandthread://community-join?code=zz99zz99')).toBe('zz99zz99');
   });
   it('falls back to a trailing path segment', () => {
     expect(parseInviteCode('https://brandthread.app/join/abc123xy')).toBe('abc123xy');

@@ -1,6 +1,6 @@
 /**
  * Pulls an invite code out of whatever a person pastes: a full
- * brandthread.app/community-join?code=XXXX link, a mobile:// deep link, or a
+ * brandthread.app/community-join?code=XXXX link, a brandthread:// deep link, or a
  * bare code. Codes are 6-16 lowercase letters/digits (server: /^[a-z0-9]{6,16}$/).
  */
 const CODE_RE = /^[a-z0-9]{6,16}$/;

@@ -28,7 +28,7 @@ describe('seller native billing boundaries', () => {
   it('does not alter the buyer physical-goods Stripe checkout contract', () => {
     const source = readFileSync(new URL('./api.ts', import.meta.url).pathname, 'utf8');
     expect(source).toContain("post<{ sessionId: string; url: string }>('/api/buyer/checkout/session'");
-    expect(source).toContain("successUrl: 'mobile://checkout/return?session_id={CHECKOUT_SESSION_ID}'");
-    expect(source).toContain("cancelUrl:  'mobile://checkout/cancel'");
+    expect(source).toContain("successUrl: 'brandthread://checkout/return?session_id={CHECKOUT_SESSION_ID}'");
+    expect(source).toContain("cancelUrl:  'brandthread://checkout/cancel'");
   });
 });

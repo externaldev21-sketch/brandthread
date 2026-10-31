@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+beforeEach(() => vi.stubEnv("BRANDTHREAD_MAILING_ADDRESS", "100 Test Street, Test City, TX 75001"));
+afterEach(() => vi.unstubAllEnvs());
 import { decideNudge } from "../nudges";
 import { isoWeekKey, isWeeklySummaryHour } from "../weekly";
 import { wantsSellerEmail } from "../mirror";
@@ -79,7 +81,7 @@ describe("seller email copy", () => {
   });
   it("nudges carry a stop link when one exists", () => {
     expect(nudgeEmail("no_product", "https://x.test/stop").html).toContain("https://x.test/stop");
-    expect(nudgeEmail("no_product", null).html).toContain("Settings → Notifications");
+    expect(() => nudgeEmail("no_product", null)).toThrow("An unsubscribe URL is required");
   });
   it("a week without sales suggests three things", () => {
     const email = weeklySummaryEmail({ salesCents: 0, orderCount: 0, toShipCount: 0, visits: 12, topProduct: null, activeProducts: 2 }, "Oct 5 – Oct 11", null);

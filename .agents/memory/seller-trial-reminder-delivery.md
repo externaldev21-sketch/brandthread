@@ -13,4 +13,4 @@ description: Timing, copy, retry, preference, and deduplication rules for seller
 
 **Why:** UTC can shift the displayed cancellation day, annual subscriptions are not monthly, and native-store prices can differ from web prices. The existing RevenueCat v2 subscription response does not provide an exact customer-specific renewal quote.
 
-**How to apply:** Name Apple ID or Google account for native billing and refer to that store's subscription-management price when an exact verified renewal amount is unavailable. Preserve the known native product period, include both seller account types, and retry a failed Stripe lookup rather than send a guessed amount.
+**How to apply:** Name Apple ID or Google account for native billing and refer to that store's subscription-management price when an exact verified renewal amount is unavailable. Preserve the known native product period and retry a failed Stripe lookup rather than send a guessed amount. Determine eligibility from trial state, regardless of account type. Trial reminders specifically fall back to US Pacific when no valid seller timezone is saved; this must not change other jobs' defaults.

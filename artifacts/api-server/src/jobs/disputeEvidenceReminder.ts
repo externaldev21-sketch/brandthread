@@ -9,6 +9,7 @@ import { publishNotification } from "../routes/notifications-feed";
 import { EVIDENCE_REMINDER_LEAD_MS } from "../lib/disputes/notifications";
 import { runDisputeEvidenceReminder as runReminder, type ReminderDeps } from "../lib/disputes/reminder";
 import { scheduleJob } from "./runner";
+import { deliverDisputeAlert } from "../lib/disputes/alerts";
 
 const INTERVAL_MS = 30 * 60 * 1000;
 
@@ -49,7 +50,7 @@ export const dbReminderDeps: ReminderDeps = {
     const [row] = await db.select({ n: orders.orderNumber }).from(orders).where(eq(orders.id, orderId)).limit(1);
     return row?.n ?? null;
   },
-  notify: publishNotification,
+  notify: (notification) => deliverDisputeAlert(notification, publishNotification),
 };
 
 export function runDisputeEvidenceReminder(now = new Date()): Promise<number> {

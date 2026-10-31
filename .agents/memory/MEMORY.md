@@ -139,3 +139,5 @@
 - [Password reset resend contract](password-reset-resend.md) — delayed emails remain usable after resends; success retires all codes, without multiplying guessing allowances.
 - [Sign-in alert boundary](sign-in-alert-boundary.md) — one device-aware sender; preserve either historical opt-out and synchronize both settings APIs.
 - [Marketing notification boundary](marketing-notification-boundary.md) — seller engagement needs promotional consent and an email opt-out; setup advice must never use sales alerts.
+- [Adult-only giveaways](giveaway-eligibility.md) — teen accounts can use the app, but seller-authored rules cannot relax adult-only giveaway eligibility.
+- [Mystery-box disclosure](mystery-box-disclosure.md) — odds are mandatory buyer information; sellers control reveal timing, not probability disclosure.

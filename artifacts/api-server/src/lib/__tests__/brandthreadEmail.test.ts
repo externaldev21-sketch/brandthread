@@ -26,6 +26,7 @@ import {
   sendTeamInviteEmail,
   sendWelcomeEmail,
   renderTrialReminderEmail,
+  renderDisputeEmail,
 } from "../brandthreadEmail";
 
 beforeEach(() => {
@@ -35,9 +36,75 @@ beforeEach(() => {
   vi.stubEnv("RESEND_API_KEY", "");
   vi.stubEnv("MAIL_FROM", "");
   vi.stubEnv("RESEND_FROM_EMAIL", "");
+  vi.stubEnv("BRANDTHREAD_MAILING_ADDRESS", "100 Test Street, Test City, TX 75001");
+});
+
+describe("dispute email", () => {
+  it("keeps marketing footers distinct and requires a real mailing-address configuration", () => {
+    const options = { preheader: "News", title: "News", bodyHtml: "<p>News</p>", marketing: { unsubscribeUrl: "https://brandthread.app/api/public/emails/unsubscribe/test" } };
+    const html = renderBrandthreadEmail(options);
+    expect(html).not.toContain("transactional message");
+    expect(html).toContain("100 Test Street");
+    expect(html).toContain("Unsubscribe from these emails");
+    vi.stubEnv("BRANDTHREAD_MAILING_ADDRESS", "");
+    expect(() => renderBrandthreadEmail(options)).toThrow("BRANDTHREAD_MAILING_ADDRESS");
+    expect(renderBrandthreadEmail({ preheader: "Order", title: "Order", bodyHtml: "" })).toContain("transactional message");
+  });
+
+  it.each([
+    ["original", "to your original payment method"],
+    ["thread_cash", "to your Thread Cash balance"],
+    ["store_credit", "as store credit"],
+    [undefined, "We issued a refund of"],
+  ] as const)("names the actual %s refund destination", async (refundMethod, expected) => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    const fetchMock = vi.fn(async (_url: unknown, _init?: unknown) => ({ ok: true, status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await sendReturnStatusEmail({ to: "buyer@example.com", orderNumber: "BT-4821", status: "refunded", refundAmountCents: 1200, refundMethod, idempotencyKey: "test-refund" })).toBe(true);
+    const html = JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body).html;
+    expect(html).toContain(expected);
+    if (refundMethod !== "original") expect(html).not.toContain("original payment method");
+  });
+  it.each(["created", "evidence_due_soon"] as const)("renders %s with amount, order and seller-local deadline", (kind) => {
+    const email = renderDisputeEmail({
+      to: "seller@example.test", disputeId: "dispute/123", kind,
+      amountCents: 4200, currency: "usd", orderNumber: "BT-4821",
+      evidenceDueBy: new Date("2026-11-01T02:00:00Z"),
+      timezone: "America/Chicago", idempotencyKey: "dispute-test",
+    });
+    expect(email.subject).toContain("$42.00");
+    expect(email.subject).toContain("BT-4821");
+    expect(email.html).toContain("October 31, 2026");
+    expect(email.html).toContain("9:00 PM");
+    expect(email.html).toContain("CDT");
+    expect(email.html).not.toContain("November 1");
+    expect(email.html).toContain("/dispute-detail?disputeId=dispute%2F123");
+    expect(email.html).toContain("transactional message");
+  });
+
+  it("does not invent a deadline when Stripe has not provided one", () => {
+    const email = renderDisputeEmail({
+      to: "seller@example.test", disputeId: "d1", kind: "created", amountCents: 4200,
+      currency: "usd", timezone: "America/Chicago", idempotencyKey: "dispute-test",
+    });
+    expect(email.html).toContain("Open the dispute to check its response deadline.");
+  });
 });
 
 describe("trial reminder email", () => {
+  it.each([undefined, "invalid-zone"])("uses Pacific when the seller timezone is %s", (timezone) => {
+    const email = renderTrialReminderEmail({
+      to: "seller@example.test", planLabel: "Growth", timezone,
+      billing: { source: "stripe", amount: "$431.23", period: "year" },
+      trialEndsAt: new Date("2026-11-01T06:30:00Z"),
+      manageUrl: "https://example.test/subscription", idempotencyKey: "trial-pacific",
+    });
+    expect(email.subject).toBe("Your Brandthread free trial ends October 31");
+    expect(email.html).toContain("$431.23/year");
+    expect(email.html).not.toContain("November 1");
+    expect(email.html).not.toContain("/month");
+  });
+
   it.each([
     ["stripe", "$490", "year", "Your card will be charged $490/year."],
     ["app_store", null, "month", "Your Apple ID will be charged the renewal price shown in your App Store subscriptions (billed every month)."],
@@ -403,6 +470,7 @@ describe("Brandthread transactional email", () => {
     expect(await sendPayoutEmail({ to: "seller@example.com", amountCents: 12345, payoutId: "po_1" })).toBe(true);
     expect(await sendAbandonedCartEmail({
       to: "buyer@example.com",
+      unsubscribeUrl: "https://brandthread.app/api/public/emails/unsubscribe/test-cart",
       items: [{ productName: "Logo <Tee>", variantLabel: "M / Black", quantity: 2, priceCents: 4200 }],
       idempotencyKey: "abandoned-cart/u/2026-01-01T00",
     })).toBe(true);

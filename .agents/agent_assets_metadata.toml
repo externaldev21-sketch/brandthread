@@ -845,3 +845,17 @@ mtime_ms = 1793477143702
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/87194536-a4b4-4a40-ad9b-01faa8693c31/223365a6-e139-4d77-b52a-02787854529b"
 storage_version_token = "1793477297008732"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "QL0uZA0hJeYMXZ2NOOLC7"
+uri = "file://.local/validation/mystery-box-odds.jpg"
+type = "image"
+title = "Buyer-facing mystery-box odds"
+description = "Product page at 390×844 using explicit demo data. All outcome probabilities are visible below the product image."
+logical_id = "8c08f9ae-8ebf-406c-8bda-f3ac76a57ae0"
+content_hash = "sha256:57a3fc02bc35aad1344e2bb7ea9338603ff67d20629efed13b2ebefc97f894ae"
+size = 38732
+mtime_ms = 1793484474024
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/8c08f9ae-8ebf-406c-8bda-f3ac76a57ae0/bb3b755b-cf5e-480b-9f66-d5869f0c1749"
+storage_version_token = "1793484653964543"
+content_type = "image/jpeg"

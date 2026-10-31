@@ -45,6 +45,10 @@ vi.mock("../../lib/push", async (importOriginal) => {
 });
 
 import { db, disputes, notificationsFeed, orders } from "@workspace/db";
+vi.mock("../../lib/brandthreadEmail", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/brandthreadEmail")>()),
+  sendDisputeEmail: async () => true,
+}));
 import { startCommerceApp, TEST_ADDRESS, type CommerceApp } from "../../testUtils/commerceApp";
 import { settleTransferOrder } from "../../lib/money/cartTransfers";
 

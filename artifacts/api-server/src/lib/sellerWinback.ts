@@ -33,6 +33,7 @@ export function winbackEmail(input: { brandName: string | null; productCount: nu
   return {
     subject: `${store} is ready when you are`,
     html: renderBrandthreadEmail({
+      marketing: { unsubscribeUrl: input.unsubscribeUrl },
       preheader: "Pick a plan to keep selling. Everything is where you left it.",
       title: `${store} is ready when you are`,
       subtitle: products,

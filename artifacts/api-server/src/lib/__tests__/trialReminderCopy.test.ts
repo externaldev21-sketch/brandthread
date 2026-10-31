@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTrialEnd, nativeTrialBilling, stripeTrialBilling, trialChargeCopy } from "../trialReminderCopy";
+import { formatTrialEnd, nativeTrialBilling, stripeTrialBilling, trialChargeCopy, resolveTrialReminderTimezone } from "../trialReminderCopy";
 import { buildTrialReminderMessage } from "../../jobs/sellerTrialReminder";
 import { resolveUserTimezone } from "../userTimezone";
 
@@ -8,6 +8,18 @@ const stripePrice = (unit_amount: number | null, currency = "usd", interval = "m
   ({ items: { data: [{ price: { unit_amount, currency, recurring: { interval, interval_count } } }] } });
 
 describe("truthful seller trial reminders", () => {
+  it("defaults trial reminders to Pacific without changing other jobs' Eastern fallback", () => {
+    const nearMidnight = new Date("2026-11-01T06:30:00Z");
+    expect(resolveTrialReminderTimezone()).toBe("America/Los_Angeles");
+    expect(resolveTrialReminderTimezone({ userTimezone: "invalid", quietHoursTimezone: "UTC" })).toBe("America/Los_Angeles");
+    expect(formatTrialEnd(nearMidnight)).toBe("Oct 31");
+    expect(formatTrialEnd(nearMidnight, "invalid")).toBe("Oct 31");
+    expect(resolveUserTimezone({})).toBe("America/New_York");
+    expect(resolveTrialReminderTimezone({ userTimezone: "UTC", quietHoursTimezone: "America/Denver" })).toBe("UTC");
+    expect(resolveTrialReminderTimezone({ userTimezone: "invalid", quietHoursTimezone: "America/Denver" })).toBe("America/Denver");
+    expect(buildTrialReminderMessage({ trialEndsAt: nearMidnight }).title).toBe("Your free trial ends Oct 31");
+  });
+
   it("uses the seller's day across a UTC midnight", () => {
     expect(formatTrialEnd(end, "America/Chicago")).toBe("Oct 31");
     expect(formatTrialEnd(end, "UTC")).toBe("Nov 1");
@@ -23,12 +35,20 @@ describe("truthful seller trial reminders", () => {
   it.each([
     [4900, "usd", "month", 1, "$49", "month"],
     [49000, "usd", "year", 1, "$490", "year"],
+    [43123, "usd", "year", 1, "$431.23", "year"],
     [2799, "eur", "month", 3, "€27.99", "3 months"],
     [4900, "jpy", "month", 1, "¥4,900", "month"],
   ] as const)("formats the actual recurring price %s %s / %s", (cents, currency, interval, count, amount, period) => {
     const billing = stripeTrialBilling(stripePrice(cents, currency, interval, count));
     expect(billing).toEqual({ source: "stripe", amount, period });
     expect(trialChargeCopy(billing)).toBe(`Your card will be charged ${amount}/${period}.`);
+  });
+
+  it("uses the subscription quantity as well as its actual Price rather than the plan catalogue", () => {
+    const subscription = stripePrice(1499);
+    const billing = stripeTrialBilling({ items: { data: [{ ...subscription.items.data[0], quantity: 3 }] } });
+    expect(billing).toEqual({ source: "stripe", amount: "$44.97", period: "month" });
+    expect(buildTrialReminderMessage({ plan: "growth", trialEndsAt: end, billing }).body).toContain("$44.97/month");
   });
 
   it("does not substitute the catalogue price for an unknown or multi-item Stripe price", () => {

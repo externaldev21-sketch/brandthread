@@ -1,3 +1,4 @@
+import { marketingEmailEnabled, marketingUnsubscribeUrl } from "../lib/marketingEmail";
 /**
  * Post-delivery review request job. The rule and the claim/notify flow live in
  * lib/reviewRequest.ts; this wires the database, notifications and email.
@@ -52,10 +53,13 @@ export const dbReviewRequestDeps: ReviewRequestDeps = {
   notify: publishNotification,
   async email(c) {
     if (!(await isChannelEnabledForUser(c.buyerId, "order", "email"))) return false;
-    const [u] = await db.select({ email: users.email }).from(users).where(eq(users.clerkId, c.buyerId)).limit(1);
+    const [u] = await db.select({ email: users.email, preferences: users.notificationPreferences }).from(users).where(eq(users.clerkId, c.buyerId)).limit(1);
     if (!u?.email) return false;
+    const unsubscribeUrl = marketingUnsubscribeUrl(c.buyerId, "review_request");
+    if (!unsubscribeUrl || !marketingEmailEnabled(u.preferences, "review_request")) return false;
     return sendReviewRequestEmail({
       to: u.email,
+      unsubscribeUrl,
       orderId: c.orderId,
       orderNumber: c.orderNumber,
       productName: c.productName,

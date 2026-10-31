@@ -5,6 +5,7 @@
  * routes, this file decides what is acceptable to claim at all.
  */
 import { normalizeForMatching } from "./contentModerator";
+import { isReservedPublicIdentity } from "./reservedPublicIdentity";
 
 export type IdentityProblem = { code: "INVALID" | "RESERVED" | "BLOCKED"; error: string };
 
@@ -89,7 +90,7 @@ export function isPlatformImpersonationHandle(handle: string): boolean {
 /** True for reserved handles and anything impersonating the platform. */
 export function isReservedHandle(handle: string): boolean {
   const key = handle.toLowerCase().replace(/_/g, "");
-  return RESERVED_HANDLES.has(key) || key.includes("brandthread") || isPlatformImpersonationHandle(handle);
+  return RESERVED_HANDLES.has(key) || isReservedPublicIdentity(handle) || isPlatformImpersonationHandle(handle);
 }
 
 const HANDLE_RE = /^[a-z0-9_]{3,30}$/;

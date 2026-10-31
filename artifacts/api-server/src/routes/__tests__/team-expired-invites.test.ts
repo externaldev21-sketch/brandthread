@@ -185,7 +185,7 @@ vi.mock("../../lib/activityLog", () => ({
 vi.mock("../../lib/teamInvites", () => ({
   inviteUrls: (token: string) => ({
     inviteUrl: `https://example.test/team-invite?token=${token}`,
-    deepLink: `mobile://team-invite?token=${token}`,
+    deepLink: `brandthread://team-invite?token=${token}`,
   }),
   resetTeamInviteReminderTracking: () => ({}),
   sendTeamInviteEmail: vi.fn(async () => false),

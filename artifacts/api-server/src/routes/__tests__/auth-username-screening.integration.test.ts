@@ -126,6 +126,8 @@ describe("username unique-violation race", () => {
         set: () => ({ where: () => ({ returning: () => Promise.reject(raceError(constraint)) }) }),
       });
       vi.spyOn(db, "update").mockImplementation(failingUpdate as any);
+      // Profile writes now use a transaction; onboarding still writes directly.
+      vi.spyOn(db, "transaction").mockRejectedValueOnce(raceError(constraint));
       const name = `racer_${crypto.randomBytes(3).toString("hex")}`;
       const profile = await send("PATCH", "/profile", { username: name });
       expect(profile.status).toBe(409);

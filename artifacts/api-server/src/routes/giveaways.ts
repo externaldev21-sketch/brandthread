@@ -202,12 +202,19 @@ async function detail(g: GiveawayRow) {
       .orderBy(asc(giveawayWinners.position), asc(giveawayWinners.createdAt)),
     db.select().from(giveawayDraws).where(eq(giveawayDraws.giveawayId, g.id)).orderBy(asc(giveawayDraws.drawNumber)),
   ]);
-  const profiles = await profileFor([...new Set(winnerRows.map((w) => w.userId))]);
+  const excluded = await db.select({ userId: giveawayEntries.userId, reason: giveawayEntries.excludedReason })
+    .from(giveawayEntries).where(and(eq(giveawayEntries.giveawayId, g.id), eq(giveawayEntries.eligible, false)))
+    .orderBy(asc(giveawayEntries.userId)).limit(100);
+  const profiles = await profileFor([...new Set([...winnerRows.map((w) => w.userId), ...excluded.map((e) => e.userId)])]);
   const prof = (id: string) => profiles.get(id) ?? { name: "Member", handle: null, avatarUrl: null };
   return {
     ...serialize(g),
     phase,
     entries: { total: counts?.total ?? 0, eligible: counts?.eligible ?? 0 },
+    excludedEntries: excluded.map((entry) => ({
+      userId: entry.userId, ...prof(entry.userId),
+      reason: entry.reason === "under_age" ? "age" : entry.reason,
+    })),
     winners: winnerRows.map((w) => ({
       id: w.id, userId: w.userId, position: w.position, status: w.status,
       name: prof(w.userId).name, handle: prof(w.userId).handle, avatarUrl: prof(w.userId).avatarUrl,

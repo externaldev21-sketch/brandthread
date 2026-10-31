@@ -18,6 +18,12 @@ Demo fixtures are permitted only in a web preview whose current URL explicitly c
 
 **How to apply:** Keep role/onboarding bypass separate from data mode. Test native platforms with the seller bypass enabled and demo mode disabled; test a demo URL followed by a plain URL in the same browser. Clear the obsolete demo flag, not account data or onboarding state. Preserve explicit URL parameters through boot-time route corrections without saving demo intent.
 
+Demo-aware child components should read the rendered Expo Router route parameters, and react when those parameters change, rather than rely only on the outer browser's location.
+
+**Why:** In the embedded web preview, an explicitly requested mystery-box demo did not display when its child read only `window.location.search`; reading the route context restored it without relaxing the production/demo gates.
+
+**How to apply:** Keep the explicit `demo=1` requirement and production-host/native guards. Clear sample data when the route removes demo mode; do not persist demo intent to compensate for routing.
+
 The first-product card begins with its title, then explanatory text, then its button. Do not reintroduce an icon tile above the title.
 
 **Why:** The owner explicitly rejected the top circled-plus tile. This does not apply to the existing plus icon inside the button.

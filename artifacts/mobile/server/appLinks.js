@@ -31,6 +31,13 @@ const APP_LINK_PATHS = [
   '/place/*',
   '/onboarding*',
   '/team-invite*',
+  '/invite/*',
+  '/community-join*',
+  '/live/*',
+  '/g/*',
+  '/checkout-return*',
+  '/buyer-order-detail*',
+  '/dispute-detail*',
 ];
 
 const DEFAULT_APP_ID = 'com.brandthread.mobile';

@@ -6,6 +6,10 @@ import { deliveryAddressFor } from "./profileDelivery";
 import { isEmailSuppressed } from "./emailSuppression";
 import { mayEmailAfterAgeCheck } from "./underagePrivacy";
 import { formatTrialEnd, trialChargeCopy, type TrialReminderBilling } from "./trialReminderCopy";
+import { formatDisputeAmount, disputeDeepLink } from "./disputes/notifications";
+import { resolveUserTimezone } from "./userTimezone";
+import { getWebOrigin } from "./webOrigin";
+import { marketingMailingAddress } from "./marketingEmail";
 
 const DEFAULT_FROM = "Brandthread <no-reply@brandthread.app>";
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
@@ -50,6 +54,7 @@ export type BrandthreadEmailOptions = {
   text?: string;
   /** Reply-To address, e.g. the seller's store contact email on a receipt. */
   replyTo?: string;
+  unsubscribeUrl?: string;
   idempotencyKey?: string;
 };
 
@@ -130,7 +135,14 @@ export function renderBrandthreadEmail(options: {
   cta?: { label: string; url: string };
   /** Seller branding for order emails: store logo + name replace the Brandthread mark in the header. */
   store?: EmailStoreBranding | null;
+  marketing?: { unsubscribeUrl: string };
 }): string {
+  const address = marketingMailingAddress();
+  if (options.marketing && !address) throw new Error("BRANDTHREAD_MAILING_ADDRESS is required for marketing emails");
+  if (options.marketing && !options.marketing.unsubscribeUrl.trim()) throw new Error("Marketing emails require an unsubscribe URL");
+  const footer = options.marketing
+    ? `Promotional email from Brandthread.<br />${escapeHtml(address)}<br /><a href="${escapeHtml(options.marketing.unsubscribeUrl)}" style="color:#bcbcbc;">Unsubscribe from these emails</a>`
+    : "This is a transactional message related to your Brandthread account or order.";
   const storeLogoUrl = safeImageUrl(options.store?.logoUrl);
   const storeName = options.store?.name?.trim() || null;
   const logo = storeLogoUrl
@@ -179,7 +191,7 @@ export function renderBrandthreadEmail(options: {
             <tr>
               <td style="padding:22px 30px;background:#111111;border-radius:0 0 20px 20px;">
                 <p style="margin:0;color:#d9d9d9;font-size:12px;line-height:18px;">Made for the people who make what’s next.</p>
-                <p style="margin:8px 0 0;color:#858585;font-size:11px;line-height:17px;">© ${new Date().getFullYear()} Brandthread · This is a transactional message related to your Brandthread account or order.</p>
+                <p style="margin:8px 0 0;color:#858585;font-size:11px;line-height:17px;">© ${new Date().getFullYear()} Brandthread · ${footer}</p>
               </td>
             </tr>
           </table>
@@ -228,6 +240,7 @@ export async function sendBrandthreadEmail({
   text,
   replyTo,
   idempotencyKey,
+  unsubscribeUrl,
 }: BrandthreadEmailOptions): Promise<boolean> {
   const recipient = await deliveryAddressFor(to.trim());
   if (!recipient) {
@@ -270,6 +283,7 @@ export async function sendBrandthreadEmail({
     html,
     ...(text ? { text } : {}),
     ...(replyTo?.trim() ? { reply_to: replyTo.trim() } : {}),
+    ...(unsubscribeUrl ? { headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
     ...(LOGO_CONTENT && html.includes("cid:brandthread-logo")
       ? {
           attachments: [{
@@ -342,7 +356,7 @@ export type TrialReminderEmailOptions = {
   to: string;
   planLabel: string;
   billing: TrialReminderBilling;
-  timezone: string;
+  timezone?: string;
   trialEndsAt: Date;
   manageUrl: string;
   idempotencyKey: string;
@@ -713,6 +727,52 @@ export async function sendOrderConfirmationEmail(options: OrderReceiptInput & {
   });
 }
 
+export type DisputeEmailOptions = {
+  to: string;
+  disputeId: string;
+  kind: "created" | "evidence_due_soon";
+  amountCents: number;
+  currency: string;
+  orderNumber?: string | null;
+  evidenceDueBy?: Date | null;
+  timezone: string;
+  idempotencyKey: string;
+};
+
+/** Financial/transactional: not subject to promotional-email preferences. */
+export function renderDisputeEmail(options: DisputeEmailOptions): { subject: string; html: string } {
+  const amount = formatDisputeAmount(options.amountCents, options.currency);
+  const order = options.orderNumber ? `Order ${options.orderNumber}` : "Your payment";
+  const deadline = options.evidenceDueBy
+    ? new Intl.DateTimeFormat("en-US", {
+      year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit",
+      timeZone: resolveUserTimezone({ userTimezone: options.timezone }), timeZoneName: "short",
+    }).format(options.evidenceDueBy)
+    : null;
+  const title = options.kind === "created" ? `New payment dispute for ${amount}` : `Dispute evidence deadline approaching: ${amount}`;
+  return {
+    subject: `${title}${options.orderNumber ? ` — ${options.orderNumber}` : ""}`,
+    html: renderBrandthreadEmail({
+      preheader: `${order}: ${amount} disputed.${deadline ? ` Evidence due ${deadline}.` : ""}`,
+      eyebrow: "Payment dispute",
+      title,
+      subtitle: `${order} · ${amount}`,
+      bodyHtml: `<p>${options.kind === "created" ? "A buyer has disputed this payment." : "You have not yet submitted evidence for this payment dispute."} Review the dispute and submit your evidence before the response deadline.</p>`
+        + (deadline
+          ? `<p><strong>Evidence deadline:</strong> ${escapeHtml(deadline)}</p>`
+          : "<p>Open the dispute to check its response deadline.</p>")
+        + "<p>Missing the deadline can result in losing the disputed payment and incurring dispute fees.</p>",
+      cta: { label: "View dispute", url: `${getWebOrigin()}${disputeDeepLink(options.disputeId)}` },
+    }),
+  };
+}
+
+export async function sendDisputeEmail(options: DisputeEmailOptions): Promise<boolean> {
+  return sendBrandthreadEmail({
+    to: options.to, ...renderDisputeEmail(options), idempotencyKey: options.idempotencyKey,
+  });
+}
+
 export async function sendOrderShippingEmail(options: {
   to: string;
   orderNumber: string;
@@ -779,11 +839,19 @@ export async function sendOrderDeliveredEmail(options: {
   });
 }
 
+function refundDestination(method?: string | null): string {
+  if (method === "thread_cash") return " to your Thread Cash balance";
+  if (method === "store_credit") return " as store credit";
+  if (method === "original") return " to your original payment method";
+  return "";
+}
+
 export async function sendReturnStatusEmail(options: {
   to: string;
   orderNumber: string;
   status: "pending" | "approved" | "denied" | "refunded";
   refundAmountCents?: number | null;
+  refundMethod?: "original" | "thread_cash" | "store_credit" | null;
   sellerResponse?: string | null;
   store?: EmailStoreBranding | null;
   idempotencyKey: string;
@@ -808,8 +876,8 @@ export async function sendReturnStatusEmail(options: {
       title: "Your refund is on the way",
       subtitle: `A refund was issued for order ${options.orderNumber}.`,
       body: options.refundAmountCents != null
-        ? `We issued a refund of <strong>${formatCents(options.refundAmountCents)}</strong> to your original payment method.`
-        : "We issued a refund to your original payment method.",
+        ? `We issued a refund of <strong>${formatCents(options.refundAmountCents)}</strong>${refundDestination(options.refundMethod)}.`
+        : `We issued a refund${refundDestination(options.refundMethod)}.`,
     },
   };
   const copy = statusCopy[options.status];
@@ -865,10 +933,13 @@ export async function sendReviewRequestEmail(options: {
   orderId: string;
   orderNumber: string;
   productName?: string | null;
+  unsubscribeUrl: string;
   idempotencyKey: string;
 }): Promise<boolean> {
+  if (!marketingMailingAddress()) return false;
   const what = options.productName?.trim() || `order ${options.orderNumber}`;
   const html = renderBrandthreadEmail({
+    marketing: { unsubscribeUrl: options.unsubscribeUrl },
     preheader: `Rate ${what}.`,
     eyebrow: "Your review",
     title: "How was your order?",
@@ -882,6 +953,7 @@ export async function sendReviewRequestEmail(options: {
   return sendBrandthreadEmail({
     to: options.to,
     subject: `How was your Brandthread order ${options.orderNumber}?`,
+    unsubscribeUrl: options.unsubscribeUrl,
     html,
     idempotencyKey: options.idempotencyKey,
   });
@@ -890,8 +962,10 @@ export async function sendReviewRequestEmail(options: {
 export async function sendAbandonedCartEmail(options: {
   to: string;
   items: EmailLineItem[];
+  unsubscribeUrl: string;
   idempotencyKey: string;
 }): Promise<boolean> {
+  if (!marketingMailingAddress()) return false;
   const shown = options.items.slice(0, 4);
   const more = options.items.length - shown.length;
   const itemsHtml = shown.map((item) => `
@@ -901,6 +975,7 @@ export async function sendAbandonedCartEmail(options: {
     </tr>`).join("");
   const html = renderBrandthreadEmail({
     preheader: "The items in your cart are still waiting.",
+    marketing: { unsubscribeUrl: options.unsubscribeUrl },
     eyebrow: "Your cart",
     title: "You left something behind",
     subtitle: "The items below are still in your cart.",
@@ -910,6 +985,7 @@ export async function sendAbandonedCartEmail(options: {
   return sendBrandthreadEmail({
     to: options.to,
     subject: "You left something in your Brandthread cart",
+    unsubscribeUrl: options.unsubscribeUrl,
     html,
     idempotencyKey: options.idempotencyKey,
   });

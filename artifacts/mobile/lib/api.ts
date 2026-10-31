@@ -5676,8 +5676,8 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
       create: (body: { freelancerId: string; title: string; description?: string; agreedPriceCents: number }) =>
         post<{ job: FreelancerJob; checkoutUrl: string | null; sessionId: string }>('/api/freelancer-jobs', {
           ...body,
-          successUrl: 'mobile://checkout/return?session_id={CHECKOUT_SESSION_ID}',
-          cancelUrl:  'mobile://checkout/cancel',
+          successUrl: 'brandthread://checkout/return?session_id={CHECKOUT_SESSION_ID}',
+          cancelUrl:  'brandthread://checkout/cancel',
         }),
       list:        () => get<{ isFreelancer: boolean; asHirer: FreelancerJob[]; asFreelancer: FreelancerJob[] }>('/api/freelancer-jobs'),
       get:         (id: string) => get<{ job: FreelancerJob }>(`/api/freelancer-jobs/${encodeURIComponent(id)}`),

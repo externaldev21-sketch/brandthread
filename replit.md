@@ -69,3 +69,9 @@ Brandthread is a fashion-commerce platform with role-specific buyer and seller e
 - Release tooling (TestFlight/preview builds, over-the-air updates and rollback, Sentry, store screenshots): `docs/app-store/release-flow.md`. List performance notes: `docs/performance/list-performance.md`.
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+
+### Brandthread promotional email footer
+
+Set the non-secret `BRANDTHREAD_MAILING_ADDRESS` to the company's real public mailing address before enabling cart reminders, seller win-back, review requests, or activation emails. These promotional emails are suppressed without it; never use a placeholder address. Transactional emails remain unaffected.
+
+Promotional messages use signed `/api/public/emails/unsubscribe/:token` links and RFC 8058 one-click headers. GET confirms without mutating preferences; POST disables only `email:cart`, `email:seller_winback`, `email:review_request`, or `email:seller_activation`. Legacy seller-tips opt-outs remain respected and existing links remain valid.

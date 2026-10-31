@@ -15,6 +15,7 @@ import { formatDay, phaseLabel, timeLeft } from '@/lib/sellerEngagement';
 import { canEditGiveaway } from '@/lib/giveawayEditForm';
 import { confirmAlert } from '@/lib/actionSheet';
 import { friendlyError } from '@/lib/friendlyError';
+import { giveawayEntryReason } from '@/lib/giveawayEntryReason';
 
 export default function SellerGiveawayDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -102,6 +103,16 @@ export default function SellerGiveawayDetail() {
         {g.phase === 'ended' && g.entries.eligible === 0 ? <Text style={[styles.note, { color: c.mutedForeground, marginTop: 8 }]}>No one is eligible yet, so there is nothing to draw from.</Text> : null}
         {error ? <Text style={[styles.error, { color: c.destructive }]}>{error}</Text> : null}
 
+        {g.excludedEntries?.length > 0 ? (
+          <>
+            <SectionHeader title="Excluded entries (up to 100)" />
+            {g.excludedEntries.map((entry: any) => (
+              <ListRow key={entry.userId} avatar={{ uri: entry.avatarUrl, name: entry.name }}
+                title={entry.handle ? `@${entry.handle}` : entry.name}
+                subtitle={giveawayEntryReason(entry.reason)} />
+            ))}
+          </>
+        ) : null}
         {active.length > 0 ? (
           <>
             <SectionHeader title="Winners" />

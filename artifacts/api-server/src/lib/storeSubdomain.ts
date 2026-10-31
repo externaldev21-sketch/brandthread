@@ -9,17 +9,13 @@
  * Pure helpers only — no DB access — so the rules are unit-testable.
  */
 
+import { isReservedPublicIdentity, RESERVED_PUBLIC_IDENTITY_NAMES } from "./reservedPublicIdentity";
+
 export const SUBDOMAIN_MIN_LENGTH = 3;
 export const SUBDOMAIN_MAX_LENGTH = 63;
 
 /** Names that must never be claimable by a seller (platform / infra hosts). */
-export const RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
-  "www", "api", "admin", "app", "mail", "help", "support", "brandthread",
-  "cname", "cdn", "static", "assets", "status", "docs", "blog", "auth",
-  "login", "account", "accounts", "dashboard", "shop", "store", "stores",
-  "billing", "pay", "payments", "checkout", "smtp", "imap", "pop", "ftp",
-  "ns", "ns1", "ns2", "mx", "dev", "staging", "test", "preview", "root",
-]);
+export const RESERVED_SUBDOMAINS = RESERVED_PUBLIC_IDENTITY_NAMES;
 
 export type SubdomainValidationError =
   | "required"
@@ -59,7 +55,7 @@ export function validateSubdomain(input: unknown): SubdomainValidation {
   if (value.length < SUBDOMAIN_MIN_LENGTH) return fail("too_short");
   if (value.length > SUBDOMAIN_MAX_LENGTH) return fail("too_long");
   if (value.startsWith("-") || value.endsWith("-")) return fail("hyphen_edge");
-  if (RESERVED_SUBDOMAINS.has(value)) return fail("reserved");
+  if (isReservedPublicIdentity(value)) return fail("reserved");
   return { ok: true, subdomain: value };
 }
 

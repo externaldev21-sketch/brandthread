@@ -131,11 +131,13 @@ export const NUDGE_COPY: Record<NudgeKind, { title: string; body: string; cta: s
 };
 
 export function nudgeEmail(kind: NudgeKind, unsubscribeUrl: string | null): RenderedEmail {
+  if (!unsubscribeUrl) throw new Error("An unsubscribe URL is required for activation emails");
   const copy = NUDGE_COPY[kind];
   return {
     subject: copy.title,
     html: renderBrandthreadEmail({
       preheader: copy.body,
+      marketing: { unsubscribeUrl },
       title: copy.title,
       subtitle: copy.body,
       bodyHtml: button(copy.cta, link(copy.route)) + footerNote(unsubscribeUrl),

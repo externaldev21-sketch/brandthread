@@ -17,7 +17,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
-import { HapticSwitch, PrimaryButton } from '@/components/BrandthreadUI';
+import { PrimaryButton } from '@/components/BrandthreadUI';
 import { Header } from '@/components/layout';
 import { goBackOr } from '@/lib/navigation/goBackOr';
 import { useColors } from '@/hooks/useColors';
@@ -55,7 +55,6 @@ export default function MysteryBoxEditScreen() {
   const [catalog, setCatalog] = useState<CatalogRow[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [reveal, setReveal] = useState<MysteryRevealTiming>('at_purchase');
-  const [showOdds, setShowOdds] = useState(false);
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
@@ -67,7 +66,6 @@ export default function MysteryBoxEditScreen() {
     setCatalog(pool.catalog);
     setSelected(pool.items.map((i) => i.variantId));
     setReveal(pool.reveal);
-    setShowOdds(pool.showOdds);
   }, []);
 
   const load = useCallback(async () => {
@@ -82,7 +80,7 @@ export default function MysteryBoxEditScreen() {
           size: v.title || null, color: null, priceCents: v.priceCents ?? p.pricing?.priceCents ?? 0,
           stock: v.inventoryQuantity, active: p.status === 'active',
         })));
-        apply({ isMysteryBox: false, reveal: 'at_purchase', showOdds: false, items: rows.slice(0, 3).map((r) => ({ variantId: r.variantId, weight: 1 })), catalog: rows });
+        apply({ isMysteryBox: false, reveal: 'at_purchase', showOdds: true, items: rows.slice(0, 3).map((r) => ({ variantId: r.variantId, weight: 1 })), catalog: rows });
       } else if (!offline && productId) {
         apply(await api.mysteryBoxes.get(productId));
       }
@@ -138,7 +136,7 @@ export default function MysteryBoxEditScreen() {
     }
   };
 
-  const save = () => persist({ enabled: true, reveal, showOdds, items: selected.map((variantId) => ({ variantId, weight: 1 })) });
+  const save = () => persist({ enabled: true, reveal, showOdds: true, items: selected.map((variantId) => ({ variantId, weight: 1 })) });
 
   const turnOff = () => {
     Alert.alert('Turn off mystery box', 'This product will sell as a normal product.', [
@@ -270,10 +268,9 @@ export default function MysteryBoxEditScreen() {
 
           <View style={s.row}>
             <View style={{ flex: 1 }}>
-              <Text style={s.name}>Show odds</Text>
-              <Text style={s.meta}>List each item's chance on the product page.</Text>
+              <Text style={s.name}>Odds are always visible</Text>
+              <Text style={s.meta}>Buyers can see each item's chance on the product page.</Text>
             </View>
-            <HapticSwitch value={showOdds} onValueChange={edit(setShowOdds)} accessibilityLabel="Show odds" />
           </View>
 
           {enabled ? (

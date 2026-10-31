@@ -1,3 +1,4 @@
+import { marketingEmailEnabled, marketingUnsubscribeUrl } from "../lib/marketingEmail";
 /**
  * Abandoned Cart Recovery — server-side background job.
  *
@@ -64,11 +65,12 @@ export async function runCartReminders(now: Date = new Date()): Promise<{ pushed
     const claimed = await db
       .update(cartItems)
       .set({ notifiedAbandonedAt: now, pushRemindedAt: now })
-      .where(sql`${cartItems.updatedAt} < ${cutoff} AND ${cartItems.notifiedAbandonedAt} IS NULL AND ${cartItems.savedForLater} = false AND NOT EXISTS (
-        SELECT 1 FROM products p
-        WHERE (p.id::text = ${cartItems.itemData}->>'productId'
-          OR p.id IN (SELECT pv.product_id FROM product_variants pv WHERE pv.id::text = ${cartItems.variantId}))
-          AND (p.deleted_at IS NOT NULL OR p.status <> 'active')
+      .where(sql`${cartItems.updatedAt} < ${cutoff} AND ${cartItems.notifiedAbandonedAt} IS NULL AND ${cartItems.savedForLater} = false AND EXISTS (
+        SELECT 1 FROM product_variants pv
+        INNER JOIN products p ON p.id = pv.product_id
+        WHERE pv.id::text = ${cartItems.variantId} AND pv.stock > 0
+          AND p.deleted_at IS NULL AND p.status = 'active'
+          AND (${cartItems.itemData}->>'productId' IS NULL OR p.id::text = ${cartItems.itemData}->>'productId')
       )`)
       .returning({ userId: cartItems.userId, itemData: cartItems.itemData });
 
@@ -82,11 +84,11 @@ export async function runCartReminders(now: Date = new Date()): Promise<{ pushed
       try {
         await publishNotification({
           userId,
-          category: "orders",
+          category: "cart",
           pushCategory: "cart",
           type: "abandoned_cart",
           title: "Still in your cart",
-          body: `${itemSummary(items)} is waiting.`,
+          body: `${itemSummary(items)} ${items.length === 1 ? "is" : "are"} waiting.`,
           targetType: "cart",
           cta: "Open your cart",
         });
@@ -97,14 +99,17 @@ export async function runCartReminders(now: Date = new Date()): Promise<{ pushed
     }
 
     const emails = await db
-      .select({ clerkId: users.clerkId, email: users.email })
+      .select({ clerkId: users.clerkId, email: users.email, preferences: users.notificationPreferences })
       .from(users)
       .where(inArray(users.clerkId, userIds));
-    for (const { clerkId, email } of emails) {
+    for (const { clerkId, email, preferences } of emails) {
       try {
         if (!email || !(await isChannelEnabledForUser(clerkId, "cart", "email"))) continue;
+        const unsubscribeUrl = marketingUnsubscribeUrl(clerkId, "cart");
+        if (!unsubscribeUrl || !marketingEmailEnabled(preferences, "cart")) continue;
         const sent = await sendAbandonedCartEmail({
           to: email,
+          unsubscribeUrl,
           items: byUser.get(clerkId) ?? [],
           idempotencyKey: `abandoned-cart/${clerkId}/${now.toISOString().slice(0, 13)}`,
         });

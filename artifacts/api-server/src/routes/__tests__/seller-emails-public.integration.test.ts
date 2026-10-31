@@ -9,6 +9,7 @@ import { db, users } from "@workspace/db";
 process.env.EMAIL_TOKEN_SECRET = "seller-tips-test-secret";
 const { default: router } = await import("../seller-emails-public");
 const { sellerTipsUnsubscribeUrl } = await import("../../lib/sellerLifecycle/unsubscribe");
+const { marketingUnsubscribeUrl, MARKETING_EMAIL_TYPES } = await import("../../lib/marketingEmail");
 
 const clerkId = `tips-${crypto.randomBytes(5).toString("hex")}`;
 let server: Server;
@@ -28,6 +29,17 @@ afterAll(async () => {
 });
 
 describe("seller tips unsubscribe", () => {
+  it.each(MARKETING_EMAIL_TYPES)("unsubscribes only %s emails, never transactional email or another marketing type", async (type) => {
+    await db.update(users).set({ notificationPreferences: { new_orders: true, "email:seller_tips": true } }).where(eq(users.clerkId, clerkId));
+    const path = new URL(marketingUnsubscribeUrl(clerkId, type)!).pathname;
+    expect((await fetch(`${base}${path}`)).status).toBe(200);
+    let [row] = await db.select({ p: users.notificationPreferences }).from(users).where(eq(users.clerkId, clerkId));
+    expect((row.p as any)[`email:${type}`]).toBeUndefined();
+    expect((await fetch(`${base}${path}`, { method: "POST", body: "List-Unsubscribe=One-Click", headers: { "Content-Type": "application/x-www-form-urlencoded" } })).status).toBe(200);
+    [row] = await db.select({ p: users.notificationPreferences }).from(users).where(eq(users.clerkId, clerkId));
+    expect(row.p).toEqual({ new_orders: true, "email:seller_tips": true, [`email:${type}`]: false });
+    await db.update(users).set({ notificationPreferences: { new_orders: true } }).where(eq(users.clerkId, clerkId));
+  });
   it("GET only confirms; POST turns off the tips email and keeps other prefs", async () => {
     const path = new URL(sellerTipsUnsubscribeUrl(clerkId)!).pathname;
     const get = await fetch(`${base}${path}`);

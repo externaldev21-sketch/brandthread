@@ -5,7 +5,7 @@ import { getWebOrigin } from "./webOrigin";
 
 /** Shareable invite links: web URL (expo web serves the domain root) + native deep link. */
 export function inviteUrls(token: string) {
-  const deepLink = `mobile://team-invite?token=${token}`;
+  const deepLink = `brandthread://team-invite?token=${token}`;
   return {
     inviteUrl: `${getWebOrigin()}/team-invite?token=${token}`,
     deepLink,

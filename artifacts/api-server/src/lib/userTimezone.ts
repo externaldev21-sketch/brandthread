@@ -6,7 +6,8 @@
  *   1. users.timezone            device timezone sent with the push token
  *   2. thread_cash_streaks.timezone   reported by the Thread Cash check-in
  *   3. users.quiet_hours_timezone     only when it isn't the 'UTC' default
- *   4. FALLBACK_TIMEZONE              documented fallback
+ *   4. caller-specific fallback       when supplied and valid
+ *   5. FALLBACK_TIMEZONE              documented default
  */
 
 export const FALLBACK_TIMEZONE = "America/New_York";
@@ -28,13 +29,15 @@ export function resolveUserTimezone(input: {
   userTimezone?: string | null;
   streakTimezone?: string | null;
   quietHoursTimezone?: string | null;
+  /** Optional caller-specific default; other notification jobs retain their existing fallback. */
+  fallbackTimezone?: string | null;
 }): string {
   if (isValidTimeZone(input.userTimezone)) return input.userTimezone.trim();
   if (isValidTimeZone(input.streakTimezone)) return input.streakTimezone.trim();
   if (input.quietHoursTimezone && input.quietHoursTimezone.trim() !== "UTC" && isValidTimeZone(input.quietHoursTimezone)) {
     return input.quietHoursTimezone.trim();
   }
-  return FALLBACK_TIMEZONE;
+  return isValidTimeZone(input.fallbackTimezone) ? input.fallbackTimezone.trim() : FALLBACK_TIMEZONE;
 }
 
 export interface LocalParts {

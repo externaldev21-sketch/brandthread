@@ -145,6 +145,7 @@ async function notifyReturnStatus(returnId: string, status: "pending" | "approve
       buyerEmail: users.email,
       orderId: returns.orderId,
       orderNumber: orders.orderNumber,
+      refundMethod: sql<string | null>`(SELECT r.method FROM order_refunds r WHERE r.idempotency_key = 'return/' || ${returns.id} AND r.state = 'succeeded' LIMIT 1)`,
     })
     .from(returns)
     .innerJoin(orders, eq(orders.id, returns.orderId))
@@ -178,6 +179,7 @@ async function notifyReturnStatus(returnId: string, status: "pending" | "approve
     orderNumber: row.orderNumber,
     status,
     refundAmountCents,
+    refundMethod: row.refundMethod === "original" || row.refundMethod === "thread_cash" || row.refundMethod === "store_credit" ? row.refundMethod : null,
     sellerResponse,
     store: await loadStoreBrandingForOrderSafe(row.orderId),
     idempotencyKey: `return-status/${returnId}/${status}`,

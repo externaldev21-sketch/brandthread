@@ -10,7 +10,7 @@ import type { Server } from "node:http";
 import crypto from "node:crypto";
 import {
   db, checkoutSessions, notificationsFeed, orderItems, orders, productVariants, products, users,
-  mysteryBoxPicks,
+  mysteryBoxPicks, mysteryBoxPools,
 } from "@workspace/db";
 import { eq, inArray, sql } from "drizzle-orm";
 
@@ -156,20 +156,23 @@ describe("mystery boxes", () => {
 
     state.userId = sellerId;
     const ok = await request(`/api/mystery-boxes/${boxProduct}`, "PUT", {
-      reveal: "at_purchase", items: [{ variantId: teeVariant, weight: 2 }, { variantId: capVariant, weight: 1 }],
+      reveal: "at_purchase", showOdds: false, items: [{ variantId: teeVariant, weight: 2 }, { variantId: capVariant, weight: 1 }],
     });
     expect(ok.status).toBe(200);
     const body = await ok.json();
     expect(body.isMysteryBox).toBe(true);
+    expect(body.showOdds).toBe(true);
     expect(body.items).toHaveLength(2);
     expect(body.catalog.map((c: any) => c.variantId)).toEqual(expect.arrayContaining([teeVariant, capVariant]));
     expect(body.catalog.map((c: any) => c.variantId)).not.toContain(boxVariant);
   });
 
-  it("publishes an honest summary without odds unless opted in", async () => {
+  it("always publishes odds, even for existing pools that disabled them", async () => {
+    await db.update(mysteryBoxPools).set({ showOdds: false }).where(eq(mysteryBoxPools.productId, boxProduct));
     state.userId = "";
     const body = await (await request(`/api/mystery-boxes/public/${boxProduct}`)).json();
-    expect(body).toEqual({ isMysteryBox: true, itemCount: 1, priceRange: { minCents: 4_000, maxCents: 4_000 }, reveal: "at_purchase" });
+    expect(body).toMatchObject({ isMysteryBox: true, itemCount: 1, priceRange: { minCents: 4_000, maxCents: 4_000 }, reveal: "at_purchase" });
+    expect(body.odds).toEqual([{ name: expect.any(String), variantLabel: expect.any(String), chanceBps: 10000 }]);
     expect(await (await request(`/api/mystery-boxes/public/${teeVariant}`)).json()).toEqual({ isMysteryBox: false });
   });
 

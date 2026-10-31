@@ -5,6 +5,7 @@ import { logger } from "../logger";
 import { recordDisputeReinstatement } from "../money/disputes";
 import { recordDisputeClosedRecovery } from "../money/sellerRecovery";
 import type { DisputeDeps, DisputeStore } from "./webhook";
+import { deliverDisputeAlert } from "./alerts";
 
 const STATUS_EVENT_KINDS = ["created", "updated", "evidence_submitted", "won", "lost", "warning_closed"] as const;
 
@@ -101,7 +102,7 @@ export function buildDisputeDeps(notify: DisputeDeps["notify"]): DisputeDeps {
       reinstate: (input) => recordDisputeReinstatement(input),
       settle: (input) => recordDisputeClosedRecovery(input),
     },
-    notify,
+    notify: (notification) => deliverDisputeAlert(notification, notify),
     log: logger,
   };
 }

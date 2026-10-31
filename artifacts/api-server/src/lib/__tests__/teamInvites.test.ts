@@ -5,6 +5,7 @@ vi.mock("@replit/connectors-sdk", () => ({
   },
 }));
 import {
+  inviteUrls,
   resetTeamInviteReminderTracking,
   sendTeamInviteEmail,
   teamInviteReminderIdempotencyKey,
@@ -16,6 +17,12 @@ afterEach(() => {
 });
 
 describe("team invite emails", () => {
+  it("uses the registered Brandthread scheme for native invitations", () => {
+    const links = inviteUrls("current-token");
+    expect(links.deepLink).toBe("brandthread://team-invite?token=current-token");
+    expect(links.inviteUrl).toContain("/team-invite?token=current-token");
+  });
+
   it("uses a supplied Resend idempotency key for reminder retries", async () => {
     vi.stubEnv("RESEND_API_KEY", "test-key");
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });

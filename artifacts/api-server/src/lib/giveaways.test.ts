@@ -11,6 +11,9 @@ import {
   validateGiveawayInput,
   PLATFORM_SPONSOR_DISCLAIMER,
   withPlatformDisclaimer,
+  REQUIRED_RULES_FOOTER,
+  withRequiredFooter,
+  stripRequiredFooter,
 } from "./giveaways";
 
 const SELLER = "seller_1";
@@ -99,6 +102,9 @@ describe("classifyEntries", () => {
   const base = {
     sellerId: SELLER, startsAt: start, endsAt: end,
     blocked: new Set<string>(), inactive: new Set<string>(),
+    ageBands: new Map<string, string | null>([
+      "a", "b", "c", SELLER, "nofollow", "early", "late", "spam", "ok", "silent",
+    ].map((id) => [id, "18_plus"])),
   };
   const c = (id: string, body: string, iso: string) => ({ id, body, createdAt: at(iso) });
 
@@ -144,6 +150,27 @@ describe("classifyEntries", () => {
     expect(out.find((e) => e.userId === "a")!.eligible).toBe(true);
     expect(out.find((e) => e.userId === "b")!.excludedReason).toBe("not_following");
   });
+
+  it.each(["13_15", "16_17", "under_13", "13_17", "", "unrecognised", null, undefined])(
+    "excludes an entrant whose age band is %s, even with a follow and qualifying comment", (ageBand) => {
+      const ageBands = new Map<string, string | null>();
+      if (ageBand !== undefined) ageBands.set("a", ageBand);
+      const out = classifyEntries({
+        ...base, ageBands, userIds: ["a"], following: new Set(["a"]),
+        comments: new Map([["a", [c("c1", "A real comment", "2026-06-02T00:00:00Z")]]]),
+      });
+      expect(out[0]).toMatchObject({ followed: true, commented: true, eligible: false, excludedReason: "age" });
+    },
+  );
+
+  it("excludes minors and unknown ages from follow-only giveaways too", () => {
+    const out = classifyEntries({
+      ...base, ageBands: new Map([["a", "18_plus"], ["b", "16_17"]]),
+      userIds: ["a", "b", "unknown"], following: new Set(["a", "b", "unknown"]), comments: null,
+    });
+    expect(out.filter((entry) => entry.eligible).map((entry) => entry.userId)).toEqual(["a"]);
+    expect(out.filter((entry) => !entry.eligible).every((entry) => entry.excludedReason === "age")).toBe(true);
+  });
 });
 
 describe("Apple / Google sponsor disclaimer (QA-0100)", () => {
@@ -151,17 +178,28 @@ describe("Apple / Google sponsor disclaimer (QA-0100)", () => {
     title: "Spring drop", prizeText: "A hoodie", startsAt: new Date("2030-06-01T00:00:00Z").toISOString(),
     endsAt: new Date("2030-06-08T00:00:00Z").toISOString(), winnerCount: 1,
   };
-  it("is in the generated rules", () => {
-    expect(buildRulesTemplate({ sellerName: "A", prizeText: "B", startsAt: start, endsAt: end, winnerCount: 1, postEntry: false }))
-      .toContain(PLATFORM_SPONSOR_DISCLAIMER);
+  it("is not saved in the editable template; the required read-time footer supplies it", () => {
+    const rules = buildRulesTemplate({ sellerName: "A", prizeText: "B", startsAt: start, endsAt: end, winnerCount: 1, postEntry: false });
+    expect(rules).toContain("Sponsor: A.");
+    expect(rules).not.toContain(PLATFORM_SPONSOR_DISCLAIMER);
+    expect(rules).not.toContain("not sponsored");
+    expect(withRequiredFooter(rules)).toContain(REQUIRED_RULES_FOOTER);
   });
-  it("is added to seller-written rules exactly once", () => {
-    expect(withPlatformDisclaimer("My rules.")).toBe(`My rules.\n${PLATFORM_SPONSOR_DISCLAIMER}`);
-    expect(withPlatformDisclaimer(`My rules.\n${PLATFORM_SPONSOR_DISCLAIMER}`)).toBe(`My rules.\n${PLATFORM_SPONSOR_DISCLAIMER}`);
+  it("strips legacy stored disclaimers and repeated current footers, preserving the seller's rules", () => {
+    const legacy = `My rules.\nSponsor: A. This giveaway is not sponsored, endorsed or administered by Brandthread.\n${PLATFORM_SPONSOR_DISCLAIMER}\n${PLATFORM_SPONSOR_DISCLAIMER}\n${REQUIRED_RULES_FOOTER}\n${REQUIRED_RULES_FOOTER}`;
+    const result = withRequiredFooter(legacy);
+    expect(result).toBe(`My rules.\nSponsor: A.\n\n${REQUIRED_RULES_FOOTER}`);
+    expect(withRequiredFooter(result)).toBe(result);
+    expect(withPlatformDisclaimer(legacy)).toBe("My rules.\nSponsor: A.");
+    expect(stripRequiredFooter(result)).toBe("My rules.\nSponsor: A.");
+    expect(withRequiredFooter(null)).toBe(REQUIRED_RULES_FOOTER);
   });
-  it("survives a seller deleting it before saving", () => {
+  it("adds the required disclaimer only when reading, never when saving", () => {
     const r = validateGiveawayInput({ ...base, rulesText: "No purchase necessary. Sponsor: me." }, new Date("2030-05-01T00:00:00Z"));
-    expect(r.ok && r.value.rulesText).toContain("Apple Inc. and Google LLC are not sponsors");
+    expect(r.ok && r.value.rulesText).toBe("No purchase necessary. Sponsor: me.");
+    expect(r.ok && withRequiredFooter(r.value.rulesText)).toContain(REQUIRED_RULES_FOOTER);
+    const saved = validateGiveawayInput({ ...base, rulesText: withRequiredFooter(`No purchase necessary.\n${PLATFORM_SPONSOR_DISCLAIMER}`) }, new Date("2030-05-01T00:00:00Z"));
+    expect(saved.ok && saved.value.rulesText).toBe("No purchase necessary.");
   });
 });
 

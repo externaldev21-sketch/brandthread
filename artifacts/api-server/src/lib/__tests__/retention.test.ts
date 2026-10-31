@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+beforeEach(() => vi.stubEnv("BRANDTHREAD_MAILING_ADDRESS", "100 Test Street, Test City, TX 75001"));
+afterEach(() => vi.unstubAllEnvs());
 import { pauseEnd, pauseState, vacationMessage } from "../subscriptionPause";
 import { isWinbackDue, winbackEmail } from "../sellerWinback";
 

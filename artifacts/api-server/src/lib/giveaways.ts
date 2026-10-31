@@ -60,19 +60,13 @@ export interface RulesTemplateInput {
   postEntry: boolean;
 }
 
-/**
- * App Store 5.3.3 (and Google Play's contest policy): official rules must say
- * Apple / Google are not sponsors. Always part of the stored rules, whatever
- * the seller edits (QA-0100).
- */
+/** Legacy stored disclaimer: recognised for removal, never added to saved rules. */
 export const PLATFORM_SPONSOR_DISCLAIMER =
   "Apple Inc. and Google LLC are not sponsors of, and are not involved in, this giveaway in any way.";
 
-/** The rules exactly as stored: the seller's text plus the platform disclaimer once. */
+/** @deprecated Compatibility helper: disclaimers now live only in the read-time footer. */
 export function withPlatformDisclaimer(rulesText: string): string {
-  const text = rulesText.trim();
-  if (text.includes(PLATFORM_SPONSOR_DISCLAIMER)) return text;
-  return `${text}\n${PLATFORM_SPONSOR_DISCLAIMER}`;
+  return stripRequiredFooter(rulesText);
 }
 
 /** Editable starting point for the rules field. Always states "No purchase necessary". */
@@ -86,8 +80,7 @@ export function buildRulesTemplate(i: RulesTemplateInput): string {
   return [
     "NO PURCHASE NECESSARY TO ENTER OR WIN. A purchase will not improve your chances of winning.",
     "",
-    `Sponsor: ${i.sellerName}. This giveaway is not sponsored, endorsed or administered by Brandthread.`,
-    PLATFORM_SPONSOR_DISCLAIMER,
+    `Sponsor: ${i.sellerName}.`,
     `Giveaway period: ${fmtDate(i.startsAt)} to ${fmtDate(i.endsAt)} (UTC).`,
     `Eligibility: ${eligibility}. Open in ${region}. The sponsor and blocked accounts are not eligible.`,
     `How to enter: ${how} Each person gets one entry. Duplicate, automated or fake accounts are disqualified.`,
@@ -108,7 +101,10 @@ export const REQUIRED_RULES_FOOTER =
   + "This giveaway is not sponsored, endorsed or administered by, or associated with, Brandthread.";
 
 export function stripRequiredFooter(rules: string): string {
-  return rules.split(REQUIRED_RULES_FOOTER).join("").trimEnd();
+  return rules.split(REQUIRED_RULES_FOOTER).join("")
+    .split(PLATFORM_SPONSOR_DISCLAIMER).join("")
+    .split("This giveaway is not sponsored, endorsed or administered by Brandthread.").join("")
+    .replace(/[ \t]+\r?\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 export function withRequiredFooter(rules: string | null | undefined): string {
@@ -156,6 +152,7 @@ export type ExcludedReason =
   | "seller"
   | "blocked"
   | "inactive_account"
+  | "age"
   | "not_following"
   | "no_comment"
   | "spam_comment";
@@ -175,6 +172,8 @@ export interface ClassifyInput {
   following: ReadonlySet<string>;
   blocked: ReadonlySet<string>;
   inactive: ReadonlySet<string>;
+  /** Only an explicitly recorded adult age band can enter; unknown ages fail closed. */
+  ageBands: ReadonlyMap<string, string | null>;
   /** Comments by user on the giveaway post; omit when the giveaway is follow-only. */
   comments: ReadonlyMap<string, readonly CandidateComment[]> | null;
   startsAt: Date;
@@ -200,6 +199,7 @@ export function classifyEntries(input: ClassifyInput): EntryDecision[] {
     if (userId === input.sellerId) excludedReason = "seller";
     else if (input.blocked.has(userId)) excludedReason = "blocked";
     else if (input.inactive.has(userId)) excludedReason = "inactive_account";
+    else if (input.ageBands.get(userId) !== "18_plus") excludedReason = "age";
     else if (!followed) excludedReason = "not_following";
     else if (input.comments) {
       if (inWindow.length === 0) excludedReason = "no_comment";
@@ -249,7 +249,8 @@ export function validateGiveawayInput(raw: unknown, now: Date = new Date(), opts
   if (prizeText.length > 200) return { ok: false, error: "Prize must be 200 characters or fewer." };
   if (!rawRules) return { ok: false, error: "Official rules are required." };
   if (rawRules.length > 5000) return { ok: false, error: "Rules must be 5000 characters or fewer." };
-  const rulesText = withPlatformDisclaimer(rawRules);
+  const rulesText = stripRequiredFooter(rawRules);
+  if (!rulesText) return { ok: false, error: "Official rules are required." };
   if (eligibility.length > 300) return { ok: false, error: "Eligibility must be 300 characters or fewer." };
   if (region.length > 100) return { ok: false, error: "Region must be 100 characters or fewer." };
 
@@ -285,32 +286,37 @@ export function validateGiveawayInput(raw: unknown, now: Date = new Date(), opts
 
 type GiveawayRow = typeof giveaways.$inferSelect;
 
+export const GIVEAWAY_CANDIDATE_BATCH_SIZE = 5_000;
+
 async function loadSignals(g: GiveawayRow, candidateIds: string[]) {
-  if (candidateIds.length === 0) {
-    return { following: new Set<string>(), blocked: new Set<string>(), inactive: new Set<string>() };
-  }
-  const [followRows, blockRows, inactiveRows] = await Promise.all([
+  const following = new Set<string>();
+  const blocked = new Set<string>();
+  const inactive = new Set<string>();
+  const ageBands = new Map<string, string | null>();
+  // The block query uses each id twice; 5,000 candidates stay well below
+  // PostgreSQL's 65,535-bind limit, including the seller parameters.
+  for (let offset = 0; offset < candidateIds.length; offset += GIVEAWAY_CANDIDATE_BATCH_SIZE) {
+    const batch = candidateIds.slice(offset, offset + GIVEAWAY_CANDIDATE_BATCH_SIZE);
+    const [followRows, blockRows, accountRows] = await Promise.all([
     db.select({ id: follows.followerId }).from(follows)
-      .where(and(eq(follows.followingId, g.sellerId), inArray(follows.followerId, candidateIds))),
+      .where(and(eq(follows.followingId, g.sellerId), inArray(follows.followerId, batch))),
     db.execute(sql`
       SELECT blocker_id, blocked_id FROM blocks
-      WHERE (blocker_id = ${g.sellerId} AND blocked_id IN (${sql.join(candidateIds.map((i) => sql`${i}`), sql`, `)}))
-         OR (blocked_id = ${g.sellerId} AND blocker_id IN (${sql.join(candidateIds.map((i) => sql`${i}`), sql`, `)}))`),
-    db.select({ id: users.clerkId }).from(users)
-      .where(and(
-        inArray(users.clerkId, candidateIds),
-        sql`(${users.deletedAt} IS NOT NULL OR ${users.suspendedAt} IS NOT NULL)`,
-      )),
-  ]);
-  const blocked = new Set<string>();
-  for (const b of ((blockRows as any).rows ?? []) as { blocker_id: string; blocked_id: string }[]) {
-    blocked.add(b.blocker_id === g.sellerId ? b.blocked_id : b.blocker_id);
+      WHERE (blocker_id = ${g.sellerId} AND blocked_id IN (${sql.join(batch.map((i) => sql`${i}`), sql`, `)}))
+         OR (blocked_id = ${g.sellerId} AND blocker_id IN (${sql.join(batch.map((i) => sql`${i}`), sql`, `)}))`),
+    db.select({ id: users.clerkId, ageBand: users.ageBand, deletedAt: users.deletedAt, suspendedAt: users.suspendedAt })
+      .from(users).where(inArray(users.clerkId, batch)),
+    ]);
+    for (const row of followRows) following.add(row.id);
+    for (const b of ((blockRows as any).rows ?? []) as { blocker_id: string; blocked_id: string }[]) {
+      blocked.add(b.blocker_id === g.sellerId ? b.blocked_id : b.blocker_id);
+    }
+    for (const row of accountRows) {
+      ageBands.set(row.id, row.ageBand);
+      if (row.deletedAt || row.suspendedAt) inactive.add(row.id);
+    }
   }
-  return {
-    following: new Set(followRows.map((r) => r.id)),
-    blocked,
-    inactive: new Set(inactiveRows.map((r) => r.id)),
-  };
+  return { following, blocked, inactive, ageBands };
 }
 
 async function loadComments(g: GiveawayRow, userIds?: string[]) {
@@ -445,7 +451,8 @@ export async function drawGiveaway(
     if (!g || g.status !== "open") throw new GiveawayError(409, "ALREADY_DRAWN", "Winners have already been drawn.");
 
     const eligibleRows = await tx.select({ userId: giveawayEntries.userId }).from(giveawayEntries)
-      .where(and(eq(giveawayEntries.giveawayId, giveawayId), eq(giveawayEntries.eligible, true)))
+      .innerJoin(users, eq(users.clerkId, giveawayEntries.userId))
+      .where(and(eq(giveawayEntries.giveawayId, giveawayId), eq(giveawayEntries.eligible, true), eq(users.ageBand, "18_plus")))
       .orderBy(asc(giveawayEntries.userId));
     const pool = eligibleRows.map((r) => r.userId);
     if (pool.length === 0) throw new GiveawayError(409, "NO_ELIGIBLE_ENTRIES", "There are no eligible entries to draw from.");
@@ -501,7 +508,8 @@ export async function redrawWinner(
       .where(eq(giveawayWinners.giveawayId, giveawayId));
     const excluded = new Set(everWon.map((w) => w.userId));
     const eligibleRows = await tx.select({ userId: giveawayEntries.userId }).from(giveawayEntries)
-      .where(and(eq(giveawayEntries.giveawayId, giveawayId), eq(giveawayEntries.eligible, true)))
+      .innerJoin(users, eq(users.clerkId, giveawayEntries.userId))
+      .where(and(eq(giveawayEntries.giveawayId, giveawayId), eq(giveawayEntries.eligible, true), eq(users.ageBand, "18_plus")))
       .orderBy(asc(giveawayEntries.userId));
     const pool = eligibleRows.map((r) => r.userId).filter((id) => !excluded.has(id));
     if (pool.length === 0) throw new GiveawayError(409, "NO_ELIGIBLE_ENTRIES", "No other eligible entrants are left to draw.");
@@ -529,7 +537,9 @@ export async function redrawWinner(
 /** In-app notification + push (publishNotification runs both) for each new winner. */
 export async function notifyWinners(g: GiveawayRow, winnerRowIds: string[]) {
   if (winnerRowIds.length === 0) return;
-  const rows = await db.select().from(giveawayWinners).where(inArray(giveawayWinners.id, winnerRowIds));
+  const rows = await db.select({ id: giveawayWinners.id, userId: giveawayWinners.userId }).from(giveawayWinners)
+    .innerJoin(users, eq(users.clerkId, giveawayWinners.userId))
+    .where(and(inArray(giveawayWinners.id, winnerRowIds), eq(users.ageBand, "18_plus")));
   const [seller] = await db.select({ displayName: users.displayName, username: users.username })
     .from(users).where(eq(users.clerkId, g.sellerId)).limit(1);
   const sellerName = seller?.displayName || seller?.username || "The brand";

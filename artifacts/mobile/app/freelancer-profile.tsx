@@ -152,7 +152,7 @@ export default function FreelancerProfileScreen() {
       setHireVisible(false);
 
       if (checkoutUrl) {
-        const result = await WebBrowser.openAuthSessionAsync(checkoutUrl, 'mobile://checkout/return');
+        const result = await WebBrowser.openAuthSessionAsync(checkoutUrl, 'brandthread://checkout/return');
         // Webhooks can lag in dev — confirm payment status directly
         try { await api.freelancerJobs.syncPayment(job.id); } catch {}
         if (result.type === 'success') {

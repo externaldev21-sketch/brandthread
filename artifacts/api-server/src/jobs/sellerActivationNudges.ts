@@ -1,3 +1,4 @@
+import { marketingEmailEnabled, marketingMailingAddress, marketingUnsubscribeUrl } from "../lib/marketingEmail";
 /**
  * Hourly seller activation nudges (rules in lib/sellerLifecycle/nudges.ts):
  * unfinished onboarding, no product, no payouts, store not published. Each
@@ -15,7 +16,7 @@ import { publishNotification } from "../routes/notifications-feed";
 import { claimLifecycleMessage, markLifecycleDelivered } from "../lib/sellerLifecycle/claims";
 import { decideNudge } from "../lib/sellerLifecycle/nudges";
 import { NUDGE_COPY, nudgeEmail } from "../lib/sellerLifecycle/emails";
-import { sellerTipsEnabled, sellerTipsUnsubscribeUrl } from "../lib/sellerLifecycle/unsubscribe";
+import { sellerTipsEnabled } from "../lib/sellerLifecycle/unsubscribe";
 
 const INTERVAL_MS = 60 * 60 * 1000;
 const BATCH = 500;
@@ -69,11 +70,12 @@ export async function runSellerActivationNudges(now = new Date()): Promise<{ sen
         }).then(() => { pushed = true; }).catch((err) => logger.warn({ err, sellerId: seller.clerkId }, "Activation nudge push failed"));
       }
       let emailed = false;
-      const unsubscribeUrl = sellerTipsUnsubscribeUrl(seller.clerkId);
-      if (seller.email && unsubscribeUrl && sellerTipsEnabled(seller.preferences, "email")) {
+      const unsubscribeUrl = marketingUnsubscribeUrl(seller.clerkId, "seller_activation");
+      if (seller.email && unsubscribeUrl && marketingMailingAddress() && marketingEmailEnabled(seller.preferences, "seller_activation") && sellerTipsEnabled(seller.preferences, "email")) {
         const email = nudgeEmail(decision.kind, unsubscribeUrl);
         emailed = await sendBrandthreadEmail({
           to: seller.email, subject: email.subject, html: email.html,
+          unsubscribeUrl,
           idempotencyKey: `${decision.claimKind}/${seller.clerkId}`,
         });
       }

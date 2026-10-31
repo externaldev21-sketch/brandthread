@@ -1,3 +1,4 @@
+import { marketingEmailEnabled, marketingMailingAddress, marketingUnsubscribeUrl } from "../lib/marketingEmail";
 /**
  * Daily seller win-back (lib/sellerWinback.ts). Each ended subscription is
  * claimed in seller_winback_messages before anything is sent, so the message
@@ -10,7 +11,7 @@ import { sendBrandthreadEmail } from "../lib/brandthreadEmail";
 import { sendPushToUser } from "../lib/push";
 import { isChannelEnabled } from "../lib/notificationChannels";
 import { ENDED_STATUSES, WINBACK_PUSH, isWinbackDue, winbackEmail } from "../lib/sellerWinback";
-import { sellerTipsEnabled, sellerTipsUnsubscribeUrl } from "../lib/sellerLifecycle/unsubscribe";
+import { sellerTipsEnabled } from "../lib/sellerLifecycle/unsubscribe";
 
 const INTERVAL_MS = 6 * 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
@@ -41,11 +42,12 @@ export async function runSellerWinback(now = new Date()): Promise<{ sent: number
       if (!claimed) continue;
       const prefs = seller.preferences as Record<string, unknown> | null;
       let emailed = false;
-      const unsubscribeUrl = sellerTipsUnsubscribeUrl(seller.clerkId);
-      if (seller.email && unsubscribeUrl && sellerTipsEnabled(prefs, "email") && isChannelEnabled(prefs, "subscription_trial", "email")) {
+      const unsubscribeUrl = marketingUnsubscribeUrl(seller.clerkId, "seller_winback");
+      if (seller.email && unsubscribeUrl && marketingMailingAddress() && marketingEmailEnabled(prefs, "seller_winback") && sellerTipsEnabled(prefs, "email") && isChannelEnabled(prefs, "subscription_trial", "email")) {
         const email = winbackEmail({ brandName: seller.brandName, productCount: Number(seller.products ?? 0), unsubscribeUrl });
         emailed = await sendBrandthreadEmail({
           to: seller.email, subject: email.subject, html: email.html,
+          unsubscribeUrl,
           idempotencyKey: `winback/${seller.clerkId}/${seller.periodEnd.toISOString()}`,
         });
       }

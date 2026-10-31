@@ -18,6 +18,11 @@ describe("isValidTimeZone", () => {
 });
 
 describe("resolveUserTimezone", () => {
+  it("supports a valid caller-specific fallback after saved timezones, without changing its default", () => {
+    expect(resolveUserTimezone({ fallbackTimezone: "America/Los_Angeles" })).toBe("America/Los_Angeles");
+    expect(resolveUserTimezone({ fallbackTimezone: "invalid" })).toBe(FALLBACK_TIMEZONE);
+    expect(resolveUserTimezone({ quietHoursTimezone: "Europe/Berlin", fallbackTimezone: "America/Los_Angeles" })).toBe("Europe/Berlin");
+  });
   it("prefers the device timezone", () => {
     expect(resolveUserTimezone({ userTimezone: "Asia/Tokyo", streakTimezone: "Europe/Paris", quietHoursTimezone: "Europe/Berlin" })).toBe("Asia/Tokyo");
   });

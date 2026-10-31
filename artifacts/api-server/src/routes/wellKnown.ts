@@ -34,14 +34,12 @@ export const DEEP_LINK_PATHS = [
   "/s/*",
   "/tag/*",
   "/place/*",
-  "/invite/*",
   "/onboarding*",
   "/team-invite*",
   "/checkout-return*",
   // Order emails' "Track order" button (lib/brandthreadEmail.ts orderDeepLink).
   "/buyer-order-detail*",
-  "/invite/*",
-  "/live/*",
+  "/dispute-detail*",
 ];
 
 function appleAppId(): string | null {

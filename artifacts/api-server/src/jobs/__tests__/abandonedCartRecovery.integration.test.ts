@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import crypto from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
-import { cartItems, db, notificationsFeed, products, users } from "@workspace/db";
+import { cartItems, db, notificationsFeed, products, productVariants, users } from "@workspace/db";
 
 const sent = vi.hoisted(() => ({ pushes: [] as Array<{ userId: string; category?: string; body: string }>, emails: [] as string[] }));
 
@@ -27,28 +27,49 @@ const optedOut = `cart-optout-${suffix}`;    // 30h old, email off
 const saved = `cart-saved-${suffix}`;        // saved for later → nothing
 const fresh = `cart-fresh-${suffix}`;        // 10 minutes old → nothing
 const gone = `cart-gone-${suffix}`;          // 2h old, product deleted → nothing
-const ids = [recent, stale, optedOut, saved, fresh, gone];
+const soldOut = `cart-sold-${suffix}`;
+const mixed = `cart-mixed-${suffix}`;
+const missing = `cart-missing-${suffix}`;
+const ids = [recent, stale, optedOut, saved, fresh, gone, soldOut, mixed, missing];
 let goneProductId = "";
+let activeProductId = "";
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000);
 const line = (name: string) => ({ productName: name, variantTitle: "M / Black", quantity: 1, priceCents: 4200 });
 
 beforeAll(async () => {
   await db.insert(users).values(ids.map((clerkId) => ({
     clerkId, email: `${clerkId}@test.local`, name: clerkId, role: "buyer", accountType: "buyer",
+    ageBand: "18_plus",
     notificationPreferences: clerkId === optedOut ? { "email:cart_reminders": false } : undefined,
   })));
   const [goneProduct] = await db.insert(products).values({
     ownerId: `cart-seller-${suffix}`, name: `cart-gone-${suffix}`, status: "active", deletedAt: new Date(),
   }).returning({ id: products.id });
   goneProductId = goneProduct.id;
+  const [active] = await db.insert(products).values({
+    ownerId: `cart-seller-${suffix}`, name: `cart-active-${suffix}`, status: "active",
+  }).returning({ id: products.id });
+  activeProductId = active.id;
+  const [v1, v2, empty, negative, deleted] = await db.insert(productVariants).values([
+    { productId: activeProductId, sku: `cart-v1-${suffix}`, priceCents: 4200, stock: 10 },
+    { productId: activeProductId, sku: `cart-v2-${suffix}`, priceCents: 4200, stock: 10 },
+    { productId: activeProductId, sku: `cart-empty-${suffix}`, priceCents: 4200, stock: 0 },
+    { productId: activeProductId, sku: `cart-negative-${suffix}`, priceCents: 4200, stock: -1 },
+    { productId: goneProductId, sku: `cart-deleted-${suffix}`, priceCents: 4200, stock: 10 },
+  ]).returning({ id: productVariants.id });
   await db.insert(cartItems).values([
-    { userId: gone, variantId: "v1", itemData: { ...line("Deleted Tee"), productId: goneProductId }, updatedAt: hoursAgo(30) },
-    { userId: recent, variantId: "v1", itemData: line("Logo Tee"), updatedAt: hoursAgo(23) },
-    { userId: recent, variantId: "v2", itemData: line("Cap"), updatedAt: hoursAgo(23) },
-    { userId: stale, variantId: "v1", itemData: line("Hoodie"), updatedAt: hoursAgo(30) },
-    { userId: optedOut, variantId: "v1", itemData: line("Hoodie"), updatedAt: hoursAgo(30) },
-    { userId: saved, variantId: "v1", itemData: line("Tote"), savedForLater: true, updatedAt: hoursAgo(30) },
-    { userId: fresh, variantId: "v1", itemData: line("Socks"), updatedAt: hoursAgo(0.2) },
+    { userId: gone, variantId: deleted.id, itemData: { ...line("Deleted Tee"), productId: goneProductId }, updatedAt: hoursAgo(30) },
+    { userId: recent, variantId: v1.id, itemData: line("Logo Tee"), updatedAt: hoursAgo(23) },
+    { userId: recent, variantId: v2.id, itemData: line("Cap"), updatedAt: hoursAgo(23) },
+    { userId: stale, variantId: v1.id, itemData: line("Hoodie"), updatedAt: hoursAgo(30) },
+    { userId: optedOut, variantId: v1.id, itemData: line("Hoodie"), updatedAt: hoursAgo(30) },
+    { userId: saved, variantId: v1.id, itemData: line("Tote"), savedForLater: true, updatedAt: hoursAgo(30) },
+    { userId: fresh, variantId: v1.id, itemData: line("Socks"), updatedAt: hoursAgo(0.2) },
+    { userId: soldOut, variantId: empty.id, itemData: line("Sold-out Hoodie"), updatedAt: hoursAgo(30) },
+    { userId: soldOut, variantId: negative.id, itemData: line("Sold-out Tee"), updatedAt: hoursAgo(30) },
+    { userId: mixed, variantId: empty.id, itemData: line("Sold-out Hoodie"), updatedAt: hoursAgo(30) },
+    { userId: mixed, variantId: v2.id, itemData: line("Cap"), updatedAt: hoursAgo(30) },
+    { userId: missing, variantId: "missing-variant", itemData: line("Missing Tee"), updatedAt: hoursAgo(30) },
   ]);
 });
 
@@ -57,6 +78,7 @@ afterAll(async () => {
   await db.delete(cartItems).where(inArray(cartItems.userId, ids));
   await db.delete(users).where(inArray(users.clerkId, ids));
   if (goneProductId) await db.delete(products).where(eq(products.id, goneProductId));
+  if (activeProductId) await db.delete(products).where(eq(products.id, activeProductId));
 });
 
 describe("runCartReminders", () => {
@@ -67,13 +89,14 @@ describe("runCartReminders", () => {
 
     const mine = sent.pushes.filter((p) => ids.includes(p.userId));
     expect(mine.sort((a, b) => a.userId.localeCompare(b.userId))).toEqual([
+      { userId: mixed, category: "cart", body: "Cap is waiting." },
       { userId: optedOut, category: "cart", body: "Hoodie is waiting." },
       { userId: stale, category: "cart", body: "Hoodie is waiting." },
     ]);
-    expect(sent.emails.filter((e) => e.includes(suffix)).sort()).toEqual([`${stale}@test.local`]);
+    expect(sent.emails.filter((e) => e.includes(suffix)).sort()).toEqual([`${mixed}@test.local`, `${stale}@test.local`]);
 
     const feed = await db.select().from(notificationsFeed).where(inArray(notificationsFeed.userId, ids));
-    expect(feed).toHaveLength(2);
+    expect(feed).toHaveLength(3);
     const byUser = Object.fromEntries(feed.map((f) => [f.userId, f.type]));
     expect(byUser[stale]).toBe("abandoned_cart");
     expect(byUser[optedOut]).toBe("abandoned_cart");
@@ -81,6 +104,8 @@ describe("runCartReminders", () => {
     expect(byUser[saved]).toBeUndefined();
     expect(byUser[fresh]).toBeUndefined();
     expect(byUser[gone]).toBeUndefined(); // never nudge about a deleted product
+    expect(byUser[soldOut]).toBeUndefined();
+    expect(byUser[missing]).toBeUndefined();
   });
 
   it("reminds the 23h cart once it crosses 24h, then never again in that window", async () => {
@@ -89,7 +114,13 @@ describe("runCartReminders", () => {
     await runCartReminders(later);
     await runCartReminders(later);
     expect(sent.pushes.filter((p) => p.userId === recent)).toEqual([
-      { userId: recent, category: "cart", body: "Logo Tee and 1 more is waiting." },
+      { userId: recent, category: "cart", body: "Logo Tee and 1 more are waiting." },
     ]);
+  });
+
+  it("does not claim unavailable variants, including missing variants", async () => {
+    const rows = await db.select().from(cartItems).where(inArray(cartItems.userId, [soldOut, missing]));
+    expect(rows).toHaveLength(3);
+    expect(rows.every((row) => row.notifiedAbandonedAt === null && row.pushRemindedAt === null)).toBe(true);
   });
 });

@@ -26,6 +26,7 @@ vi.mock("../../brandthreadEmail", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../brandthreadEmail")>()),
   sendOrderConfirmationEmail: async () => true,
   sendOrderShippingEmail: async () => true,
+  sendDisputeEmail: async () => true,
 }));
 
 vi.mock("../../../middlewares/requireAuth", () => ({

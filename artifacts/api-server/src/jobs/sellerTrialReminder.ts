@@ -28,8 +28,7 @@ import { scheduleJob } from "./runner";
 import { PLAN_CATALOGUE, TRIAL_DAYS, TRIAL_REMINDER_DAYS_BEFORE, type SellerPlanId } from "../lib/planCatalogue";
 import { manageUrlFor, nativeSubscriptionDetails } from "../lib/sellerTrial";
 import { sendTrialReminderEmail } from "../lib/brandthreadEmail";
-import { resolveUserTimezone } from "../lib/userTimezone";
-import { formatTrialEnd, trialChargeCopy, stripeTrialBilling, nativeTrialBilling, type TrialReminderBilling } from "../lib/trialReminderCopy";
+import { formatTrialEnd, trialChargeCopy, stripeTrialBilling, nativeTrialBilling, resolveTrialReminderTimezone, type TrialReminderBilling } from "../lib/trialReminderCopy";
 import { requireStripe } from "../lib/stripe";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -161,7 +160,8 @@ async function createEligibleEvents(now: Date): Promise<void> {
     trialStartedAt: users.subscriptionTrialStartedAt,
     trialEndsAt: users.subscriptionTrialEndsAt,
   }).from(users).where(and(
-    or(eq(users.accountType, "seller"), eq(users.accountType, "both")),
+    // Subscription state, not the selected buyer/seller role, determines whether
+    // an account is about to be charged.
     eq(users.subscriptionStatus, "trialing"),
     eq(users.subscriptionCancelAtPeriodEnd, false),
     lte(users.subscriptionTrialStartedAt, now),
@@ -339,7 +339,7 @@ async function drainEvents(now: Date): Promise<void> {
     if (!claimed) continue;
 
     try {
-      const timezone = resolveUserTimezone({ userTimezone: event.timezone, quietHoursTimezone: event.savedTimezone });
+      const timezone = resolveTrialReminderTimezone({ userTimezone: event.timezone, quietHoursTimezone: event.savedTimezone });
       // A provider failure uses the existing leased retry path. Never substitute
       // the monthly catalogue price when the actual Stripe lookup fails.
       const billing: TrialReminderBilling = row.stripeStatus === "trialing"

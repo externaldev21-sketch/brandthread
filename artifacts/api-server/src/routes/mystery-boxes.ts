@@ -8,7 +8,8 @@
  *
  * Seller (auth; writes need the manager role, scoped to the team store owner):
  *   GET /api/mystery-boxes/:productId          → pool + the seller's variants to pick from
- *   PUT /api/mystery-boxes/:productId          → { enabled, reveal, showOdds, items: [{variantId, weight}] }
+ *   PUT /api/mystery-boxes/:productId          → { enabled, reveal, items: [{variantId, weight}] }
+ *   Legacy showOdds inputs are ignored: buyer odds are always public.
  *   GET /api/mystery-boxes/orders/:orderId     → every pick on the seller's order (incl. unfilled)
  *
  * Buyer (mounted separately at /api/buyer/mystery-boxes, no team context):
@@ -36,7 +37,7 @@ router.get("/public/:productId", async (req, res) => {
   if (!isUuid(productId)) { res.json(none); return; }
   try {
     setPublicCacheHeaders(res);
-    const [pool] = await db.select({ reveal: mysteryBoxPools.reveal, showOdds: mysteryBoxPools.showOdds })
+    const [pool] = await db.select({ reveal: mysteryBoxPools.reveal })
       .from(mysteryBoxPools)
       .innerJoin(products, eq(products.id, mysteryBoxPools.productId))
       .where(and(eq(mysteryBoxPools.productId, productId), eq(products.status, "active"), isNull(products.deletedAt)))
@@ -58,13 +59,12 @@ router.get("/public/:productId", async (req, res) => {
       itemCount: items.length,
       priceRange: prices.length ? { minCents: Math.min(...prices), maxCents: Math.max(...prices) } : null,
       reveal: pool.reveal,
-      ...(pool.showOdds ? {
-        odds: items.map((i) => ({
-          name: i.name,
-          variantLabel: [i.size, i.color].filter(Boolean).join(" / ") || null,
-          chanceBps: Math.round((i.weight / totalWeight) * 10000),
-        })),
-      } : {}),
+      // Always disclose odds, including pools saved with the old false default.
+      odds: items.map((i) => ({
+        name: i.name,
+        variantLabel: [i.size, i.color].filter(Boolean).join(" / ") || null,
+        chanceBps: Math.round((i.weight / totalWeight) * 10000),
+      })),
     });
   } catch (err) {
     req.log.error({ err, productId }, "Failed to fetch mystery box");
@@ -183,7 +183,7 @@ async function loadPool(productId: string, ownerId: string) {
   return {
     isMysteryBox: Boolean(pool),
     reveal: pool?.reveal ?? "at_purchase",
-    showOdds: pool?.showOdds ?? false,
+    showOdds: true,
     items,
     catalog: catalog.map((c) => ({
       variantId: c.variantId, productId: c.productId, name: c.name, image: c.images?.[0] ?? null,

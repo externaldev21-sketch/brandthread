@@ -1,6 +1,6 @@
 /**
  * Team invite accept screen — the deep-link target for invite links
- * (web: https://<domain>/team-invite?token=…, native: mobile://team-invite?token=…).
+ * (web: https://<domain>/team-invite?token=…, native: brandthread://team-invite?token=…).
  *
  * Signed-out visitors see the invite details and are routed into the normal
  * sign-up/onboarding flow; the token is stashed in AsyncStorage and the

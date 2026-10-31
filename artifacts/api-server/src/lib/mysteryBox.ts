@@ -79,7 +79,8 @@ export function parsePoolInput(body: unknown):
     seen.add(variantId);
     items.push({ variantId, weight });
   }
-  return { ok: true, value: { reveal: reveal as MysteryReveal, showOdds: b.showOdds === true, items } };
+  // Kept in the response for older clients; sellers can no longer hide odds.
+  return { ok: true, value: { reveal: reveal as MysteryReveal, showOdds: true, items } };
 }
 
 function rowsOf(result: unknown): any[] {

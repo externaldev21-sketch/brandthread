@@ -8,6 +8,7 @@
 import express, { Router } from "express";
 import { escapeHtml } from "../lib/emailMarketing/render";
 import { sellerFromUnsubscribeToken, turnOffSellerTipsEmail } from "../lib/sellerLifecycle/unsubscribe";
+import { marketingSubscriptionFromToken, unsubscribeMarketingEmail } from "../lib/marketingEmail";
 
 const router = Router();
 
@@ -21,8 +22,14 @@ button{background:#000;color:#fff;border:0;border-radius:12px;padding:14px 28px;
 ${form ? `<form method="post" action="${escapeHtml(form.action)}"><button type="submit">${escapeHtml(form.label)}</button></form>` : ""}</div></body></html>`;
 }
 
-router.get("/seller-emails/unsubscribe/:token", (req, res) => {
+router.get(["/seller-emails/unsubscribe/:token", "/emails/unsubscribe/:token"], (req, res) => {
   res.set("Cache-Control", "no-store");
+  const subscription = marketingSubscriptionFromToken(req.params.token);
+  if (subscription) {
+    res.type("html").send(page("Stop these emails?", `Only ${subscription.type.replaceAll("_", " ")} emails will stop. Other email preferences are unchanged.`,
+      { action: req.originalUrl, label: "Stop these emails" }));
+    return;
+  }
   if (!sellerFromUnsubscribeToken(req.params.token)) {
     return void res.status(404).type("html").send(page("Link not valid", "This link is invalid or has expired."));
   }
@@ -33,8 +40,14 @@ router.get("/seller-emails/unsubscribe/:token", (req, res) => {
   ));
 });
 
-router.post("/seller-emails/unsubscribe/:token", express.urlencoded({ extended: false }), async (req, res) => {
+router.post(["/seller-emails/unsubscribe/:token", "/emails/unsubscribe/:token"], express.urlencoded({ extended: false }), async (req, res) => {
   res.set("Cache-Control", "no-store");
+  const subscription = marketingSubscriptionFromToken(req.params.token);
+  if (subscription) {
+    await unsubscribeMarketingEmail(subscription.userId, subscription.type);
+    res.type("html").send(page("Done", "These emails have been turned off. Your other email preferences are unchanged."));
+    return;
+  }
   const sellerId = sellerFromUnsubscribeToken(req.params.token);
   if (!sellerId) return void res.status(404).type("html").send(page("Link not valid", "This link is invalid or has expired."));
   await turnOffSellerTipsEmail(sellerId);

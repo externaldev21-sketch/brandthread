@@ -3,12 +3,12 @@ import express from "express";
 import crypto from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { eq, inArray, like } from "drizzle-orm";
+import { eq, inArray, like, or } from "drizzle-orm";
 import {
   blocks, db, follows, giveawayDraws, giveawayEntries, giveaways, giveawayWinners,
   notificationDeliveries, notificationsFeed, postComments, posts, pushTokens, users,
 } from "@workspace/db";
-import { hashEligible } from "../../lib/giveaways";
+import { hashEligible, drawGiveaway, generateShareCode, REQUIRED_RULES_FOOTER, PLATFORM_SPONSOR_DISCLAIMER } from "../../lib/giveaways";
 
 vi.mock("../../middlewares/requireAuth", () => ({
   requireAuth: (req: any, _res: any, next: () => void) => {
@@ -30,8 +30,10 @@ const sfx = crypto.randomBytes(5).toString("hex");
 const id = (n: string) => `gw-${sfx}-${n}`;
 const S = id("seller");
 const O = id("other");
-const names = ["u1", "u2", "u3", "u4", "u5", "u6", "f1", "f2", "f3"];
-const everyone = [S, O, ...names.map(id)];
+const names = ["u1", "u2", "u3", "u4", "u5", "u6", "f1", "f2", "f3", "minor13", "minor17", "unknownAge"];
+const loadSeller = id("load-seller");
+const loadPrefix = id("load-");
+const everyone = [S, O, loadSeller, ...names.map(id)];
 const pushed: string[] = [];
 let server: Server;
 let base = "";
@@ -67,13 +69,15 @@ beforeAll(async () => {
   await db.insert(users).values(everyone.map((clerkId) => ({
     clerkId, email: `${clerkId}@test.local`, name: clerkId, displayName: clerkId,
     username: clerkId.replace(/[^a-z0-9]/gi, "").slice(0, 28), role: "buyer",
-    accountType: clerkId === S || clerkId === O ? "seller" : "buyer",
+    accountType: clerkId === S || clerkId === O || clerkId === loadSeller ? "seller" : "buyer",
+    ageBand: clerkId === id("minor13") || clerkId === id("minor17") ? "13_17"
+      : clerkId === id("unknownAge") ? null : "18_plus",
   })));
   const [p] = await db.insert(posts).values({ userId: S, mediaUrl: "https://example.test/p.jpg" }).returning({ id: posts.id });
   postId = p!.id;
   // u1..u6 follow S; u3 does not (removed below); f1..f3 follow O.
   await db.insert(follows).values([
-    ...["u1", "u2", "u4", "u5", "u6"].map((n) => ({ followerId: id(n), followingId: S })),
+    ...["u1", "u2", "u4", "u5", "u6", "minor13", "minor17", "unknownAge"].map((n) => ({ followerId: id(n), followingId: S })),
     ...["f1", "f2", "f3"].map((n) => ({ followerId: id(n), followingId: O })),
   ]);
   await db.insert(blocks).values({ blockerId: S, blockedId: id("u5") });
@@ -85,6 +89,7 @@ beforeAll(async () => {
     { postId, authorId: id("u4"), body: "@a @b @c" },
     { postId, authorId: id("u5"), body: "I am blocked but commenting" },
     { postId, authorId: S, body: "Thanks everyone" },
+    ...["minor13", "minor17", "unknownAge"].map((n) => ({ postId, authorId: id(n), body: "A qualifying giveaway comment" })),
   ]);
   await db.insert(pushTokens).values(names.map((n) => ({ userId: id(n), token: `ExponentPushToken[gw-${sfx}-${n}]`, platform: "ios" })));
 
@@ -100,16 +105,17 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.unstubAllGlobals();
   await new Promise<void>((r) => server.close(() => r()));
-  const feed = await db.select({ id: notificationsFeed.id }).from(notificationsFeed).where(inArray(notificationsFeed.userId, everyone));
+  const ourFeed = or(inArray(notificationsFeed.userId, everyone), like(notificationsFeed.userId, `${loadPrefix}%`));
+  const feed = await db.select({ id: notificationsFeed.id }).from(notificationsFeed).where(ourFeed);
   if (feed.length) await db.delete(notificationDeliveries).where(inArray(notificationDeliveries.notificationId, feed.map((f) => f.id)));
-  await db.delete(notificationsFeed).where(inArray(notificationsFeed.userId, everyone));
+  await db.delete(notificationsFeed).where(ourFeed);
   await db.delete(giveaways).where(like(giveaways.sellerId, `gw-${sfx}-%`)); // cascades entries/draws/winners
   await db.delete(postComments).where(eq(postComments.postId, postId));
   await db.delete(posts).where(eq(posts.id, postId));
-  await db.delete(blocks).where(inArray(blocks.blockerId, everyone));
+  await db.delete(blocks).where(or(inArray(blocks.blockerId, everyone), eq(blocks.blockedId, loadSeller)));
   await db.delete(follows).where(inArray(follows.followingId, everyone));
   await db.delete(pushTokens).where(inArray(pushTokens.userId, everyone));
-  await db.delete(users).where(inArray(users.clerkId, everyone));
+  await db.delete(users).where(or(inArray(users.clerkId, everyone), like(users.clerkId, `${loadPrefix}%`)));
 });
 
 describe("giveaway creation", () => {
@@ -166,6 +172,22 @@ describe("buyer-facing entry", () => {
     expect(r.body.me).toMatchObject({ followed: true, commented: true, eligible: true });
     await db.delete(follows).where(eq(follows.followerId, id("u3")));
   });
+
+  it("rejects 13–17 and unknown-age accounts despite qualifying follows and comments", async () => {
+    for (const name of ["minor13", "minor17", "unknownAge"]) {
+      const result = await pub(`/${g1.shareCode}`, id(name));
+      expect(result.body.me).toMatchObject({ followed: true, commented: true, eligible: false, excludedReason: "age" });
+    }
+  });
+
+  it("cleans legacy stored rules on read without duplicating the mandatory footer", async () => {
+    const legacy = "NO PURCHASE NECESSARY.\nSponsor: Example. This giveaway is not sponsored, endorsed or administered by Brandthread."
+      + `\n${PLATFORM_SPONSOR_DISCLAIMER}\n${REQUIRED_RULES_FOOTER}`;
+    await db.update(giveaways).set({ rulesText: legacy }).where(eq(giveaways.id, g1.id));
+    const result = await pub(`/${g1.shareCode}`, id("u1"));
+    expect(result.body.rulesText).toBe(`NO PURCHASE NECESSARY.\nSponsor: Example.\n\n${REQUIRED_RULES_FOOTER}`);
+    expect((await api("GET", `/${g1.id}`, S)).body.rulesText).toBe(result.body.rulesText);
+  });
 });
 
 describe("draw", () => {
@@ -182,6 +204,9 @@ describe("draw", () => {
     expect(r.status).toBe(201);
     expect(r.body.phase).toBe("drawn");
     expect(r.body.entries.eligible).toBe(2);
+    for (const name of ["minor13", "minor17", "unknownAge"]) {
+      expect(r.body.excludedEntries.find((entry: any) => entry.userId === id(name))).toMatchObject({ reason: "age" });
+    }
     expect(r.body.winners).toHaveLength(1);
     g1Winner = r.body.winners[0].userId;
     expect([id("u1"), id("u2")]).toContain(g1Winner);
@@ -191,6 +216,9 @@ describe("draw", () => {
     expect(entries.filter((e) => e.eligible).map((e) => e.userId).sort()).toEqual([id("u1"), id("u2")].sort());
     expect(entries.find((e) => e.userId === S)?.excludedReason).toBe("seller");
     expect(entries.find((e) => e.userId === id("u5"))?.excludedReason).toBe("blocked");
+    for (const name of ["minor13", "minor17", "unknownAge"]) {
+      expect(entries.find((entry) => entry.userId === id(name))).toMatchObject({ eligible: false, excludedReason: "age" });
+    }
 
     const [audit] = await db.select().from(giveawayDraws).where(eq(giveawayDraws.giveawayId, g1.id));
     expect(audit).toMatchObject({ drawNumber: 1, eligibleCount: 2, drawnBy: S });
@@ -225,6 +253,8 @@ describe("draw", () => {
     expect(replaced[0]).toMatchObject({ userId: g1Winner, replacedReason: "Winner did not respond" });
     expect(r.body.draws.map((d: any) => d.drawNumber)).toEqual([1, 2]);
     expect(r.body.draws[1].reason).toBe("Winner did not respond");
+    expect(["minor13", "minor17", "unknownAge"].map(id)).not.toContain(active[0].userId);
+    expect(pushed.some((token) => /minor13|minor17|unknownAge/.test(token))).toBe(false);
 
     // Nobody eligible is left: a further redraw is refused rather than repeating a winner.
     const again = await api("POST", `/${g1.id}/winners/${active[0].id}/redraw`, S, { reason: "Also unreachable" });
@@ -248,6 +278,44 @@ describe("draw", () => {
     expect((await api("GET", "/", O)).body.giveaways).toHaveLength(0);
     expect((await api("GET", "/", S)).body.giveaways).toHaveLength(1);
   });
+});
+
+describe("large giveaway candidate pools", () => {
+  it("draws successfully from 40,000 followers, merging age and both-direction block signals across batches", async () => {
+    const candidateId = (index: number) => `${loadPrefix}${String(index).padStart(5, "0")}`;
+    // Fixture creation is batched too: the regression must reach the actual
+    // signal queries, not fail from a giant fixture INSERT first.
+    for (let offset = 0; offset < 40_000; offset += 500) {
+      const ids = Array.from({ length: 500 }, (_, index) => candidateId(offset + index));
+      await db.insert(users).values(ids.map((clerkId) => ({
+        clerkId, name: "Giveaway load-test entrant", email: `${clerkId}@test.local`,
+        ageBand: clerkId === candidateId(39_999) ? "13_17" : "18_plus",
+        role: "buyer", accountType: "buyer",
+      })));
+      await db.insert(follows).values(ids.map((followerId) => ({ followerId, followingId: loadSeller })));
+    }
+    await db.insert(blocks).values([
+      { blockerId: loadSeller, blockedId: candidateId(4_999) },
+      { blockerId: candidateId(19_999), blockedId: loadSeller },
+    ]);
+    const now = new Date();
+    const [giveaway] = await db.insert(giveaways).values({
+      sellerId: loadSeller, shareCode: generateShareCode(), title: "Large follow-only giveaway",
+      prizeText: "A jacket", rulesText: "No purchase necessary. Adults only.", winnerCount: 1,
+      startsAt: new Date(now.getTime() - 172_800_000), endsAt: new Date(now.getTime() - 86_400_000),
+    }).returning();
+    const result = await drawGiveaway(giveaway!.id, loadSeller, { now, randomInt: () => 0 });
+    expect(result.draw.eligibleCount).toBe(39_997);
+    expect(result.winners).toHaveLength(1);
+    expect(result.winners[0].userId).toBe(candidateId(0));
+    const entries = await db.select({ userId: giveawayEntries.userId, eligible: giveawayEntries.eligible, reason: giveawayEntries.excludedReason })
+      .from(giveawayEntries).where(eq(giveawayEntries.giveawayId, giveaway!.id));
+    expect(entries).toHaveLength(40_000);
+    const excluded = entries.filter((entry) => !entry.eligible);
+    expect(excluded).toHaveLength(3);
+    expect(excluded.find((entry) => entry.userId === candidateId(39_999))?.reason).toBe("age");
+    expect(excluded.filter((entry) => entry.reason === "blocked")).toHaveLength(2);
+  }, 120_000);
 });
 
 describe("concurrent draws", () => {

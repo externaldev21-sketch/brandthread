@@ -1,5 +1,11 @@
 import { resolveUserTimezone } from "./userTimezone";
 
+export const TRIAL_REMINDER_FALLBACK_TIMEZONE = "America/Los_Angeles";
+
+export function resolveTrialReminderTimezone(input: Parameters<typeof resolveUserTimezone>[0] = {}): string {
+  return resolveUserTimezone({ ...input, fallbackTimezone: TRIAL_REMINDER_FALLBACK_TIMEZONE });
+}
+
 export type TrialReminderBilling = {
   source: "stripe" | "app_store" | "play_store" | "store";
   /** Verified renewal amount, never a trial's zero price or an indicative price. */
@@ -9,7 +15,7 @@ export type TrialReminderBilling = {
 
 export function formatTrialEnd(date: Date, timezone?: string | null, month: "short" | "long" = "short"): string {
   return date.toLocaleDateString("en-US", {
-    month, day: "numeric", timeZone: resolveUserTimezone({ userTimezone: timezone }),
+    month, day: "numeric", timeZone: resolveTrialReminderTimezone({ userTimezone: timezone }),
   });
 }
 

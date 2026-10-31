@@ -3,14 +3,15 @@
  *
  * Self-contained: fetches GET /api/mystery-boxes/public/:id (works signed
  * out) and renders nothing for a normal product. N counts only pool items
- * still in stock. Odds are shown only when the seller opted in.
+ * still in stock. Odds are always disclosed to buyers.
  * Preview: `&demo=1&mystery=1` on a preview product shows a demo label.
  */
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { API_BASE_URL, type MysteryBoxSummary } from '@/lib/api';
-import { isPreviewDemoMode } from '@/lib/devPreview';
+import { getDevWebPreviewRole, isPreviewDemoMode } from '@/lib/devPreview';
 import { isPreviewProductId } from '@/lib/previewProducts';
 import { FONT, FS, SP } from '@/lib/theme';
 
@@ -21,21 +22,30 @@ export function mysteryLabelText(summary: MysteryBoxSummary | null): string | nu
   return `Mystery box · 1 piece from ${summary.itemCount}`;
 }
 
-function demoMysteryRequested(): boolean {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || !isPreviewDemoMode()) return false;
-  return new URLSearchParams(window.location.search).get('mystery') === '1';
-}
-
 export function MysteryBoxLabel({ productId }: { productId?: string | null }) {
   const colors = useColors();
+  const params = useLocalSearchParams<{ demo?: string; mystery?: string; bt_preview?: string }>();
+  // Read the rendered route, not a potentially different outer web URL.
+  // This remains explicit-demo-only and is disabled on production hosts.
+  const previewMystery = Platform.OS === 'web' && params.demo === '1' && params.mystery === '1'
+    && isPreviewDemoMode(`?${new URLSearchParams({
+      demo: params.demo, bt_preview: params.bt_preview ?? getDevWebPreviewRole() ?? 'guest',
+    })}`);
   const [summary, setSummary] = useState<MysteryBoxSummary | null>(null);
 
   useEffect(() => {
     setSummary(null);
     if (!productId) return;
     if (isPreviewProductId(productId)) {
-      if (demoMysteryRequested()) {
-        setSummary({ isMysteryBox: true, itemCount: 12, reveal: 'at_purchase', priceRange: { minCents: 4000, maxCents: 9000 } });
+      if (previewMystery) {
+        setSummary({
+          isMysteryBox: true, itemCount: 3, reveal: 'at_purchase', priceRange: { minCents: 4000, maxCents: 9000 },
+          odds: [
+            { name: 'Logo Tee', variantLabel: 'M', chanceBps: 5000 },
+            { name: 'Studio Hoodie', variantLabel: 'M', chanceBps: 3000 },
+            { name: 'Everyday Cap', variantLabel: null, chanceBps: 2000 },
+          ],
+        });
       }
       return;
     }
@@ -46,7 +56,7 @@ export function MysteryBoxLabel({ productId }: { productId?: string | null }) {
       .then((data) => { if (!cancelled && data) setSummary(data as MysteryBoxSummary); })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, [productId]);
+  }, [productId, previewMystery]);
 
   const text = mysteryLabelText(summary);
   if (!text) return null;

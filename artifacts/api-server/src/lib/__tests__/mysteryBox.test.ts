@@ -46,10 +46,17 @@ describe("pickWeighted", () => {
   });
 });
 
+describe("mandatory buyer odds", () => {
+  it.each([undefined, false, true])("does not allow showOdds=%s to hide chances", (showOdds) => {
+    const result = parsePoolInput({ showOdds, items: [{ variantId: A }] });
+    expect(result).toMatchObject({ ok: true, value: { showOdds: true } });
+  });
+});
+
 describe("parsePoolInput", () => {
   it("defaults reveal and weight, drops duplicates", () => {
     const r = parsePoolInput({ items: [{ variantId: A }, { variantId: A, weight: 4 }, { variantId: B, weight: 2 }] });
-    expect(r).toEqual({ ok: true, value: { reveal: "at_purchase", showOdds: false, items: [{ variantId: A, weight: 1 }, { variantId: B, weight: 2 }] } });
+    expect(r).toEqual({ ok: true, value: { reveal: "at_purchase", showOdds: true, items: [{ variantId: A, weight: 1 }, { variantId: B, weight: 2 }] } });
   });
 
   it("rejects bad reveal, weights, ids and too many items", () => {
