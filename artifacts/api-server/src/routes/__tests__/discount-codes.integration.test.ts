@@ -5,7 +5,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq, inArray, like } from "drizzle-orm";
 import {
-  db, discountCodes, discountCodeUses, products, shopifyImportCollections, shopifyImportJobs, users,
+  db, pool, discountCodes, discountCodeUses, products, shopifyImportCollections, shopifyImportJobs, users,
 } from "@workspace/db";
 import { recordDiscountCodeUse, validateDiscountCode, DiscountValidationError } from "../../lib/discounts";
 
@@ -36,6 +36,8 @@ const targetingCases = [
 
 let server: Server;
 let base = "";
+const PRODUCT = PRODUCT_IDS[0]!;
+const COLLECTION = COLLECTION_IDS[0]!;
 
 async function call(method: string, path: string, as: string, body?: unknown) {
   const r = await fetch(`${base}/api/discount-codes${path}`, {
@@ -223,6 +225,74 @@ describe.each(targetingCases)("discount targeting: $label ownership in the datab
     expect(result.body).toMatchObject(targeting);
     expect(await storedCode(codeId)).toMatchObject(targeting);
   });
+});
+
+describe.each([
+  { scope: "specific_products", field: "productIds", targetId: PRODUCT, error: "Select at least one product for a specific-products discount code" },
+  { scope: "collections", field: "collectionIds", targetId: COLLECTION, error: "Select at least one collection for a collections discount code" },
+])("concurrent $scope targeting edits", ({ scope, field, targetId, error }) => {
+  it.each([
+    { clearFirst: false, empty: [] },
+    { clearFirst: true, empty: [] },
+    { clearFirst: false, empty: null },
+    { clearFirst: true, empty: null },
+  ])("keeps the persisted scope valid: %j", async ({ clearFirst, empty }) => {
+    const created = await call("POST", "/", SELLER, {
+      code: crypto.randomUUID(), type: "percentage", value: 10, [field]: [targetId],
+    });
+    expect(created.status).toBe(201);
+    const path = `/${created.body.id}`;
+    const edits = [{ appliesTo: scope }, { [field]: empty }];
+    if (clearFirst) edits.reverse();
+
+    // Hold the row until BOTH requests are blocked. Without the PATCH read
+    // lock both validate the old row and wait at UPDATE, reproducing the race.
+    // With it they wait at SELECT and the second validates the first's commit.
+    const locker = await pool.connect();
+    const requests: ReturnType<typeof call>[] = [];
+    let results: Awaited<ReturnType<typeof call>>[] = [];
+    try {
+      await locker.query("BEGIN");
+      await locker.query('SELECT id FROM discount_codes WHERE id = $1 FOR UPDATE', [created.body.id]);
+      const { rows: [{ pid }] } = await locker.query("SELECT pg_backend_pid() AS pid");
+      for (const edit of edits) {
+        requests.push(call("PATCH", path, SELLER, edit));
+        await expect.poll(async () => {
+          await locker.query("SELECT pg_stat_clear_snapshot()");
+          const { rows } = await locker.query(`
+            WITH RECURSIVE blocked AS (
+              SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))
+              UNION
+              SELECT a.pid FROM pg_stat_activity a JOIN blocked b ON b.pid = ANY(pg_blocking_pids(a.pid))
+            )
+            SELECT count(*)::int AS count FROM blocked
+          `, [pid]);
+          return rows[0].count;
+        }, { timeout: 3_000, interval: 20 }).toBe(requests.length);
+      }
+    } finally {
+      // Release on assertion failure too, and drain requests before cleanup.
+      await locker.query("ROLLBACK");
+      locker.release();
+      results = await Promise.all(requests);
+    }
+    // PostgreSQL need not grant competing row locks in arrival order.
+    expect(results.map(r => r.status).sort()).toEqual([200, 400]);
+    expect(results.find(r => r.status === 400)!.body.error).toBe(error);
+    const [saved] = await db.select().from(discountCodes).where(eq(discountCodes.id, created.body.id));
+    const winner = results.findIndex(r => r.status === 200);
+    if (!("appliesTo" in edits[winner])) {
+      expect(saved.appliesTo).toBe("entire_store");
+      expect(saved[field as "productIds" | "collectionIds"]).toEqual([]);
+    } else {
+      expect(saved.appliesTo).toBe(scope);
+      expect(saved[field as "productIds" | "collectionIds"]).toEqual([targetId]);
+    }
+    // A separate, unrelated edit neither revalidates nor overwrites targeting.
+    expect((await call("PATCH", path, SELLER, { active: false })).status).toBe(200);
+    const [paused] = await db.select().from(discountCodes).where(eq(discountCodes.id, created.body.id));
+    expect(paused).toMatchObject({ active: false, appliesTo: saved.appliesTo, [field]: saved[field as "productIds" | "collectionIds"] });
+  }, 15_000);
 });
 
 describe("discount codes: limits and active dates", () => {

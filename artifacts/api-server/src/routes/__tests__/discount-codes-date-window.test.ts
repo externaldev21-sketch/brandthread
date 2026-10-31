@@ -47,12 +47,19 @@ vi.mock("@workspace/db", () => {
       where: () => ({
         // POST's code-collision lookup must find no clash; PATCH's
         // existing-row lookup returns the stored window.
-        limit: async () => (state.hasExisting ? [state.existing] : []),
+        limit: () => {
+          const rows = state.hasExisting ? [state.existing] : [];
+          return Object.assign(Promise.resolve(rows), { for: async () => rows });
+        },
       }),
     }),
   });
   return {
     db: {
+      transaction: async (callback: (tx: unknown) => unknown) => {
+        const { db } = await import("@workspace/db");
+        return callback(db);
+      },
       select: selectChain,
       insert: () => ({
         values: (v: any) => {

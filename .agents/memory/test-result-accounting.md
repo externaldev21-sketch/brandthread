@@ -14,3 +14,9 @@ Explicit Vitest file arguments still obey the active configuration's include pat
 **Why:** A release-script test passed as an explicit CLI argument was silently excluded by the mobile suite's include patterns, even though the other requested files passed.
 
 **How to apply:** Use a narrowly scoped configuration for excluded script tests, run them separately, and include their actual results in the coverage totals.
+
+Concurrent PostgreSQL tests must assert valid serialized outcomes, not assume competing row locks are granted in request arrival order.
+
+**Why:** A controlled race with both requests confirmed blocked still granted the later request first. A fixed winner assertion failed even though the persisted state and rejection were correct.
+
+**How to apply:** Prove overlap using an external row lock and observed blocked sessions, then assert exactly the permitted successes/rejections and the corresponding saved state, whichever request wins.

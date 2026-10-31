@@ -21,7 +21,7 @@ const VALID_APPLIES_TO = ["entire_store", "specific_products", "collections"] as
 /** Validate the complete, effective targeting state for both create and edit. */
 async function validateTargeting(sellerId: string, v: {
   appliesTo: string; productIds: string[]; collectionIds: string[];
-}): Promise<string | null> {
+}, query: Pick<typeof db, "select"> = db): Promise<string | null> {
   if (v.appliesTo === "specific_products" && v.productIds.length === 0) {
     return "Select at least one product for a specific-products discount code";
   }
@@ -30,13 +30,13 @@ async function validateTargeting(sellerId: string, v: {
   }
   if (v.productIds.length > 0) {
     const ids = [...new Set(v.productIds)];
-    const owned = await db.select({ id: products.id }).from(products)
+    const owned = await query.select({ id: products.id }).from(products)
       .where(and(eq(products.ownerId, sellerId), inArray(products.id, ids)));
     if (owned.length !== ids.length) return "One or more productIds don't belong to this store";
   }
   if (v.collectionIds.length > 0) {
     const ids = [...new Set(v.collectionIds)];
-    const owned = await db.select({ id: shopifyImportCollections.id }).from(shopifyImportCollections)
+    const owned = await query.select({ id: shopifyImportCollections.id }).from(shopifyImportCollections)
       .where(and(eq(shopifyImportCollections.ownerId, sellerId), inArray(shopifyImportCollections.id, ids)));
     if (owned.length !== ids.length) return "One or more collectionIds don't belong to this store";
   }
@@ -502,119 +502,88 @@ router.patch("/:id", requirePermission("marketing"), validateInput({ params: dis
       value?: number;
     };
 
-    if (typeof value === "number") {
-      const [existing] = await db.select({ type: discountCodes.type })
-        .from(discountCodes)
-        .where(and(eq(discountCodes.id, id), eq(discountCodes.sellerId, sellerId))).limit(1);
-      if (existing?.type === "percentage" && (value < 1 || value > 100)) {
-        res.status(400).json({ error: "value must be between 1 and 100 for percentage codes" });
-        return;
-      }
-      if (existing?.type === "fixed" && value <= 0) {
-        res.status(400).json({ error: "value must be greater than 0 for fixed codes" });
-        return;
-      }
-    }
-    if (startsAt !== undefined || expiresAt !== undefined) {
-      let effectiveStart: string | Date | null | undefined = startsAt;
-      let effectiveEnd: string | Date | null | undefined = expiresAt;
-      // Only one bound changed: check it against the stored other bound.
-      if (startsAt === undefined || expiresAt === undefined) {
-        const [existing] = await db
-          .select({ startsAt: discountCodes.startsAt, expiresAt: discountCodes.expiresAt })
-          .from(discountCodes)
-          .where(and(eq(discountCodes.id, id), eq(discountCodes.sellerId, sellerId)))
-          .limit(1);
-        if (existing) {
-          if (startsAt === undefined) effectiveStart = existing.startsAt;
-          if (expiresAt === undefined) effectiveEnd = existing.expiresAt;
+    const result = await db.transaction(async (tx) => {
+      // Lock before reading any saved fields: a waiting edit must validate
+      // against the preceding edit's committed state, not the old targeting.
+      const [current] = await tx.select().from(discountCodes)
+        .where(and(eq(discountCodes.id, id), eq(discountCodes.sellerId, sellerId)))
+        .limit(1).for("update");
+      if (!current) return { status: 404, body: { error: "Discount code not found" } };
+
+      if (typeof value === "number") {
+        if (current.type === "percentage" && (value < 1 || value > 100)) {
+          return { status: 400, body: { error: "value must be between 1 and 100 for percentage codes" } };
+        }
+        if (current.type === "fixed" && value <= 0) {
+          return { status: 400, body: { error: "value must be greater than 0 for fixed codes" } };
         }
       }
-      const dateError = discountDateWindowError(effectiveStart, effectiveEnd);
-      if (dateError) {
-        res.status(400).json({ error: dateError });
-        return;
+      if (startsAt !== undefined || expiresAt !== undefined) {
+        const effectiveStart = startsAt === undefined ? current.startsAt : startsAt;
+        const effectiveEnd = expiresAt === undefined ? current.expiresAt : expiresAt;
+        const dateError = discountDateWindowError(effectiveStart, effectiveEnd);
+        if (dateError) {
+          return { status: 400, body: { error: dateError } };
+        }
       }
-    }
 
-    if (appliesTo !== undefined || productIds !== undefined || collectionIds !== undefined) {
-      const [current] = await db.select({
-        appliesTo: discountCodes.appliesTo, productIds: discountCodes.productIds,
-        collectionIds: discountCodes.collectionIds,
-      }).from(discountCodes)
-        .where(and(eq(discountCodes.id, id), eq(discountCodes.sellerId, sellerId))).limit(1);
-      if (!current) {
-        res.status(404).json({ error: "Discount code not found" });
-        return;
+      if (appliesTo !== undefined || productIds !== undefined || collectionIds !== undefined) {
+        const targetingError = await validateTargeting(sellerId, {
+          appliesTo: appliesTo && VALID_APPLIES_TO.includes(appliesTo as any) ? appliesTo : current.appliesTo,
+          productIds: productIds === undefined ? current.productIds ?? [] : productIds ?? [],
+          collectionIds: collectionIds === undefined ? current.collectionIds ?? [] : collectionIds ?? [],
+        }, tx);
+        if (targetingError) {
+          return { status: 400, body: { error: targetingError } };
+        }
       }
-      const targetingError = await validateTargeting(sellerId, {
-        appliesTo: appliesTo && VALID_APPLIES_TO.includes(appliesTo as any) ? appliesTo : current.appliesTo,
-        productIds: productIds === undefined ? current.productIds ?? [] : productIds ?? [],
-        collectionIds: collectionIds === undefined ? current.collectionIds ?? [] : collectionIds ?? [],
-      });
-      if (targetingError) {
-        res.status(400).json({ error: targetingError });
-        return;
-      }
-    }
 
-    const updates: Record<string, unknown> = {};
-    if (active !== undefined) updates.active = active;
-    if (startsAt !== undefined || expiresAt !== undefined || scheduleTimeZone !== undefined) {
-      // The end must stay after the start, so compare against whichever side isn't being changed.
-      const [current] = await db
-        .select({ startsAt: discountCodes.startsAt, expiresAt: discountCodes.expiresAt })
-        .from(discountCodes)
+      const updates: Record<string, unknown> = {};
+      if (active !== undefined) updates.active = active;
+      if (startsAt !== undefined || expiresAt !== undefined || scheduleTimeZone !== undefined) {
+        // Compare against whichever side isn't being changed.
+        const schedule = scheduleUpdates({ startsAt, expiresAt, scheduleTimeZone }, current);
+        if ("error" in schedule) {
+          return { status: 400, body: { error: schedule.error } };
+        }
+        Object.assign(updates, schedule.values);
+      }
+      if (minOrderCents !== undefined) updates.minOrderCents = minOrderCents;
+      if (maxUses !== undefined) updates.maxUses = maxUses;
+      if (oneUsePerCustomer !== undefined) updates.oneUsePerCustomer = oneUsePerCustomer;
+      if (appliesTo !== undefined && VALID_APPLIES_TO.includes(appliesTo as any)) updates.appliesTo = appliesTo;
+      if (productIds !== undefined) updates.productIds = Array.isArray(productIds) ? productIds : [];
+      if (value !== undefined) updates.value = String(value);
+      if (firstOrderOnly !== undefined) updates.firstOrderOnly = !!firstOrderOnly;
+      if (collectionIds !== undefined) updates.collectionIds = Array.isArray(collectionIds) ? collectionIds : [];
+      if (maxUsesPerCustomer !== undefined) updates.maxUsesPerCustomer = maxUsesPerCustomer;
+      if (minQuantity !== undefined) updates.minQuantity = minQuantity;
+      if (maxUsesPerCustomer !== undefined || minQuantity !== undefined || maxUses !== undefined) {
+        const extError = validateExtensions({
+          maxUsesPerCustomer, minQuantity, maxUses,
+        });
+        if (extError) {
+          return { status: 400, body: { error: extError } };
+        }
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return { status: 400, body: { error: "No valid fields to update" } };
+      }
+
+      const [updated] = await tx
+        .update(discountCodes)
+        .set(updates as any)
         .where(and(eq(discountCodes.id, id), eq(discountCodes.sellerId, sellerId)))
-        .limit(1);
-      if (!current) {
-        res.status(404).json({ error: "Discount code not found" });
-        return;
+        .returning();
+
+      if (!updated) {
+        return { status: 404, body: { error: "Discount code not found" } };
       }
-      const schedule = scheduleUpdates({ startsAt, expiresAt, scheduleTimeZone }, current);
-      if ("error" in schedule) {
-        res.status(400).json({ error: schedule.error });
-        return;
-      }
-      Object.assign(updates, schedule.values);
-    }
-    if (minOrderCents !== undefined) updates.minOrderCents = minOrderCents;
-    if (maxUses !== undefined) updates.maxUses = maxUses;
-    if (oneUsePerCustomer !== undefined) updates.oneUsePerCustomer = oneUsePerCustomer;
-    if (appliesTo !== undefined && VALID_APPLIES_TO.includes(appliesTo as any)) updates.appliesTo = appliesTo;
-    if (productIds !== undefined) updates.productIds = Array.isArray(productIds) ? productIds : [];
-    if (value !== undefined) updates.value = String(value);
-    if (firstOrderOnly !== undefined) updates.firstOrderOnly = !!firstOrderOnly;
-    if (collectionIds !== undefined) updates.collectionIds = Array.isArray(collectionIds) ? collectionIds : [];
-    if (maxUsesPerCustomer !== undefined) updates.maxUsesPerCustomer = maxUsesPerCustomer;
-    if (minQuantity !== undefined) updates.minQuantity = minQuantity;
-    if (maxUsesPerCustomer !== undefined || minQuantity !== undefined || maxUses !== undefined) {
-      const extError = validateExtensions({
-        maxUsesPerCustomer, minQuantity, maxUses,
-      });
-      if (extError) {
-        res.status(400).json({ error: extError });
-        return;
-      }
-    }
 
-    if (Object.keys(updates).length === 0) {
-      res.status(400).json({ error: "No valid fields to update" });
-      return;
-    }
-
-    const [updated] = await db
-      .update(discountCodes)
-      .set(updates as any)
-      .where(and(eq(discountCodes.id, id), eq(discountCodes.sellerId, sellerId)))
-      .returning();
-
-    if (!updated) {
-      res.status(404).json({ error: "Discount code not found" });
-      return;
-    }
-
-    res.json(decorate(updated));
+      return { status: 200, body: decorate(updated) };
+    });
+    res.status(result.status).json(result.body);
   } catch (err) {
     req.log.error({ err, discountCodeId: req.params.id }, "Failed to update discount code");
     res.status(500).json({ error: "Internal server error" });

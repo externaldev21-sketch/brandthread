@@ -41,13 +41,21 @@ vi.mock("@workspace/db", () => {
     discountCodes: codes, products, shopifyImportCollections: collections,
     discountCodeUses: {}, liveStreams: {}, users: {},
     db: {
+      transaction: async (callback: (tx: unknown) => unknown) => {
+        const { db } = await import("@workspace/db");
+        return callback(db);
+      },
       select: () => ({
         from: (table: unknown) => ({
           where: (conditions: Array<{ column: string; value: unknown }>) => {
             const rows = table === products ? productRows : table === collections ? collectionRows : state.current ? [state.current] : [];
             const found = rows.filter(row => conditions.every(({ column, value }) =>
               Array.isArray(value) ? value.includes(row[column as keyof typeof row]) : row[column as keyof typeof row] === value));
-            return Object.assign(Promise.resolve(found), { limit: async () => found.slice(0, 1) });
+            return Object.assign(Promise.resolve(found), {
+              limit: () => Object.assign(Promise.resolve(found.slice(0, 1)), {
+                for: async () => found.slice(0, 1),
+              }),
+            });
           },
         }),
       }),
