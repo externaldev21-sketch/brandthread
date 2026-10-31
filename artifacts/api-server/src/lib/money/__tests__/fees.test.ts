@@ -4,6 +4,52 @@ import {
   platformFeeCents, platformFeeRefundCents, runningProRataShareCents, splitOrder,
 } from "../fees";
 import { computeApplicationFeeCents } from "../../stripe";
+import { getFeeSchedule } from "../feeSchedule";
+import { parseFeeSchedule, quoteFromSchedule } from "../../../../../mobile/lib/feeSchedule";
+
+describe("seller calculator checkout contract", () => {
+  it.each([
+    // Half-up must happen on the order total, not separately on each unit.
+    { priceCents: 10, quantity: 3, shippingCents: 0 },
+    { priceCents: 500, quantity: 3, shippingCents: 0 },
+    { priceCents: 2500, quantity: 2, shippingCents: 500 },
+    { priceCents: 0, quantity: 1, shippingCents: 800 },
+    ...Array.from({ length: 41 }, (_, priceCents) => ({ priceCents, quantity: 1, shippingCents: 0 })),
+  ])("keeps the API-fed mobile estimate equal to checkout for %j", ({ priceCents, quantity, shippingCents }) => {
+    const schedule = parseFeeSchedule(getFeeSchedule());
+    expect(schedule).not.toBeNull();
+    const quote = quoteFromSchedule(schedule!, priceCents, { quantity, shippingCents });
+    const subtotalCents = priceCents * quantity;
+    const split = splitOrder({
+      subtotalCents, discountCents: 0, shippingCents, taxCents: 0,
+      grossCents: subtotalCents + shippingCents,
+    });
+    expect(split).toMatchObject(quote);
+    expect(destinationApplicationFeeCents({
+      merchandiseCents: subtotalCents, shippingCents, preTaxTotalCents: quote.grossCents,
+    })).toEqual({
+      platformFeeCents: quote.platformFeeCents,
+      processingFeeEstimateCents: quote.processingFeeCents,
+      applicationFeeCents: quote.platformFeeCents + quote.processingFeeCents,
+    });
+    expect(quote.sellerNetCents).toBeGreaterThanOrEqual(0);
+    expect(quote.platformFeeCents + quote.processingFeeCents + quote.sellerNetCents).toBe(quote.grossCents);
+  });
+
+  it("does not infer tax in the calculator; checkout processing still includes known tax", () => {
+    const schedule = parseFeeSchedule(getFeeSchedule());
+    expect(schedule).not.toBeNull();
+    const quote = quoteFromSchedule(schedule!, 5000, { shippingCents: 800 });
+    const taxedSplit = splitOrder({
+      subtotalCents: 5000, discountCents: 0, shippingCents: 800,
+      taxCents: 500, grossCents: 6300,
+    });
+    expect(quote.grossCents).toBe(5800);
+    expect(taxedSplit.platformFeeCents).toBe(quote.platformFeeCents);
+    expect(taxedSplit.processingFeeCents).toBe(estimateProcessingFeeCents(6300));
+    expect(quote.processingFeeCents).toBe(estimateProcessingFeeCents(5800));
+  });
+});
 
 /** Exact half-up reference using decimal strings, independent of the code under test. */
 function referenceHalfUp(amount: number, bps: number): number {
