@@ -78,16 +78,27 @@ function record(event) {
   // dependency approval alone cannot produce the payload or make the test pass.
   write(root, 'archives/skia/package/scripts/install-libs.js', `${record}
 record('native-installer');
-if (process.env.NATIVE_TEST_FAIL === '1') process.exit(23);
+if (process.env.NATIVE_TEST_INSTALLER === 'fails') process.exit(23);
 for (const platform of ['ios', 'macos']) {
   for (const name of ${JSON.stringify(frameworks)}) {
     const framework = path.join(__dirname, '..', 'libs', platform, name + '.xcframework');
     fs.mkdirSync(path.join(framework, 'arm64'), { recursive: true });
     fs.writeFileSync(path.join(framework, 'Info.plist'), 'fixture, not a real framework');
-    fs.writeFileSync(path.join(framework, 'arm64', name + '.a'), 'fixture, not a real binary');
+    const binary = path.join(framework, 'arm64', name + '.a');
+    if (process.env.NATIVE_TEST_INSTALLER === 'missing library'
+        && platform === 'macos' && name === 'libskia') {
+      fs.rmSync(binary, { force: true });
+    } else {
+      const empty = process.env.NATIVE_TEST_INSTALLER === 'empty library'
+        && platform === 'ios' && name === 'libskia';
+      fs.writeFileSync(binary, empty ? '' : 'fixture, not a real binary');
+    }
   }
 }
-record('native-ready');
+// Completion is deliberately not proof of readiness: the real application
+// postinstall must reject incomplete payloads even though this exits zero.
+record('native-installer-complete');
+process.exit(0);
 `);
   write(root, 'archives/blocked/package/package.json', JSON.stringify({
     name: 'unapproved-native-fixture', version: '1.0.0',
@@ -144,9 +155,10 @@ require('./artifacts/mobile/scripts/install-native-dependencies.cjs')
       fs.rmSync(path.join(root, 'node_modules'), { recursive: true, force: true });
       fs.rmSync(path.join(root, 'artifacts/mobile/node_modules'), { recursive: true, force: true });
     },
-    build(fail) {
+    build(installer = 'succeeds') {
+      assert.ok(['succeeds', 'fails', 'missing library', 'empty library'].includes(installer));
       return run(process.execPath, ['simulate-eas.cjs'], root, {
-        ...env, EAS_BUILD_PLATFORM: 'ios', NATIVE_TEST_FAIL: fail ? '1' : '0',
+        ...env, EAS_BUILD_PLATFORM: 'ios', NATIVE_TEST_INSTALLER: installer,
       });
     },
     events() {

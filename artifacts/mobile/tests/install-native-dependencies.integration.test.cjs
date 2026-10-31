@@ -8,14 +8,14 @@ const mobilePackage = require('../package.json');
 // Real pinned pnpm installs, but fake local Skia payloads: this verifies package
 // lifecycle ordering and script policy, not Apple binaries or a cloud build.
 for (const cache of ['fresh', 'unchanged dependencies', 'restored dependency cache']) {
-  for (const fail of [false, true]) {
-    test(`pnpm iOS lifecycle: ${cache}, installer ${fail ? 'fails' : 'succeeds'}`,
+  for (const installer of ['succeeds', 'fails', 'missing library', 'empty library']) {
+    test(`pnpm iOS lifecycle: ${cache}, installer ${installer}`,
       { timeout: 120_000 }, (t) => {
         const fixture = createFixture(t);
         if (cache !== 'fresh') fixture.prepareCache();
         if (cache === 'restored dependency cache') fixture.removeModules();
 
-        const result = fixture.build(fail);
+        const result = fixture.build(installer);
         assert.ifError(result.error);
         const events = fixture.events();
         const names = events.map(({ event }) => event);
@@ -30,15 +30,27 @@ for (const cache of ['fresh', 'unchanged dependencies', 'restored dependency cac
         assert.equal(installers[0].lifecycle, 'postinstall');
         assert.equal(installers[0].packageName, mobilePackage.name,
           'the mobile lifecycle, not an automatic dependency script, must run the installer');
-        if (fail) {
-          assert.notEqual(result.status, 0, 'installer failure must fail pnpm install');
-          assert.match(`${result.stdout}\n${result.stderr}`, /Skia installer failed \(exit 23/);
-          assert.ok(!names.includes('native-ready'));
+        const output = `${result.stdout}\n${result.stderr}`;
+        if (installer !== 'succeeds') {
+          assert.notEqual(result.status, null, 'pnpm must exit rather than be terminated');
+          assert.notEqual(result.status, 0, 'unusable frameworks must fail pnpm install');
+          if (installer === 'fails') {
+            assert.match(output, /Skia installer failed \(exit 23/);
+            assert.ok(!names.includes('native-installer-complete'));
+          } else {
+            assert.equal(names.filter((name) => name === 'native-installer-complete').length, 1,
+              'the stub installer must complete successfully before verification fails');
+            const platform = installer === 'missing library' ? 'macos' : 'ios';
+            assert.match(output, new RegExp(
+              `Skia binary verification failed: missing static library in .*libs/${platform}/libskia\\.xcframework`));
+            assert.doesNotMatch(output, /Skia installer failed/);
+          }
+          assert.doesNotMatch(output, /Skia Apple binaries verified during package postinstall/);
           assert.ok(!names.includes('cocoapods'), 'failed installation must stop before CocoaPods');
         } else {
           assertSuccess(result);
           assert.deepEqual(names.filter((name) => name !== 'approved-dependency-postinstall'),
-            ['native-installer', 'native-ready', 'cocoapods']);
+            ['native-installer', 'native-installer-complete', 'cocoapods']);
           assert.match(result.stdout, /Skia Apple binaries verified during package postinstall/);
         }
         fixture.assertUnchanged();
