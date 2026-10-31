@@ -48,3 +48,12 @@ Compound web text stacks must put a real Latin/system font before emoji fallback
 **Why:** An unregistered native weight alias followed by emoji fonts let an emoji font supply ordinary spaces. Text looked justified despite start alignment and zero CSS word spacing.
 
 **How to apply:** Inspect the computed family and measure whitespace with a browser canvas. Left alignment alone cannot correct fallback-glyph widths; preserve emoji support after a valid Latin/system family.
+
+Large-text web layout probes must scale pixel fonts on both Text and TextInput
+and apply the app's font-weight normalization.
+
+**Why:** Root rem zoom does not affect React Native pixel font sizes; bypassing
+font normalization silently measures fallback serif glyphs instead of app text.
+
+**How to apply:** Scale font sizes and the responsive fontScale input together.
+Keep browser measurement evidence distinct from native UIKit/Android evidence.

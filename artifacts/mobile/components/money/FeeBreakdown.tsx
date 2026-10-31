@@ -7,7 +7,7 @@
  * expands into the full breakdown, for dropping under an existing price field.
  */
 import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { Icon } from '@/components/ui/Icon';
 import { FONT, FS, SP, RADIUS } from '@/lib/theme';
 import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
@@ -28,7 +28,9 @@ interface Props {
 
 export function FeeBreakdown({ priceCents, shippingCents, collapsible, flat, schedule: given, testID = 'fee-breakdown' }: Props) {
   const { theme } = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / fontScale < 360;
+  const styles = useMemo(() => createStyles(theme, stacked), [theme, stacked]);
   const fetched = useFeeSchedule();
   const schedule = given ?? fetched;
   const [open, setOpen] = useState(false);
@@ -66,8 +68,10 @@ export function FeeBreakdown({ priceCents, shippingCents, collapsible, flat, sch
         testID={`${testID}-toggle`}
       >
         <Text style={styles.toggleLabel}>You receive</Text>
-        <Text style={styles.toggleValue}>{formatCents(quote.sellerNetCents)}</Text>
-        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={theme.muted} />
+        <View style={styles.toggleAmount}>
+          <Text style={styles.toggleValue}>{formatCents(quote.sellerNetCents)}</Text>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={theme.muted} />
+        </View>
       </TouchableOpacity>
       {open ? <View style={styles.expanded}>{rows}</View> : null}
     </View>
@@ -83,16 +87,17 @@ function Row({ styles, label, value, strong }: { styles: ReturnType<typeof creat
   );
 }
 
-const createStyles = (theme: AppThemePreset) => StyleSheet.create({
+const createStyles = (theme: AppThemePreset, stacked: boolean) => StyleSheet.create({
   card: { borderWidth: 1, borderColor: theme.border, borderRadius: RADIUS.lg, backgroundColor: theme.card, overflow: 'hidden' },
   rows: { paddingVertical: SP.xs },
   expanded: { borderTopWidth: 1, borderTopColor: theme.border },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: SP.sm, paddingHorizontal: SP.md, paddingVertical: SP.sm, minHeight: 44 },
-  toggleLabel: { flex: 1, color: theme.muted, fontSize: FS.sm, fontFamily: FONT.medium },
-  toggleValue: { color: theme.text, fontSize: FS.sm, fontFamily: FONT.semibold },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SP.md, paddingVertical: 6 },
-  label: { color: theme.muted, fontSize: FS.sm, fontFamily: FONT.regular },
-  value: { color: theme.text, fontSize: FS.sm, fontFamily: FONT.medium },
+  toggle: { flexDirection: stacked ? 'column' : 'row', flexWrap: stacked ? 'nowrap' : 'wrap', alignItems: stacked ? 'stretch' : 'center', gap: SP.sm, paddingHorizontal: SP.md, paddingVertical: SP.sm, minHeight: 44 },
+  toggleLabel: { flexGrow: 1, flexShrink: stacked ? 0 : 1, minWidth: 0, maxWidth: '100%', color: theme.muted, fontSize: FS.sm, fontFamily: FONT.medium },
+  toggleAmount: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', maxWidth: '100%', gap: SP.sm },
+  toggleValue: { flexShrink: 1, textAlign: 'right', color: theme.text, fontSize: FS.sm, fontFamily: FONT.semibold },
+  row: { flexDirection: stacked ? 'column' : 'row', flexWrap: stacked ? 'nowrap' : 'wrap', gap: SP.xs, justifyContent: 'space-between', alignItems: stacked ? 'stretch' : 'center', paddingHorizontal: SP.md, paddingVertical: 6 },
+  label: { flexShrink: stacked ? 0 : 1, minWidth: 0, maxWidth: '100%', color: theme.muted, fontSize: FS.sm, fontFamily: FONT.regular },
+  value: { flexShrink: stacked ? 0 : 1, maxWidth: '100%', textAlign: 'right', color: theme.text, fontSize: FS.sm, fontFamily: FONT.medium },
   strong: { color: theme.text, fontFamily: FONT.semibold },
   rule: { height: 1, backgroundColor: theme.border, marginHorizontal: SP.md, marginVertical: 4 },
 });

@@ -6,7 +6,7 @@
  * signed-out preview never calls a protected API.
  */
 import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { FONT, FS, SP, RADIUS } from '@/lib/theme';
 import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -18,7 +18,10 @@ import { parseDecimalToCents } from '@/lib/money';
 
 export default function FeesScreen() {
   const { theme } = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { width, fontScale } = useWindowDimensions();
+  // Keep full-size type: spend vertical space instead of squeezing money fields.
+  const stacked = width / fontScale < 360;
+  const styles = useMemo(() => createStyles(theme, stacked), [theme, stacked]);
   const schedule = useFeeSchedule();
   const [priceText, setPriceText] = useState('');
   const [shippingText, setShippingText] = useState('');
@@ -80,7 +83,7 @@ export default function FeesScreen() {
                   </View>
                 ) : null}
               </View>
-              <Text style={styles.feeNote}>Payment processing is also charged on any sales tax the buyer pays.</Text>
+              <Text testID="fees-tax-note" style={styles.feeNote}>Payment processing is also charged on any sales tax the buyer pays.</Text>
             </>
           )}
         </ScrollView>
@@ -92,7 +95,7 @@ export default function FeesScreen() {
 function FeeRow({ styles, label, note, value, last }: { styles: ReturnType<typeof createStyles>; label: string; note: string; value: string; last?: boolean }) {
   return (
     <View style={[styles.feeRow, !last && styles.feeRowRule]}>
-      <View style={{ flex: 1 }}>
+      <View style={styles.feeDescription}>
         <Text style={styles.feeLabel}>{label}</Text>
         <Text style={styles.feeNote}>{note}</Text>
       </View>
@@ -101,19 +104,20 @@ function FeeRow({ styles, label, note, value, last }: { styles: ReturnType<typeo
   );
 }
 
-const createStyles = (theme: AppThemePreset) => StyleSheet.create({
+const createStyles = (theme: AppThemePreset, stacked: boolean) => StyleSheet.create({
   root: { flex: 1 },
   content: { padding: SP.md, paddingBottom: SP.xl * 2, gap: SP.sm },
   sectionTitle: { color: theme.muted, fontSize: FS.xs, fontFamily: FONT.medium, marginTop: SP.sm, marginBottom: 2 },
   card: { backgroundColor: theme.card, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: theme.border, overflow: 'hidden' },
-  feeRow: { flexDirection: 'row', alignItems: 'center', gap: SP.md, padding: SP.md },
+  feeRow: { flexDirection: stacked ? 'column' : 'row', flexWrap: stacked ? 'nowrap' : 'wrap', alignItems: stacked ? 'stretch' : 'center', gap: SP.sm, padding: SP.md },
+  feeDescription: { flexGrow: 1, flexShrink: stacked ? 0 : 1, minWidth: 0, maxWidth: '100%' },
   feeRowRule: { borderBottomWidth: 1, borderBottomColor: theme.border },
   feeLabel: { color: theme.text, fontSize: FS.base, fontFamily: FONT.medium },
   feeNote: { color: theme.muted, fontSize: FS.xs, fontFamily: FONT.regular, marginTop: 2 },
-  feeValue: { color: theme.text, fontSize: FS.base, fontFamily: FONT.semibold },
-  inputRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SP.md, gap: SP.md },
-  inputLabel: { flexShrink: 0, color: theme.text, fontSize: FS.base, fontFamily: FONT.medium },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.border, borderRadius: RADIUS.md, paddingHorizontal: SP.md, flex: 1, minWidth: 0, height: 44 },
+  feeValue: { flexShrink: stacked ? 0 : 1, maxWidth: '100%', textAlign: 'right', color: theme.text, fontSize: FS.base, fontFamily: FONT.semibold },
+  inputRow: { flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'stretch' : 'center', justifyContent: 'space-between', padding: SP.md, gap: SP.sm },
+  inputLabel: { flexShrink: stacked ? 0 : 1, minWidth: 0, maxWidth: '100%', color: theme.text, fontSize: FS.base, fontFamily: FONT.medium },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.border, borderRadius: RADIUS.md, paddingHorizontal: SP.md, paddingVertical: SP.sm, flexGrow: stacked ? 0 : 1, flexShrink: 0, flexBasis: stacked ? 'auto' : 120, minWidth: 0, minHeight: 44 },
   currency: { color: theme.muted, fontSize: FS.base, fontFamily: FONT.medium, marginRight: 4 },
   input: { flex: 1, minWidth: 0, color: theme.text, fontSize: FS.base, fontFamily: FONT.medium, textAlign: 'right', padding: 0 },
   result: { borderTopWidth: 1, borderTopColor: theme.border, paddingVertical: SP.xs },
