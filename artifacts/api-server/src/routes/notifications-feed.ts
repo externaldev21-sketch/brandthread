@@ -485,6 +485,8 @@ export function categoryMuteKeys(category: string): string[] {
 // ─── Internal publisher (used by other routes, e.g. order status webhooks) ───
 
 type PublishInput = {
+  /** Outbox UUID: resume push on replay without inserting another Activity row. */
+  durableDeliveryId?: string;
   userId:       string;
   category:     string;
   type:         string;
@@ -556,6 +558,7 @@ async function sendFeedlessPush(n: PublishInput, pushCategory: PushEventCategory
       actorName: n.actorName,
       actorInitials: n.actorInitials,
       ...(n.extraData ?? {}),
+      ...(n.durableDeliveryId ? { notificationId: n.durableDeliveryId } : {}),
     },
     sound: n.pushSound,
     channelId: n.pushChannelId,
@@ -566,7 +569,7 @@ async function sendFeedlessPush(n: PublishInput, pushCategory: PushEventCategory
     badge,
     imageUrl,
     categoryId: n.pushCategoryId,
-  }, pushCategory, n.analyticsOwnerId);
+  }, pushCategory, n.analyticsOwnerId, { throwOnFailure: !!n.durableDeliveryId });
 }
 
 export async function publishNotification(n: PublishInput): Promise<void> {
@@ -597,8 +600,8 @@ export async function publishNotification(n: PublishInput): Promise<void> {
   const isMuted = muted.length > 0;
 
   // Settings → Notifications → In-app: a type switched off never reaches the
-  // feed. Push is a separate channel, so it still goes out (without a feed id
-  // to dedupe retries on) when its own switch is on.
+  // feed. Push is a separate channel. Durable publishers retain their intent
+  // ID for per-device dedupe even when no feed row is wanted.
   const feedEnabled = pushCategory ? await isChannelEnabledForUser(n.userId, pushCategory, "inApp") : true;
   if (!feedEnabled) {
     if (!isMuted && pushCategory && !n.inAppOnly) await sendFeedlessPush(n, pushCategory);
@@ -608,6 +611,7 @@ export async function publishNotification(n: PublishInput): Promise<void> {
   const [notification] = await db
     .insert(notificationsFeed)
     .values({
+      ...(n.durableDeliveryId ? { id: n.durableDeliveryId } : {}),
       userId:       n.userId,
       category:     n.category,
       type:         n.type,
@@ -631,13 +635,20 @@ export async function publishNotification(n: PublishInput): Promise<void> {
     .onConflictDoNothing()
     .returning({ id: notificationsFeed.id });
 
+  // A durable retry may follow a crash after feed insertion or after sending
+  // to only some devices. Reuse that row; push skips already-sent tokens.
+  const existing = !notification && n.durableDeliveryId
+    ? (await db.select({ id: notificationsFeed.id }).from(notificationsFeed)
+      .where(and(eq(notificationsFeed.id, n.durableDeliveryId), eq(notificationsFeed.userId, n.userId))).limit(1))[0]
+    : undefined;
+  const deliveryNotification = notification ?? existing;
+
   // A new Activity row moves the recipient's bell / tab badges right away.
   if (notification && !isMuted) emitToUsers([n.userId], { type: "badges.changed" });
 
-  // Do not send a second push when the in-app notification already existed,
-  // and don't push a muted ("see less") event either — it's still visible if
-  // the recipient goes looking, just not worth interrupting them for.
-  if (!notification || (isMuted && !n.ringThroughMutes)) return;
+  // Ordinary duplicate publications stop here. Durable retries resume only
+  // unsent devices. Don't push a muted ("see less") event either.
+  if (!deliveryNotification || (isMuted && !n.ringThroughMutes)) return;
   // The recipient's open app refreshes its Activity + badge now (ws/userHub).
   emitUserEvents([n.userId], { type: "activity.updated" });
 
@@ -671,7 +682,7 @@ export async function publishNotification(n: PublishInput): Promise<void> {
         // Extra push-only keys; they may override the feed row's targetType/
         // targetId (e.g. an incoming call pushes the call, the feed row opens the chat).
         ...(n.extraData ?? {}),
-        notificationId: notification.id,
+        notificationId: deliveryNotification.id,
       },
       sound: n.pushSound,
       channelId: n.pushChannelId,
@@ -681,7 +692,7 @@ export async function publishNotification(n: PublishInput): Promise<void> {
       ...(n.pushInterruptionLevel ? { interruptionLevel: n.pushInterruptionLevel } : {}),
       imageUrl,
       categoryId: n.pushCategoryId,
-    }, pushCategory, n.analyticsOwnerId);
+    }, pushCategory, n.analyticsOwnerId, { throwOnFailure: !!n.durableDeliveryId });
   }
 }
 

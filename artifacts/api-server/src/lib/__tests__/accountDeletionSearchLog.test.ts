@@ -40,6 +40,19 @@ vi.mock("../threadCash/wallet", () => ({ cancelPendingThreadCashForAccount: asyn
 vi.mock("../mailer", () => ({ isMailerConfigured: () => false, sendAccountDeletionCodeEmail: async () => false }));
 
 describe("purgeAccount", () => {
+  it("erases queued delivery notices before deleting the account's feed", async () => {
+    state.statements.length = 0;
+    const { purgeAccount } = await import("../accountDeletion");
+    expect(await purgeAccount("user_abc")).toBe(true);
+    const dialect = new PgDialect();
+    const rendered = state.statements.map((s) => dialect.sqlToQuery(s as SQL));
+    const intentIndex = rendered.findIndex((q) => /DELETE FROM delivery_notification_intents WHERE user_id = \$1/.test(q.sql));
+    const feedIndex = rendered.findIndex((q) => /DELETE FROM notifications_feed WHERE user_id = \$1/.test(q.sql));
+    expect(intentIndex).toBeGreaterThanOrEqual(0);
+    expect(intentIndex).toBeLessThan(feedIndex);
+    expect(rendered[intentIndex].params).toEqual(["user_abc"]);
+  });
+
   it("deletes the account's search_log rows inside the purge transaction", async () => {
     const { purgeAccount } = await import("../accountDeletion");
     expect(await purgeAccount("user_abc")).toBe(true);

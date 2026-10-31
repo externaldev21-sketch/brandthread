@@ -14,15 +14,58 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+const noticeFaults = vi.hoisted(() => ({
+  paused: false, enqueueFailure: false, crashAfterPublish: false,
+}));
+vi.mock("../notificationOutbox", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../notificationOutbox")>();
+  return {
+    ...actual,
+    drainDeliveryNotificationIntents: (...args: Parameters<typeof actual.drainDeliveryNotificationIntents>) =>
+      noticeFaults.paused ? Promise.resolve(0) : actual.drainDeliveryNotificationIntents(...args),
+  };
+});
+vi.mock("../notifications", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../notifications")>();
+  return {
+    ...actual,
+    enqueueTransitExtension: async (...args: Parameters<typeof actual.enqueueTransitExtension>) => {
+      await actual.enqueueTransitExtension(...args);
+      if (noticeFaults.enqueueFailure) throw new Error("Crash before extension transaction commits");
+    },
+    enqueueDeliveredAfterRefund: async (...args: Parameters<typeof actual.enqueueDeliveredAfterRefund>) => {
+      await actual.enqueueDeliveredAfterRefund(...args);
+      if (noticeFaults.enqueueFailure) throw new Error("Crash before review transaction commits");
+    },
+  };
+});
+vi.mock("../../../routes/notifications-feed", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../routes/notifications-feed")>();
+  return {
+    ...actual,
+    publishNotification: async (...args: Parameters<typeof actual.publishNotification>) => {
+      await actual.publishNotification(...args);
+      if (args[0].durableDeliveryId && noticeFaults.crashAfterPublish) {
+        noticeFaults.crashAfterPublish = false;
+        throw new Error("Crash after publication, before outbox acknowledgement");
+      }
+    },
+  };
+});
 vi.mock("../../stripe", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../stripe")>();
   const { fake, TEST_WEBHOOK_SECRET } = await import("../../money/__tests__/fakeStripe");
   return { ...actual, stripe: fake.stripe, requireStripe: () => fake.stripe, STRIPE_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET };
 });
-vi.mock("../../push", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../push")>()),
-  sendPushToUser: async () => {},
-}));
+vi.mock("../../push", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../push")>();
+  return {
+    ...actual,
+    // Use the real per-device delivery path for durable notices only.
+    sendPushToUser: async (...args: Parameters<typeof actual.sendPushToUser>) =>
+      args[4]?.throwOnFailure ? actual.sendPushToUser(...args) : false,
+  };
+});
 vi.mock("../../brandthreadEmail", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../brandthreadEmail")>()),
   sendOrderConfirmationEmail: async () => true,
@@ -36,13 +79,14 @@ vi.mock("../../../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, notificationsFeed, orderItems, orders, products, returns } from "@workspace/db";
+import { db, deliveryNotificationIntents, notificationDeliveries, notificationsFeed, orderItems, orders, products, pushTokens, returns, users } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
 import { fake } from "../../money/__tests__/fakeStripe";
 import { call, expectLedgerBalanced, pay, reloadOrder, seedBuyer, seedProduct, seedSeller, startApp, uid } from "../../money/__tests__/moneyHarness";
 import { runAutoRefundSweep } from "../autoRefund";
 import { applyShippoTrack } from "../trackingSync";
 import { applyCarrierTracking } from "../deliveryState";
+import { drainDeliveryNotificationIntents } from "../notificationOutbox";
 import { pollShippedOrders } from "../trackingSync";
 import { validatePreorderListing } from "../policy";
 import { validateFulfillmentDeadline, validatePreorderShipDate } from "../../money/dropLifecycle";
@@ -64,6 +108,7 @@ afterAll(async () => {
   await expectLedgerBalanced();
 });
 beforeEach(async () => {
+  Object.assign(noticeFaults, { paused: false, enqueueFailure: false, crashAfterPublish: false });
   // The sweep is global: park every order other tests left behind.
   await db.update(orders).set({ status: "cancelled" }).where(sql`${orders.ownerId} LIKE 'money-seller-%'`);
   fake.reset();
@@ -72,6 +117,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 async function place(options: { preorderShipDate?: Date } = {}) {
@@ -124,6 +170,171 @@ describe("auto-refund needs a 'not delivered' signal", () => {
     })).status).toBe(201);
     return { ...result, tracking };
   }
+
+  async function intents(orderId: string) {
+    return db.select().from(deliveryNotificationIntents).where(eq(deliveryNotificationIntents.orderId, orderId));
+  }
+
+  async function enableDevice(userId: string) {
+    const token = `ExponentPushToken[${uid("delivery")}]`;
+    await db.update(users).set({ ageBand: "18_plus", pushEnabled: true }).where(eq(users.clerkId, userId));
+    await db.insert(pushTokens).values({ userId, token, platform: "ios" });
+    return token;
+  }
+
+  function mockProvider(failingTokens = new Set<string>()) {
+    const accepted: string[] = [];
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      if (String(url) !== "https://exp.host/--/api/v2/push/send") return realFetch(url, init);
+      const messages = JSON.parse(String(init?.body)) as Array<{ to: string }>;
+      return new Response(JSON.stringify({ data: messages.map(({ to }) => {
+        if (failingTokens.has(to)) return { status: "error", message: "Provider temporarily unavailable" };
+        accepted.push(to);
+        return { status: "ok", id: uid("expo-ticket") };
+      }) }), { status: 200 });
+    });
+    return accepted;
+  }
+
+  it("recovers notices after a crash following extension commit, without extending twice", async () => {
+    const { order, buyer, seller } = await claimedMoving();
+    noticeFaults.paused = true;
+    await sweep(at(16));
+    const queued = await intents(order.id);
+    expect(queued).toHaveLength(2);
+    expect(queued.every((n) => !n.completedAt)).toBe(true);
+    expect(queued.map((n) => n.userId).sort()).toEqual([buyer, seller].sort());
+    await sweep(at(17)); // no longer eligible for another extension
+    expect(await intents(order.id)).toHaveLength(2);
+    const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
+    expect(item.deliverBy).toEqual(at(20));
+    noticeFaults.paused = false;
+    await Promise.all([
+      drainDeliveryNotificationIntents({ now: at(17), orderId: order.id }),
+      drainDeliveryNotificationIntents({ now: at(17), orderId: order.id }),
+    ]);
+    expect((await intents(order.id)).every((n) => !!n.completedAt)).toBe(true);
+    const notices = await db.select().from(notificationsFeed).where(and(
+      eq(notificationsFeed.targetId, order.id), eq(notificationsFeed.type, "order_delivery_extended"),
+    ));
+    expect(notices.map((n) => n.userId).sort()).toEqual([buyer, seller].sort());
+    expect(fake.state.refunds).toHaveLength(0);
+  });
+
+  it("rolls back the extension and its intents together if the state transaction crashes", async () => {
+    const { order } = await claimedMoving();
+    noticeFaults.enqueueFailure = true;
+    expect((await sweep(at(16))).failed).toBe(1);
+    expect(await intents(order.id)).toHaveLength(0);
+    const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
+    expect(item.transitExtensionAt).toBeNull();
+    expect(item.deliverBy).toEqual(at(15));
+    noticeFaults.enqueueFailure = false;
+    await sweep(at(17));
+    expect(await intents(order.id)).toHaveLength(2);
+  });
+
+  it("retries only failed devices and keeps exactly one feed row per recipient/event", async () => {
+    const { order, buyer, seller } = await claimedMoving();
+    const buyerToken = await enableDevice(buyer);
+    const sellerToken = await enableDevice(seller);
+    const secondSellerToken = await enableDevice(seller);
+    const failing = new Set([secondSellerToken]);
+    const accepted = mockProvider(failing);
+    await sweep(at(16));
+    const first = await intents(order.id);
+    expect(first.find((n) => n.userId === buyer)?.completedAt).toBeTruthy();
+    expect(first.find((n) => n.userId === seller)?.completedAt).toBeNull();
+    expect(accepted.sort()).toEqual([buyerToken, sellerToken].sort());
+    expect(await drainDeliveryNotificationIntents({ now: at(16), orderId: order.id })).toBe(0);
+    failing.clear();
+    await drainDeliveryNotificationIntents({ now: at(16, 1), orderId: order.id });
+    expect(accepted.sort()).toEqual([buyerToken, sellerToken, secondSellerToken].sort());
+    expect((await intents(order.id)).every((n) => !!n.completedAt)).toBe(true);
+    const notices = await db.select().from(notificationsFeed).where(and(
+      eq(notificationsFeed.targetId, order.id), eq(notificationsFeed.type, "order_delivery_extended"),
+    ));
+    expect(notices).toHaveLength(2);
+    await drainDeliveryNotificationIntents({ now: at(17), orderId: order.id });
+    expect(accepted).toHaveLength(3);
+  });
+
+  it("replays after publication but before acknowledgement without a second buyer or seller push", async () => {
+    const { order, buyer, seller } = await claimedMoving();
+    const tokens = [await enableDevice(buyer), await enableDevice(seller)];
+    const accepted = mockProvider();
+    noticeFaults.crashAfterPublish = true;
+    await sweep(at(16));
+    expect((await intents(order.id)).filter((n) => !n.completedAt)).toHaveLength(1);
+    await Promise.all([
+      drainDeliveryNotificationIntents({ now: at(16, 1), orderId: order.id }),
+      drainDeliveryNotificationIntents({ now: at(16, 1), orderId: order.id }),
+    ]);
+    expect(accepted.sort()).toEqual(tokens.sort());
+    const delivered = await db.select().from(notificationDeliveries)
+      .where(eq(notificationDeliveries.notificationId, (await intents(order.id))[0].id));
+    expect(delivered).toHaveLength(1);
+    expect((await intents(order.id)).every((n) => !!n.completedAt)).toBe(true);
+  });
+
+  it("commits one review notice with the flag and recovers after a crash, even on a cancelled order", async () => {
+    const { order, seller, tracking } = await claimedMoving();
+    await sweep(at(16));
+    await sweep(at(21));
+    const refunded = await reloadOrder(order.id);
+    vi.setSystemTime(at(22));
+    const token = await enableDevice(seller);
+    const accepted = mockProvider();
+    noticeFaults.paused = true;
+    const input = { orderId: order.id, trackingNumber: tracking, status: "delivered" as const, at: at(22) };
+    noticeFaults.enqueueFailure = true;
+    await expect(applyCarrierTracking(input)).rejects.toThrow("Crash before review");
+    expect((await reloadOrder(order.id)).riskFlags?.some((f) => f.code === "delivered_after_auto_refund")).toBe(false);
+    expect((await intents(order.id)).filter((n) => n.payload.type === "order_delivered_after_refund")).toHaveLength(0);
+    noticeFaults.enqueueFailure = false;
+    await Promise.all([applyCarrierTracking(input), applyCarrierTracking(input)]);
+    expect((await intents(order.id)).filter((n) => n.payload.type === "order_delivered_after_refund")).toHaveLength(1);
+    noticeFaults.paused = false;
+    noticeFaults.crashAfterPublish = true;
+    await drainDeliveryNotificationIntents({ now: at(22), orderId: order.id });
+    await drainDeliveryNotificationIntents({ now: at(22, 1), orderId: order.id });
+    expect(accepted).toEqual([token]);
+    const fresh = await reloadOrder(order.id);
+    expect(fresh.riskFlags?.filter((f) => f.code === "delivered_after_auto_refund")).toHaveLength(1);
+    expect(fresh.refundedCents).toBe(refunded.refundedCents);
+    expect(fresh.payoutReleaseAt).toBeNull();
+    expect(fake.state.refunds).toHaveLength(1);
+    const notices = await db.select().from(notificationsFeed).where(and(
+      eq(notificationsFeed.targetId, order.id), eq(notificationsFeed.type, "order_delivered_after_refund"),
+    ));
+    expect(notices).toHaveLength(1);
+  });
+
+  it("keeps push-only retries idempotent when the buyer disabled in-app order notices", async () => {
+    const { order, buyer } = await claimedMoving();
+    const token = await enableDevice(buyer);
+    await db.update(users).set({ notificationPreferences: { "inapp:order_updates": false } })
+      .where(eq(users.clerkId, buyer));
+    const accepted = mockProvider();
+    noticeFaults.paused = true;
+    await sweep(at(16));
+    // Exercise the publish/ack crash specifically for the feedless buyer.
+    const [buyerIntent] = (await intents(order.id)).filter((n) => n.userId === buyer);
+    const { publishNotification } = await import("../../../routes/notifications-feed");
+    noticeFaults.crashAfterPublish = true;
+    await expect(publishNotification({ ...buyerIntent.payload, durableDeliveryId: buyerIntent.id }))
+      .rejects.toThrow("Crash after publication");
+    noticeFaults.paused = false;
+    await drainDeliveryNotificationIntents({ now: at(17), orderId: order.id });
+    expect(accepted).toEqual([token]);
+    const notices = await db.select().from(notificationsFeed).where(and(
+      eq(notificationsFeed.targetId, order.id), eq(notificationsFeed.userId, buyer),
+      eq(notificationsFeed.type, "order_delivery_extended"),
+    ));
+    expect(notices).toHaveLength(0);
+    expect((await intents(order.id)).every((n) => !!n.completedAt)).toBe(true);
+  });
 
   it.each(["In transit", "Out for delivery"])("extends %s and notifies both participants with a tracking link only once", async (details) => {
     const { order, buyer, seller } = await claimedMoving(details);

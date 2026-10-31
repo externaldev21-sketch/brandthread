@@ -236,6 +236,8 @@ export async function purgeAccount(clerkUserId: string): Promise<boolean> {
     await tx.execute(sql`DELETE FROM buyer_addresses WHERE buyer_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM cart_items WHERE user_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM saved_items WHERE user_id = ${clerkUserId}`);
+    // Remove pending work before the feed so retries cannot recreate erased notices.
+    await tx.execute(sql`DELETE FROM delivery_notification_intents WHERE user_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM notifications_feed WHERE user_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM blocks WHERE blocker_id = ${clerkUserId} OR blocked_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM follows WHERE follower_id = ${clerkUserId} OR following_id = ${clerkUserId}`);

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const published = vi.hoisted(() => [] as any[]);
 const thumbs = vi.hoisted(() => new Map<string, string>());
 
-vi.mock("@workspace/db", () => ({ db: {}, users: {} }));
+vi.mock("@workspace/db", () => ({ db: {}, users: {}, deliveryNotificationIntents: {} }));
 vi.mock("../../../routes/notifications-feed", () => ({
   publishNotification: vi.fn(async (n: any) => { published.push(n); }),
 }));

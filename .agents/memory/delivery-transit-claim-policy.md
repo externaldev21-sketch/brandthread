@@ -14,3 +14,14 @@ Treat disclosures that delay an expected refund as material legal changes, not m
 **Why:** An already-approved server rule and a member accepting updated terms are separate facts; neither establishes purchase-time consent or displaces statutory rights.
 
 **How to apply:** Keep checkout and commerce legal disclosures consistent with the narrow server exception, use the existing versioned acceptance process, and require counsel to resolve existing-order and regional consent treatment before launch.
+
+Delivery-event notices must survive process outages without repeating confirmed
+device deliveries. An unknown Expo HTTP outcome still has at-least-once
+semantics; do not describe a durable outbox as an exactly-once provider guarantee.
+
+**Why:** The push provider has no transactional link to the application database.
+Dropping an uncertain attempt can lose a notice, while retrying it can repeat a
+provider-accepted message whose acknowledgement was lost.
+
+**How to apply:** Preserve stable event/recipient identity through both in-app
+and push-only paths, and retain confirmed per-device outcomes when retrying.

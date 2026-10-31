@@ -384,6 +384,7 @@ export async function sendPushToUser(
   payload: PushPayload,
   category?: PushEventCategory,
   analyticsOwnerId = userId,
+  options: { throwOnFailure?: boolean } = {},
 ): Promise<boolean> {
   if (isSellerTipsPush(payload, category)) {
     category = "seller_tips";
@@ -633,9 +634,11 @@ export async function sendPushToUser(
     );
     // A provider rejection is a failed immediate delivery and must remain
     // retryable for durable reminder workers.
+    if (!delivered && options.throwOnFailure) throw new Error("Push provider delivery failed");
     return delivered;
   } catch (err) {
     logger.warn({ err, category }, "Push notification delivery failed");
+    if (options.throwOnFailure) throw err;
     return false;
   }
 }

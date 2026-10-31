@@ -22,8 +22,9 @@ import { orderStatusMachine } from "../money/stateMachines";
 import { logger } from "../logger";
 import { computeDeliverBy, computePayoutReleaseAt, computePreorderDeliverBy } from "./policy";
 import {
-  notifyBuyerDelivered, notifyBuyerOutForDelivery, notifyDeliveredAfterRefund,
+  notifyBuyerDelivered, notifyBuyerOutForDelivery, enqueueDeliveredAfterRefund,
 } from "./notifications";
+import { drainDeliveryNotificationIntents } from "./notificationOutbox";
 import { publishNotification } from "../../routes/notifications-feed";
 import { notifyOrderLiveActivity } from "../liveActivityPush";
 import { withOrderImage } from "../orderItemImages";
@@ -143,7 +144,7 @@ export async function recordDelivery(input: {
   trackingNumber?: string | null;
 }): Promise<DeliveryResult> {
   const at = input.at ?? new Date();
-  let lateRefundDelivery: typeof orders.$inferSelect | null = null;
+  let lateRefundDelivery = false;
   const outcome = await db.transaction(async (tx) => {
     const [order] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).for("update");
     if (!order) return { result: { found: false, changed: false, allDelivered: false } as DeliveryResult, order: null };
@@ -160,7 +161,8 @@ export async function recordDelivery(input: {
         riskReviewed: false,
         updatedAt: new Date(),
       }).where(eq(orders.id, order.id));
-      lateRefundDelivery = order;
+      await enqueueDeliveredAfterRefund(tx, order);
+      lateRefundDelivery = true;
     }
     if (order.status === "cancelled" || order.status === "refund_pending") {
       return { result: { found: true, changed: false, allDelivered: false, blocked: "cancelled" } as DeliveryResult, order };
@@ -204,7 +206,8 @@ export async function recordDelivery(input: {
   });
 
   if (lateRefundDelivery) {
-    await notifyDeliveredAfterRefund(lateRefundDelivery);
+    await drainDeliveryNotificationIntents({ orderId: input.orderId }).catch((err) =>
+      logger.warn({ err, orderId: input.orderId }, "Delivery notice drain failed; pending intents retained"));
     logger.warn({ orderId: input.orderId, alert: "delivered_after_auto_refund" },
       "Admin review required: automatically refunded parcel was delivered");
   }

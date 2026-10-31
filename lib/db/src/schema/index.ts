@@ -1703,6 +1703,25 @@ export const notificationsFeed = pgTable('notifications_feed', {
     .where(sql`${table.type} IN ('return_approved', 'return_denied', 'return_refunded', 'return_requested') AND ${table.targetId} IS NOT NULL`),
 }));
 
+// Immutable delivery-event payloads, committed with the extension/review flag.
+export const deliveryNotificationIntents = pgTable('delivery_notification_intents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').notNull().references(() => orders.id, { onDelete: 'cascade' }),
+  eventKey: text('event_key').notNull(),
+  userId: text('user_id').notNull(),
+  payload: jsonb('payload').$type<{
+    userId: string; category: string; pushCategory: 'order'; type: string;
+    title: string; body: string; targetId: string; targetType: string;
+  }>().notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  recipientEventUnique: uniqueIndex('delivery_notification_intents_recipient_event_unique').on(table.eventKey, table.userId),
+  pendingIdx: index('delivery_notification_intents_pending_idx').on(table.nextAttemptAt).where(sql`${table.completedAt} IS NULL`),
+}));
+
 export const notificationDeliveries = pgTable('notification_deliveries', {
   id:                 uuid('id').primaryKey().defaultRandom(),
   notificationId:     text('notification_id').notNull(),

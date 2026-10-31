@@ -1,11 +1,12 @@
 /**
  * Delivery-guarantee notifications (Activity feed + push, via
- * publishNotification). All best-effort: a notification failure never fails
- * the state change that triggered it. Buyer rows open the buyer's order
+ * publishNotification). Extension/review notices are enqueued transactionally;
+ * the other notices remain best-effort. Buyer rows open the buyer's order
  * screen (`buyer_order`), seller rows the seller's (`order`).
  */
 import { eq } from "drizzle-orm";
-import { db, users } from "@workspace/db";
+import { db, deliveryNotificationIntents, users } from "@workspace/db";
+import type { DbExecutor } from "../money/ledger";
 import { publishNotification } from "../../routes/notifications-feed";
 import { logger } from "../logger";
 import { withOrderImage } from "../orderItemImages";
@@ -33,6 +34,38 @@ async function timeZoneOf(userId: string | null): Promise<string | null> {
 }
 
 type OrderRef = { id: string; orderNumber: string; buyerId: string | null; ownerId: string };
+
+export async function enqueueTransitExtension(
+  tx: DbExecutor,
+  order: OrderRef,
+  item: { id: string; deliver_by: Date; tracking_number: string; carrier: string | null },
+): Promise<void> {
+  const deadline = formatDeadline(new Date(item.deliver_by), null);
+  const tracking = carrierTrackingUrl(item.carrier, item.tracking_number);
+  for (const userId of new Set([order.buyerId, order.ownerId].filter((id): id is string => !!id))) {
+    await tx.insert(deliveryNotificationIntents).values({
+      orderId: order.id, eventKey: `transit-extension/${item.id}`, userId, nextAttemptAt: new Date(),
+      payload: {
+        userId, category: "orders", pushCategory: "order",
+        type: "order_delivery_extended", title: "Your package is still moving",
+        body: `Order #${order.orderNumber} is still on its way. The delivery deadline has been extended once to ${deadline}. If it hasn't arrived by then, it will be refunded automatically. Track it: ${tracking}`,
+        targetId: order.id, targetType: userId === order.ownerId ? "order" : "buyer_order",
+      },
+    }).onConflictDoNothing();
+  }
+}
+
+export async function enqueueDeliveredAfterRefund(tx: DbExecutor, order: OrderRef): Promise<void> {
+  await tx.insert(deliveryNotificationIntents).values({
+    orderId: order.id, eventKey: `delivered-after-refund/${order.id}`, userId: order.ownerId, nextAttemptAt: new Date(),
+    payload: {
+      userId: order.ownerId, category: "orders", pushCategory: "order",
+      type: "order_delivered_after_refund", title: "Refunded order delivered — review needed",
+      body: `The carrier reports delivery of order #${order.orderNumber} after an automatic refund. It has been flagged for admin review. Contact the buyer to arrange next steps.`,
+      targetId: order.id, targetType: "order",
+    },
+  }).onConflictDoNothing();
+}
 
 export async function notifyTransitExtension(
   order: OrderRef,

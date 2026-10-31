@@ -36,7 +36,8 @@ import {
   AUTO_REFUND_REASON, TRANSIT_EXTENSION_DAYS, autoRefundEnabled, deliveryWindowDays, dueWarningLevel, undeliveredRefundCents, windowDaysBetween,
 } from "./policy";
 import { finalizeIfAllDelivered, refreshOrderDeadline } from "./deliveryState";
-import { notifyAutoRefunded, notifySellerDeadlineWarning, notifyTransitExtension } from "./notifications";
+import { notifyAutoRefunded, notifySellerDeadlineWarning, enqueueTransitExtension } from "./notifications";
+import { drainDeliveryNotificationIntents } from "./notificationOutbox";
 
 function rows<T>(result: unknown): T[] {
   return ((result as { rows?: T[] }).rows ?? []);
@@ -173,7 +174,7 @@ async function refundOverdueItems(orderId: string, now: Date, deps: AutoRefundDe
 
   // Serialize with refunds and delivery scans; only the first sweep may extend
   // an item. Use the original deadline, not sweep time, to bound the grace.
-  const extended = await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, orderId)).for("update");
     const result = rows<{ id: string; deliver_by: Date; tracking_number: string; carrier: string | null }>(await tx.execute(sql`
       UPDATE order_items i SET
@@ -197,11 +198,11 @@ async function refundOverdueItems(orderId: string, now: Date, deps: AutoRefundDe
         COALESCE(i.carrier, o.carrier) AS carrier
     `));
     if (result.length) await refreshOrderDeadline(tx, orderId);
-    return result;
+    for (const item of result) await enqueueTransitExtension(tx, order, item);
   });
-  for (const item of extended) {
-    await notifyTransitExtension(order, item);
-  }
+  await drainDeliveryNotificationIntents({ now, orderId }).catch((err) =>
+    logger.warn({ err, orderId }, "Delivery notice drain failed; pending intents retained"));
+
   const items = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
   const eligible = new Set(rows<{ id: string }>(await db.execute(sql`
     SELECT i.id FROM order_items i JOIN orders o ON o.id = i.order_id

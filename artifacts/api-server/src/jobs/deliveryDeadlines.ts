@@ -2,6 +2,7 @@ import { logger } from "../lib/logger";
 import { runAutoRefundSweep, runDeadlineWarnings } from "../lib/delivery/autoRefund";
 import { pollShippedOrders, syncOrderTracking } from "../lib/delivery/trackingSync";
 import { scheduleJob } from "./runner";
+import { drainDeliveryNotificationIntents } from "../lib/delivery/notificationOutbox";
 
 const INTERVAL_MS = 10 * 60 * 1000;
 let running = false;
@@ -19,6 +20,10 @@ export async function runDeliveryDeadlinesJob(now = new Date()): Promise<void> {
   if (running) return;
   running = true;
   try {
+    // Independent of carrier/refund eligibility and of failures in those jobs:
+    // even cancelled/refunded orders can have an undelivered review notice.
+    await drainDeliveryNotificationIntents({ now }).catch((err) =>
+      logger.error({ err, job: "deliveryDeadlines" }, "Delivery notice retry failed"));
     const polled = await pollShippedOrders({ now });
     const refunds = await runAutoRefundSweep({ now, checkCarrier: (orderId) => syncOrderTracking(orderId) });
     const warned = await runDeadlineWarnings(now);
