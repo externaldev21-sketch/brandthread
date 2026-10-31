@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   unverified: false,
   queued: [] as { clerk_id: string }[],
   clerkFails: false,
+  databaseFails: false,
   deleted: [] as string[],
   purged: [] as string[],
   localDeleted: [] as string[],
@@ -29,6 +30,7 @@ vi.mock("@workspace/db", () => ({
   users: { clerkId: "clerk_id" },
   db: {
     execute: async (query: unknown) => {
+      if (h.databaseFails) throw new Error("query params: user_child child@example.test");
       const { PgDialect } = await import("drizzle-orm/pg-core");
       const compiled = new PgDialect().sqlToQuery(query as any);
       h.commands.push({ text: compiled.sql, params: compiled.params });
@@ -49,7 +51,7 @@ import {
 
 beforeEach(() => {
   h.commands = []; h.blocked = false; h.unverified = false; h.queued = [];
-  h.clerkFails = false; h.deleted = []; h.purged = []; h.localDeleted = [];
+  h.clerkFails = false; h.databaseFails = false; h.deleted = []; h.purged = []; h.localDeleted = [];
   h.profiles = ["child"];
 });
 
@@ -111,5 +113,20 @@ describe("under-13 privacy", () => {
   it("reports a failed retry rather than treating the child as erased", async () => {
     h.queued = [{ clerk_id: "child" }]; h.clerkFails = true;
     expect(await runUnderagePurge()).toEqual({ purged: 0, failed: 1 });
+    h.clerkFails = false;
+    expect(await runUnderagePurge()).toEqual({ purged: 1, failed: 0 });
+  });
+  it("replaces database errors with a fixed safe error at the scheduler boundary", async () => {
+    h.databaseFails = true;
+    await expect(runUnderagePurge()).rejects.toThrow(/^Underage erasure retry unavailable$/);
+    h.databaseFails = false;
+    expect(await runUnderagePurge()).toEqual({ purged: 0, failed: 0 });
+  });
+  it("deduplicates pending subjects and keeps the oldest timestamp before applying the batch cap", async () => {
+    await runUnderagePurge();
+    const query = h.commands[1].text;
+    expect(query).toContain("min(queued_at)");
+    expect(query).toContain("GROUP BY clerk_id");
+    expect(query).toContain("LIMIT 100");
   });
 });

@@ -54,7 +54,11 @@ export async function eraseUnderageAccount(clerkId: string): Promise<void> {
   const ids = await personProfileIds(clerkId, { includeDeleted: true });
   // Mark every linked identity before doing any external work.
   for (const id of ids) {
-    await db.update(users).set({ ageBand: "under_13", underageBlockedAt: new Date() })
+    await db.update(users).set({
+      ageBand: "under_13",
+      underageBlockedAt: sql`CASE WHEN ${users.ageBand} = 'under_13'
+        THEN ${users.underageBlockedAt} ELSE COALESCE(${users.underageBlockedAt}, now()) END`,
+    })
       .where(eq(users.clerkId, id));
   }
   for (const id of ids) {
@@ -91,14 +95,31 @@ export async function eraseUnderageAccount(clerkId: string): Promise<void> {
 
 /** Catch existing blocked accounts and transient Clerk/database failures. */
 export async function runUnderagePurge(): Promise<{ purged: number; failed: number }> {
-  await db.execute(sql`DELETE FROM underage_email_blocks
-    WHERE blocked_at <= now() - interval '30 days'`);
-  const result = await db.execute(sql`SELECT clerk_id FROM (
+  try {
+    return await retryUnderagePurge();
+  } catch {
+    // The scheduler forwards errors to monitoring. Never forward a database
+    // error: it may contain query parameters including auth subjects.
+    throw new Error("Underage erasure retry unavailable");
+  }
+}
+
+// One row per pending subject; retain the earliest known time across both
+// sources. A legacy flag without a timestamp is explicitly unknown, not new.
+export const pendingUnderageErasures = sql`SELECT clerk_id,
+    min(queued_at) AS queued_at, bool_or(queued_at IS NULL) AS age_unknown
+  FROM (
     SELECT clerk_id, queued_at FROM underage_erasure_jobs
-    UNION
+    UNION ALL
     SELECT clerk_id, underage_blocked_at AS queued_at FROM users
       WHERE underage_blocked_at IS NOT NULL OR age_band = 'under_13'
-    ) pending ORDER BY queued_at ASC NULLS FIRST LIMIT 100`);
+  ) sources GROUP BY clerk_id`;
+
+async function retryUnderagePurge(): Promise<{ purged: number; failed: number }> {
+  await db.execute(sql`DELETE FROM underage_email_blocks
+    WHERE blocked_at <= now() - interval '30 days'`);
+  const result = await db.execute(sql`SELECT clerk_id FROM (${pendingUnderageErasures})
+    pending ORDER BY age_unknown DESC, queued_at ASC NULLS FIRST LIMIT 100`);
   let purged = 0;
   let failed = 0;
   for (const row of result.rows) {

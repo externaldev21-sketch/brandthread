@@ -47,6 +47,7 @@ import { startModerationAlertsJob } from "./jobs/moderationAlerts";
 import { startAdminReportsJob } from "./jobs/adminReports";
 import { ensureWebhookEvents } from "./lib/ensureWebhookEvents";
 import { backgroundJobsEnabled, startPerInstanceJobs, startSingletonJobsWithLeadership } from "./jobs/runner";
+import { startUnderageErasureMonitor } from "./jobs/underageErasureMonitor";
 import { attachLiveWebSocket } from "./ws/liveHub";
 import { attachCommunityWebSocket } from "./ws/communityHub";
 import { attachCallWebSocket } from "./ws/callHub";
@@ -122,6 +123,7 @@ const server = app.listen(port, (err) => {
   // advisory-lock leader); BACKGROUND_JOBS=off leaves them to the worker
   // (src/worker.ts). See jobs/runner.ts.
   startPerInstanceJobs();
+  startUnderageErasureMonitor();
   if (backgroundJobsEnabled()) {
     stopSingletonJobs = startSingletonJobsWithLeadership();
   } else {

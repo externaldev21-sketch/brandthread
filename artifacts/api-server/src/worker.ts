@@ -16,10 +16,12 @@ import { logger } from "./lib/logger";
 import { flushMonitoring } from "./lib/monitoring";
 import { closeRedis } from "./lib/redis";
 import { startSingletonJobsWithLeadership } from "./jobs/runner";
+import { startUnderageErasureMonitor } from "./jobs/underageErasureMonitor";
 
 validateEnv();
 
 const stopJobs = startSingletonJobsWithLeadership();
+const erasureMonitor = startUnderageErasureMonitor();
 logger.info("Background worker started");
 
 const port = Number(process.env.PORT);
@@ -36,6 +38,7 @@ async function shutdown(signal: NodeJS.Signals) {
   shuttingDown = true;
   logger.info({ signal }, "Background worker shutting down");
   stopJobs();
+  erasureMonitor.stop();
   health?.close();
   await closeRedis().catch(() => {});
   await pool.end().catch(() => {});

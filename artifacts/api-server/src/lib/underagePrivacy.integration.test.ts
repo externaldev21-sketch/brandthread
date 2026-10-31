@@ -29,6 +29,7 @@ import {
   eraseUnderageAccount, runUnderagePurge, isUnderageEmailBlocked,
   mayEmailAfterAgeCheck, underageEmailHash,
 } from "./underagePrivacy";
+import { checkUnderageErasureHealth } from "./underageErasureMonitor";
 
 const child = `underage-test-${randomUUID()}`;
 const sibling = `${child}-seller`;
@@ -85,10 +86,23 @@ describe("real database underage erasure", () => {
     expect(pending.name).toBe("Deleted user");
     expect(pending.email).not.toBe(email(retry));
     expect(await db.select().from(underageErasureJobs).where(eq(underageErasureJobs.clerkId, retry))).toHaveLength(1);
+    // Backdate both sources independently; retries must never reset the clock.
+    await db.execute(sql`UPDATE underage_erasure_jobs SET queued_at = now() - interval '19 hours'
+      WHERE clerk_id = ${retry}`);
+    await db.execute(sql`UPDATE users SET underage_blocked_at = now() - interval '20 hours'
+      WHERE clerk_id = ${retry}`);
+    expect(await runUnderagePurge()).toMatchObject({ failed: 1 });
+    const unhealthy = await checkUnderageErasureHealth();
+    expect(unhealthy.status).toBe("critical");
+    expect(unhealthy.oldestAgeSeconds).toBeGreaterThanOrEqual(20 * 3600);
+    expect(unhealthy.pendingCount).toBe(1);
+    const [stillPending] = await db.select().from(users).where(eq(users.clerkId, retry));
+    expect(stillPending.underageBlockedAt?.getTime()).toBeLessThanOrEqual(Date.now() - 20 * 3600_000);
     clerk.fails = false;
     const result = await runUnderagePurge();
     expect(result.failed).toBe(0);
     expect(await db.select().from(users).where(eq(users.clerkId, retry))).toEqual([]);
+    expect(await checkUnderageErasureHealth()).toMatchObject({ status: "ok", pendingCount: 0 });
   });
   it("auth sync rejects and deletes a re-signup on the same email even with a different birthday", async () => {
     clerk.actor = `${child}-new-signup`;
