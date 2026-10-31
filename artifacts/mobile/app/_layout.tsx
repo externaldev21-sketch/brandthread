@@ -987,6 +987,15 @@ function AuthGate() {
         try { gated = (await api.access.status()).required; } catch { /* server still enforces */ }
       }
 
+      // Local completion flags never substitute for a server-accepted age.
+      // Preview identities return before this signed-in bootstrap branch.
+      try {
+        const ageProfile = await api.auth.me();
+        if (ageProfile.ageBand !== '13_17' && ageProfile.ageBand !== '18_plus') done = false;
+      } catch {
+        // No unverified entry while offline or the age check is unavailable.
+        done = false;
+      }
       if (cancelled) return;
       setAccessRequired(gated);
       setOnboardingDone(done);

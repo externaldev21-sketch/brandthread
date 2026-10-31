@@ -4,6 +4,7 @@ import { ReplitConnectors } from "@replit/connectors-sdk";
 import { logger } from "./logger";
 import { deliveryAddressFor } from "./profileDelivery";
 import { isEmailSuppressed } from "./emailSuppression";
+import { mayEmailAfterAgeCheck } from "./underagePrivacy";
 
 const DEFAULT_FROM = "Brandthread <no-reply@brandthread.app>";
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
@@ -233,6 +234,12 @@ export async function sendBrandthreadEmail({
     return false;
   }
 
+  try {
+    if (!(await mayEmailAfterAgeCheck(recipient))) return false;
+  } catch {
+    logger.warn("Email age eligibility unavailable; delivery suppressed");
+    return false;
+  }
   const credentials = await resolveResendCredentials();
   if (credentials.mode === "none") {
     logger.warn({ subject }, "Brandthread email skipped because Resend is not configured");

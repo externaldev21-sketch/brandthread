@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { requireAuth } from "../middlewares/requireAuth";
 import { RATE_LIMIT_POLICIES, consumeRateLimitBucket, rateLimit } from "../middlewares/rateLimit";
 import { awardLoyaltyPointsOnce } from "./loyalty";
-import { sendWelcomeEmail } from "../lib/brandthreadEmail";
+import { eraseUnderageAccount, isUnderageEmailBlocked, UNDER_13_MESSAGE } from "../lib/underagePrivacy";
 import { recordSignInAndAlert } from "../lib/loginAlerts";
 import { isMailerConfigured, sendPasswordResetEmail } from "../lib/mailer";
 import {
@@ -216,6 +216,15 @@ router.post("/sync", requireAuth, validateRequest({ body: syncBodySchema }), asy
 
     const clerkUser = await clerkClient.users.getUser(clerkUserId);
     const email = getClerkEmailAddress(clerkUser);
+    for (const address of clerkUser.emailAddresses) {
+      if (await isUnderageEmailBlocked(address.emailAddress)) {
+        await eraseUnderageAccount(clerkUserId).catch(() => {
+          req.log?.error("Underage erasure pending retry");
+        });
+        res.status(403).json({ error: UNDER_13_MESSAGE, code: "AGE_UNDER_13" });
+        return;
+      }
+    }
     const clerkName =
       [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") ||
       email.split("@")[0];
@@ -316,24 +325,10 @@ router.post("/sync", requireAuth, validateRequest({ body: syncBodySchema }), asy
     }
     const { user, created, deletionCancelled } = synced;
     if (deletionCancelled) void resumeSubscriptionAfterRestore(clerkUserId, req.log);
-    if (created) {
-      void sendWelcomeEmail({
-        to: user.email,
-        name: user.displayName ?? user.name,
-        accountType: user.accountType === "buyer" || user.accountType === "seller"
-          ? user.accountType
-          : null,
-        idempotencyKey: `welcome/${clerkUserId}`,
-      }).then((sent) => {
-        if (!sent) req.log.warn({ clerkUserId }, "Welcome email delivery failed");
-      }).catch((err) => {
-        req.log.warn({ err, clerkUserId }, "Welcome email delivery failed");
-      });
-    }
     // Login alerts (Settings → Password and security): records this Clerk
     // session and emails the owner when it's a new sign-in. Off the
     // request path; never fails the sync.
-    void recordSignInAndAlert({
+    if (user.ageBand === "13_17" || user.ageBand === "18_plus") void recordSignInAndAlert({
       userId: clerkUserId,
       sessionId: getAuth(req).sessionId,
       email: user.email,
@@ -342,7 +337,9 @@ router.post("/sync", requireAuth, validateRequest({ body: syncBodySchema }), asy
     });
     res.status(created ? 201 : 200).json({ ...user, deletionCancelled });
     // New-device sign-in alert (lib/security/signInAlerts.ts); never delays or fails sync.
-    void noteSignIn(clerkUserId, getAuth(req).sessionId ?? null, req.log);
+    if (user.ageBand === "13_17" || user.ageBand === "18_plus") {
+      void noteSignIn(clerkUserId, getAuth(req).sessionId ?? null, req.log);
+    }
   } catch (err) {
     if ((err as any)?.statusCode === 410) {
       // A deleted profile whose login still owns another profile: the app

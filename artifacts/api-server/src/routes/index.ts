@@ -244,8 +244,10 @@ import geoPostalRouter from "./geo-postal";
 import appInstallsRouter from "./app-installs";
 import { killSwitchGate } from "../lib/killSwitches";
 import dropWaitlistPublicRouter from "./drop-waitlist-public";
+import { requireAgeAnswer } from "../middlewares/requireAgeAnswer";
 
 const router = Router();
+router.use(requireAgeAnswer);
 router.use(aiConsentGate);
 
 // Review and seller-reply text goes through the public content filter before

@@ -370,6 +370,9 @@ export async function sendPushToUser(
     const [recipient] = await db
       .select({
         accountType: users.accountType,
+        ageBand: users.ageBand,
+        underageBlockedAt: users.underageBlockedAt,
+        deletedAt: users.deletedAt,
         preferences: users.notificationPreferences,
         pushEnabled: users.pushEnabled,
         quietHoursStart: users.quietHoursStart,
@@ -383,7 +386,8 @@ export async function sendPushToUser(
 
     // Master switch: skip push entirely (the in-app feed row still exists —
     // that write happens in publishNotification() before this is called).
-    if (recipient?.pushEnabled === false) return false;
+    if (!recipient || !["13_17", "18_plus"].includes(recipient.ageBand ?? "")
+      || recipient.underageBlockedAt || recipient.deletedAt || recipient.pushEnabled === false) return false;
 
     // Guideline 4.5.4: promotional pushes need an explicit opt-in (default
     // OFF). Transactional pushes are never affected by this check.

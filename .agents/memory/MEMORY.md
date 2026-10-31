@@ -54,6 +54,7 @@
 - [Account-bound screen state](account-bound-screen-state.md) — Clerk can switch active sessions without unmounting routes; render guards and request generations must prevent prior-user data exposure.
 - [Clerk account switching](clerk-account-switching.md) — device accounts are real Clerk sessions; buyer/seller role belongs to the selected identity and is not an account-switch substitute.
 - [Account erasure boundary](account-erasure-boundary.md) — self-service deletion removes private/social data, anonymizes retained commerce, tombstones the subject, then deletes Clerk.
+- [Underage erasure policy](underage-erasure-policy.md) — under-13 means whole-login erasure, no restore window; only a 30-day email hash remains, subject to legal review.
 - [Contextual push permission](contextual-push-permission.md) — never request native push at launch/onboarding; ask once per user only after a real follow/save/order/inbound-message event.
 - [Referral reward boundary](referral-reward-boundary.md) — referral attribution rewards 500 points when the invitee joins; attribution and reward must commit atomically and remain retry-safe.
 - [Daily reward attestation](daily-reward-attestation.md) — daily Thread Cash requires native provider proof; timed pings and install IDs alone are not bot or permanent-device proof.

@@ -25,6 +25,7 @@ const h = vi.hoisted(() => {
   const clerk = {
     listeners: new Set<() => void>(),
     signedIn: false,
+    ageBand: null as string | null,
     existingEmails: new Set<string>(),
     missingFields: [] as string[],
     notify() { this.listeners.forEach((fn) => fn()); },
@@ -67,7 +68,7 @@ const h = vi.hoisted(() => {
   const rec = (name: string, value: unknown = {}) => async (...args: unknown[]) => { calls.push(name); (rec as any).last ??= {}; (rec as any).last[name] = args; return value; };
   const api = {
     auth: {
-      sync: vi.fn(async () => { calls.push('api.auth.sync'); return { clerkId: 'user_1' }; }),
+      sync: vi.fn(async () => { calls.push('api.auth.sync'); return { clerkId: 'user_1', ageBand: clerk.ageBand as '13_17' | '18_plus' | null }; }),
       checkUsername: vi.fn(async (u: string) => (u === 'taken' ? { available: false, error: 'Username is already taken.' } : { available: true })),
       updateProfile: vi.fn(async (body: any) => { calls.push('api.auth.updateProfile'); return { name: body.name, displayName: body.displayName, username: body.username, bio: '' }; }),
       uploadAvatar: vi.fn(async () => { calls.push('api.auth.uploadAvatar'); return { profileImageUrl: 'https://cdn/avatar.jpg' }; }),
@@ -75,7 +76,10 @@ const h = vi.hoisted(() => {
       completeOnboarding: vi.fn(rec('api.auth.completeOnboarding')),
     },
     referrals: { apply: vi.fn(rec('api.referrals.apply')) },
-    ageGate: { submit: vi.fn(rec('api.ageGate.submit')) },
+    ageGate: { submit: vi.fn(async (...args: unknown[]) => {
+      clerk.ageBand = '18_plus';
+      return rec('api.ageGate.submit')(...args);
+    }) },
     ai: { brandMemoryRebuild: vi.fn(async () => ({})) },
   };
   const storage = new Map<string, string>();
@@ -238,6 +242,7 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
     h.calls.length = 0;
     h.storage.clear();
     h.clerk.signedIn = false;
+    h.clerk.ageBand = null;
     h.clerk.existingEmails.clear();
     h.clerk.missingFields = [];
     h.signUp.status = 'missing_requirements';
@@ -284,7 +289,9 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
 
     const finish = h.calls.slice(h.calls.lastIndexOf('api.auth.sync'));
     expect(finish[0]).toBe('api.auth.sync');
-    expect(finish).toContain('api.ageGate.submit');
+    // Age is now accepted before the first profile step, not deferred to Finish.
+    expect(h.calls).toContain('api.ageGate.submit');
+    expect(h.calls.indexOf('api.ageGate.submit')).toBeLessThan(h.calls.indexOf('api.auth.updateProfile'));
     expect(finish).toContain('api.syncBuyerOnboarding:Womenswear');
     expect(finish.find((c) => c.startsWith('api.saveBuyerSurvey'))).toBe('api.saveBuyerSurvey:{"sizes":{"tops":"M"},"likedBrandIds":["s2"]}');
     expect(h.api.auth.updateProfile).toHaveBeenLastCalledWith(expect.objectContaining({ accountType: 'buyer', username: 'sam_lee', name: 'Sam Lee' }));
@@ -478,7 +485,7 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
       await render();
       expect(has('onboarding-code')).toBe(true);
       await enterCode('000000');
-      expect(h.calls).toEqual(['clerk.signUp.verifyEmailCode', 'clerk.signUp.finalize']);
+      expect(h.calls).toEqual(['clerk.signUp.verifyEmailCode', 'clerk.signUp.finalize', 'api.auth.sync', 'api.ageGate.submit']);
       expect(has('onboarding-username')).toBe(true);
     } finally {
       delete (h.signUp as { emailAddress?: string }).emailAddress;
@@ -490,14 +497,8 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
     const draft = { version: 10, stepId: 'CODE', authMethod: 'email', codeMode: 'signup', firstName: '', lastName: '', dobInput: '01/15/2000', savedAt: Date.now() };
     h.storage.set('onboarding_pending_draft', JSON.stringify({ ...draft, email: 'someone.else@example.com' }));
     await render();
-    await pickUsername();
-    await press('onboarding-photo-skip');
-    await press('onboarding-interest-skip');
-    await press('onboarding-brands-skip');
-    await press('onboarding-sizes-skip');
-    await press('onboarding-notifications-skip');
-    await press('account-type-buyer');
-    await press('onboarding-role-continue');
+    // An unrelated account's draft cannot authorize this account's age.
+    expect(has('onboarding-dob')).toBe(true);
     expect(h.api.ageGate.submit).not.toHaveBeenCalled();
 
     act(() => tree.unmount());
@@ -571,6 +572,7 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
 
   it('restores unacknowledged optional work after a restart rather than silently dropping it', async () => {
     h.clerk.signedIn = true;
+    h.clerk.ageBand = '18_plus';
     h.storage.set('onboarding_draft:user_1', JSON.stringify({
       version: 10, ownerId: 'user_1', step: 'ROLE',
       username: 'sam_lee',
@@ -593,7 +595,7 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
     expect(h.calls).toEqual([]);
     await type('onboarding-dob', '01152000');
     await press('onboarding-dob-continue');
-    expect(h.calls).toEqual(['clerk.sso:oauth_apple']);
+    expect(h.calls).toEqual(['clerk.sso:oauth_apple', 'api.auth.sync', 'api.ageGate.submit']);
     expect(has('onboarding-username')).toBe(true);
   });
 
@@ -644,6 +646,7 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
     await signUpWithEmail('back@example.com');
     expect(h.calls).toEqual([
       'clerk.signUp.create:back@example.com', 'clerk.signIn.sendCode', 'clerk.signIn.verifyCode', 'clerk.signIn.finalize',
+      'api.auth.sync', 'api.ageGate.submit',
     ]);
   });
 
@@ -654,7 +657,7 @@ describe('launch onboarding (real screen, mocked Clerk + API)', () => {
     expect(has('onboarding-details')).toBe(true);
     await type('onboarding-password', 'longenough1');
     await press('onboarding-details-continue');
-    expect(h.calls.slice(-2)).toEqual(['clerk.signUp.password', 'clerk.signUp.finalize']);
+    expect(h.calls.slice(-4)).toEqual(['clerk.signUp.password', 'clerk.signUp.finalize', 'api.auth.sync', 'api.ageGate.submit']);
     expect(has('onboarding-username')).toBe(true);
   });
 

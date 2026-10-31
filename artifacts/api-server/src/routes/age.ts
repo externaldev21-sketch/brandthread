@@ -6,14 +6,14 @@ import { z } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { validateRequest } from "../middlewares/validateRequest";
 import { ageBandFromDob, isAgeBand, type AgeBand } from "../lib/ageGate";
+import { eraseUnderageAccount, UNDER_13_MESSAGE } from "../lib/underagePrivacy";
+import { sendWelcomeEmail } from "../lib/brandthreadEmail";
 
 const router = Router();
 
 const ageBodySchema = z.object({
   dateOfBirth: z.string().trim(),
 }).passthrough();
-
-const UNDER_13_MESSAGE = "You must be at least 13 to use Brandthread.";
 
 /** Best-effort sign-out everywhere for an account that failed the age gate. */
 async function revokeAllSessions(clerkUserId: string, log?: { warn: (o: unknown, m: string) => void }) {
@@ -49,6 +49,9 @@ router.post("/age", requireAuth, validateRequest({ body: ageBodySchema }), async
   // Already answered: immutable (no self-upgrade or downgrade; only support changes it).
   if (isAgeBand(existing.ageBand)) {
     if (existing.ageBand === "under_13") {
+      await eraseUnderageAccount(clerkUserId).catch(() => {
+        req.log?.error("Underage erasure pending retry");
+      });
       res.status(403).json({ error: UNDER_13_MESSAGE, code: "AGE_UNDER_13" });
       return;
     }
@@ -87,8 +90,21 @@ router.post("/age", requireAuth, validateRequest({ body: ageBodySchema }), async
 
   if (band === "under_13") {
     await revokeAllSessions(clerkUserId, (req as any).log);
+    await eraseUnderageAccount(clerkUserId).catch(() => {
+      req.log?.error("Underage erasure pending retry");
+    });
     res.status(403).json({ error: UNDER_13_MESSAGE, code: "AGE_UNDER_13" });
     return;
+  }
+  // Welcome mail starts only after the server has accepted an eligible age.
+  const [recipient] = await db.select().from(users).where(eq(users.clerkId, clerkUserId)).limit(1);
+  if (recipient) {
+    void sendWelcomeEmail({
+      to: recipient.email,
+      name: recipient.displayName ?? recipient.name,
+      accountType: recipient.accountType === "buyer" || recipient.accountType === "seller" ? recipient.accountType : null,
+      idempotencyKey: `welcome/${clerkUserId}`,
+    }).catch(() => req.log?.warn("Welcome email delivery failed"));
   }
   res.json({ ageBand: band });
 });

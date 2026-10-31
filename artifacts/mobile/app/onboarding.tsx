@@ -26,7 +26,7 @@ import { useFeatureFlag } from '@/contexts/FeatureFlagContext';
 import { useApi } from '@/lib/api';
 import { ApiError } from '@/lib/networkNotice';
 import { rememberPendingConsent } from '@/lib/legalConsent';
-import { checkDobInput, setPendingDob, submitPendingAge, type AgeBand } from '@/lib/ageGate';
+import { checkDobInput, peekPendingDob, setPendingDob, submitPendingAge, type AgeBand } from '@/lib/ageGate';
 import { hydrateMyProfileFromAccount, setSellerFollowing, socialKeysForUser } from '@/services/socialService';
 import { DEFAULT_BUYER_PROFILE, saveBuyerProfileForUser } from '@/lib/buyerProfile';
 import { registerGrantedPushToken } from '@/lib/contextualPushPermission';
@@ -257,8 +257,19 @@ export default function OnboardingScreen() {
           const pending = await AsyncStorage.getItem(PENDING_USERNAME_KEY);
           if (pending) setUsername(pending);
         }
-      } catch {
-        setStep(FIRST_PROFILE_STEP);
+        const ageProfile = await api.auth.sync();
+        if (ageProfile.ageBand !== '13_17' && ageProfile.ageBand !== '18_plus') {
+          if (pending?.dobInput && pendingDraftBelongsTo(pending, user.primaryEmailAddress?.emailAddress)) {
+            await submitPendingAge(api);
+          } else {
+            setStep('BIRTHDAY');
+          }
+        } else {
+          setAgeBand(ageProfile.ageBand);
+        }
+      } catch (e) {
+        setStep('BIRTHDAY');
+        setError(apiErrorMessage(e, 'Enter your date of birth to continue.'));
       } finally {
         setReady(true);
       }
@@ -332,10 +343,26 @@ export default function OnboardingScreen() {
   const onSignedIn = useCallback(() => {
     setBusy(null);
     void AsyncStorage.multiSet([[ONBOARDING_KEY, 'false']]).catch(() => {});
-    // An existing account that already finished onboarding is routed out of
-    // here by AuthGate (server profile); a new one continues.
-    go(FIRST_PROFILE_STEP);
-  }, [go]);
+    // Answer age before profile setup or any other app API, including after
+    // OAuth "login" creates a previously unknown Clerk identity.
+    void (async () => {
+      try {
+        const profile = await api.auth.sync();
+        if (profile.ageBand === '13_17' || profile.ageBand === '18_plus') {
+          setAgeBand(profile.ageBand);
+        } else if (peekPendingDob()) {
+          await submitPendingAge(api);
+        } else {
+          go('BIRTHDAY');
+          return;
+        }
+        go(FIRST_PROFILE_STEP);
+      } catch (e) {
+        go('BIRTHDAY');
+        setError(apiErrorMessage(e, 'Enter your date of birth to continue.'));
+      }
+    })();
+  }, [api, go]);
 
   // ── Welcome / birthday ───────────────────────────────────────────────────
   function chooseMethod(method: AuthMethod) {
@@ -355,6 +382,26 @@ export default function OnboardingScreen() {
   }
 
   function continueFromBirthday() {
+    if (isSignedIn) {
+      // Already-created OAuth/email accounts must send even an under-13
+      // answer to the server so it erases the identity, not just hides it.
+      const parts = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dob);
+      if (!parts) { setError('Enter your date of birth.'); return; }
+      setBusy('email');
+      void (async () => {
+        try {
+          await api.auth.sync();
+          await api.ageGate.submit(`${parts[3]}-${parts[1]}-${parts[2]}`);
+          const check = checkDobInput(dob);
+          if (check.ok) setAgeBand(check.band);
+          setPendingDob(null);
+          go(FIRST_PROFILE_STEP);
+        } catch (e) {
+          setError(apiErrorMessage(e, 'We couldn’t verify your age. Please try again.'));
+        } finally { setBusy(null); }
+      })();
+      return;
+    }
     const check = checkDobInput(dob);
     if (!check.ok) { setError(check.error); setPendingDob(null); return; }
     setPendingDob(check.dob);
@@ -752,7 +799,7 @@ export default function OnboardingScreen() {
         />
       );
     case 'BIRTHDAY':
-      return <BirthdayScreen value={dob} onChange={(v) => { setDob(v); setError(''); }} error={error} onBack={() => go('WELCOME')} onContinue={continueFromBirthday} busy={busy === 'apple' || busy === 'google'} />;
+      return <BirthdayScreen value={dob} onChange={(v) => { setDob(v); setError(''); }} error={error} onBack={() => go('WELCOME')} onContinue={continueFromBirthday} busy={busy === 'apple' || busy === 'google' || busy === 'email'} />;
     case 'EMAIL':
       return <EmailScreen value={email} onChange={(v) => { setEmail(v); setError(''); }} error={error} onBack={() => go('BIRTHDAY')} onContinue={() => { void continueFromEmail(); }} busy={isBusy('email')} />;
     case 'CODE':

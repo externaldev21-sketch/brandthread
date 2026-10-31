@@ -12,6 +12,7 @@
  */
 import { Resend } from "resend";
 import { deliveryAddressFor } from "./profileDelivery";
+import { mayEmailAfterAgeCheck } from "./underagePrivacy";
 import { logger } from "./logger";
 import { renderBrandthreadEmail } from "./brandthreadEmail";
 
@@ -178,6 +179,13 @@ export async function sendRawEmail(options: {
   replyTo?: string | null;
   headers?: Record<string, string>;
 }): Promise<RawEmailResult> {
+  try {
+    if (!(await mayEmailAfterAgeCheck(options.to))) {
+      return { ok: false, error: "Recipient has not passed the age check", retryable: false };
+    }
+  } catch {
+    return { ok: false, error: "Age eligibility unavailable", retryable: true };
+  }
   const client = resendClient();
   if (!client) return { ok: false, error: "RESEND_API_KEY is not set", retryable: false };
   const from = options.fromName ? `${options.fromName} <${mailFromAddress()}>` : fromAddress();

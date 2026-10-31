@@ -16,6 +16,7 @@
 import { Resend } from "resend";
 import { logger } from "../logger";
 import type { RawEmailResult } from "../mailer";
+import { mayEmailAfterAgeCheck } from "../underagePrivacy";
 
 let cachedClient: Resend | null = null;
 let cachedKey: string | undefined;
@@ -73,6 +74,13 @@ export async function sendMarketingEmail(options: {
   replyTo?: string | null;
   headers?: Record<string, string>;
 }): Promise<RawEmailResult> {
+  try {
+    if (!(await mayEmailAfterAgeCheck(options.to))) {
+      return { ok: false, error: "Recipient has not passed the age check", retryable: false };
+    }
+  } catch {
+    return { ok: false, error: "Age eligibility unavailable", retryable: true };
+  }
   const from = marketingFromHeader(options.fromName);
   const resend = client();
   if (!from || !resend) return { ok: false, error: "MARKETING_MAIL_FROM is not set", retryable: false };

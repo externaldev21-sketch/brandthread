@@ -11,6 +11,7 @@ import {
 import { cancelSubscriptionAtPurge, getDeletionSubscription } from "../lib/accountDeletionBilling";
 import { scheduleJob } from "./runner";
 import { isLoginWithLiveSiblings, loginFor, markProfileDeleted, activeSiblingIds } from "../lib/accountProfiles";
+import { runUnderagePurge } from "../lib/underagePrivacy";
 
 const INTERVAL_MS = 60 * 60 * 1000;
 const BATCH_SIZE = 25;
@@ -108,5 +109,6 @@ async function releaseOrphanedLogin(profileClerkId: string): Promise<void> {
 }
 
 export function startAccountPurgeJob(): void {
+  scheduleJob("underagePurge", () => runUnderagePurge(), { intervalMs: INTERVAL_MS, initialDelayMs: 10_000 });
   scheduleJob("accountPurge", () => runAccountPurge(), { intervalMs: INTERVAL_MS, initialDelayMs: 60_000 });
 }

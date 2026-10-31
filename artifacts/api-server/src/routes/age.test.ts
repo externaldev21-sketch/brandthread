@@ -8,8 +8,21 @@ const h = vi.hoisted(() => ({
   userExists: true,
   setPayloads: [] as Array<Record<string, unknown>>,
   revoked: [] as string[],
+  erased: [] as string[],
+  welcomes: [] as unknown[],
+  eraseFails: false,
 }));
 
+vi.mock("../lib/underagePrivacy", () => ({
+  UNDER_13_MESSAGE: "You must be at least 13 to use Brandthread.",
+  eraseUnderageAccount: async (id: string) => {
+    h.erased.push(id);
+    if (h.eraseFails) throw new Error("provider unavailable");
+  },
+}));
+vi.mock("../lib/brandthreadEmail", () => ({
+  sendWelcomeEmail: async (options: unknown) => { h.welcomes.push(options); return true; },
+}));
 vi.mock("../middlewares/requireAuth", () => ({
   requireAuth: (req: any, _res: unknown, next: () => void) => {
     req.clerkUserId = "user_1";
@@ -75,6 +88,9 @@ beforeEach(() => {
   h.userExists = true;
   h.setPayloads = [];
   h.revoked = [];
+  h.erased = [];
+  h.welcomes = [];
+  h.eraseFails = false;
 });
 
 async function post(dateOfBirth: unknown) {
@@ -103,13 +119,14 @@ describe("POST /api/auth/age", () => {
     expect(Object.keys(payload).sort()).toEqual(["ageBand", "ageVerifiedAt", "updatedAt"]);
     expect(JSON.stringify(payload)).not.toContain(dob);
     expect(JSON.stringify(payload).toLowerCase()).not.toMatch(/dob|birth/);
+    expect(h.welcomes).toHaveLength(1);
   });
 
   it("returns 13_17 for a 15 year old", async () => {
     expect((await post(yearsAgo(15))).body).toEqual({ ageBand: "13_17" });
   });
 
-  it("blocks under 13: 403 AGE_UNDER_13, flags the account, revokes sessions, stores no DOB", async () => {
+  it("blocks under 13, revokes sessions and purges without a grace period or welcome", async () => {
     const dob = yearsAgo(10);
     const r = await post(dob);
     expect(r.status).toBe(403);
@@ -119,13 +136,22 @@ describe("POST /api/auth/age", () => {
     expect(payload.underageBlockedAt).toBeInstanceOf(Date);
     expect(JSON.stringify(payload)).not.toContain(dob);
     expect(h.revoked).toEqual(["s1", "s2"]);
+    expect(h.erased).toEqual(["user_1"]);
+    expect(h.welcomes).toHaveLength(0);
     // Re-trying with an adult DOB cannot undo the block.
     const retry = await post(yearsAgo(30));
     expect(retry.status).toBe(403);
     expect(retry.body.code).toBe("AGE_UNDER_13");
     expect(h.setPayloads).toHaveLength(1);
+    expect(h.erased).toHaveLength(2);
   });
 
+  it("keeps the account blocked while provider erasure awaits the retry job", async () => {
+    h.eraseFails = true;
+    expect((await post(yearsAgo(10))).body.code).toBe("AGE_UNDER_13");
+    expect(h.stored).toBe("under_13");
+    expect(h.welcomes).toHaveLength(0);
+  });
   it("is immutable: no self-upgrade to a higher band", async () => {
     h.stored = "13_17";
     const r = await post(yearsAgo(40));
