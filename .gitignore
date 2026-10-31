@@ -69,3 +69,6 @@ artifacts/mobile/.web-async-routes
 
 # Database dumps
 backups/
+
+# Local validation evidence and generated outputs
+/generated-artifacts/
