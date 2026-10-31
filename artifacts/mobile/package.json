@@ -49,7 +49,7 @@
     "walkthrough:design-studio": "node scripts/design-studio/procreate-walkthrough.mjs",
     "serve": "node server/serve.js",
     "test": "vitest run",
-    "test:native-install": "node --test tests/install-native-dependencies.test.cjs tests/install-native-dependencies.integration.test.cjs",
+    "test:native-install": "node --test tests/install-native-dependencies.test.cjs tests/install-native-dependencies.integration.test.cjs tests/release-gate-native-install.test.cjs",
     "test:navigation:web": "node tests/navigation-scene-isolation.web.mjs",
     "test:feed-video:web": "node tests/feed-video-plays.web.mjs",
     "test:comments-dom-nesting:web": "node tests/comments-no-dom-nesting.web.mjs",

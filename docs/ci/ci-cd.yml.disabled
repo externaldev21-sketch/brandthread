@@ -24,7 +24,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 10.26.1
 
       - name: Install Node.js
         uses: actions/setup-node@v4
@@ -34,6 +34,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Verify native install lifecycle and release blocking
+        run: pnpm --filter @workspace/mobile run test:native-install
 
       - name: Verify mobile app identity
         run: pnpm --filter @workspace/mobile run verify:app-identity
@@ -86,7 +89,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 10.26.1
 
       - name: Install Node.js
         uses: actions/setup-node@v4

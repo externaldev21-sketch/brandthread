@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Release gate: crash-free sessions must be at least 99.8% before a release
+ * Release gate: native install lifecycle checks must pass, then crash-free
+ * sessions must be at least 99.8% before a release
  * goes further. Used for the staged rollout 10% → 50% → 100%.
  *
  *   pnpm run release:gate -- --release "com.brandthread.mobile@1.0.0+42"
@@ -17,7 +18,8 @@
  *
  * Reads SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT (the same variables
  * the source-map upload uses) plus SENTRY_PROJECT_ID, the numeric project ID
- * the sessions API needs. Without them it does nothing and says so.
+ * the sessions API needs. Without them only the local native checks run;
+ * rollout advancement stays blocked.
  *
  * Exit codes: 0 passed, 1 failed (stop or roll back), 2 not enough data yet
  * or Sentry not set up (wait; do not advance).
@@ -110,6 +112,12 @@ async function fetchSessionTotals(options, env = process.env, fetchImpl = fetch)
 async function main() {
   const { options, errors } = parseArgs(process.argv.slice(2));
   if (errors.length) fail(['Release gate: fix these and try again.', ...errors]);
+
+  console.log('Release gate: checking native package installation before rollout checks.');
+  const nativeStatus = run('pnpm', ['--filter', '@workspace/mobile', 'run', 'test:native-install']);
+  if (nativeStatus !== 0) {
+    fail([`Release gate: native install checks failed (exit ${nativeStatus}). Do not advance the rollout.`]);
+  }
 
   if (!sentryUploadConfigured()) {
     console.log([

@@ -7,6 +7,7 @@
 | `typecheck` | `pnpm run typecheck` (shared libs, API server, mobile, portals, scripts) | Yes |
 | `api-tests` | `pnpm --filter @workspace/api-server run test` against a throwaway Postgres 16 service container (`TEST_DATABASE_URL`) | Yes |
 | `mobile-tests` | `pnpm --filter @workspace/mobile run test` | No. `continue-on-error` until the existing failures below are fixed |
+| `Native install lifecycle` (separate `mobile-native-install.yml` workflow) | `pnpm --filter @workspace/mobile run test:native-install` using pnpm 10.26.1 | Yes. Blocking independently of `mobile-tests`; see [native install check](../ci/native-install.md) |
 
 ## Baseline measured on dev @ `631b424`
 
