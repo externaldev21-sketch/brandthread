@@ -133,3 +133,4 @@
 - [Skia native installation](skia-native-install-lifecycle.md) — EAS iOS post-install runs after CocoaPods; prepare and verify native frameworks during package installation.
 - [Buyer guarantee approval](buyer-guarantee-approval.md) — broad Brandthread-backed buyer guarantees require owner approval; existing marketing copy is not approval to change money logic.
 - [Live auction launch safety](live-auction-payment-policy.md) — keep auctions off until automatic payment, checkout fallback, runner-up offers and unpaid-win blocking are verified.
+- [Failed-drop manufacturing risk](failed-drop-manufacturing-risk.md) — preserve buyer refunds; failed production losses belong to the seller, but debt is not guaranteed cash recovery.

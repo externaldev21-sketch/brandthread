@@ -318,7 +318,8 @@ export async function requestOrderRelease(
     const [order] = rows<{
       id: string; owner_id: string; drop_id: string | null; charge_model: string | null;
       funds_state: string | null; tracking_number: string | null;
-      deliver_by: Date | null; delivered_at: Date | null; payout_release_at: Date | null; dispute_paused_at: Date | null;
+      deliver_by: Date | string | null; delivered_at: Date | string | null;
+      payout_release_at: Date | string | null; dispute_paused_at: Date | string | null;
     }>(await tx.execute(sql`
       SELECT id, owner_id, drop_id, charge_model, funds_state, tracking_number,
              deliver_by, delivered_at, payout_release_at, dispute_paused_at
@@ -344,8 +345,13 @@ export async function requestOrderRelease(
     // tracking. Drop orders without a deadline keep the old tracking release.
     if (payoutHoldApplies({ deliverBy: order.deliver_by })) {
       const reached = payoutTimeReached({
-        deliverBy: order.deliver_by, deliveredAt: order.delivered_at,
-        payoutReleaseAt: order.payout_release_at, disputePausedAt: order.dispute_paused_at,
+        // Raw execute() timestamps bypass Drizzle's column Date mapper and
+        // arrive as strings. Comparing an ISO string to epoch milliseconds
+        // always failed, leaving delivered held orders unreleasable.
+        deliverBy: order.deliver_by ? new Date(order.deliver_by) : null,
+        deliveredAt: order.delivered_at ? new Date(order.delivered_at) : null,
+        payoutReleaseAt: order.payout_release_at ? new Date(order.payout_release_at) : null,
+        disputePausedAt: order.dispute_paused_at ? new Date(order.dispute_paused_at) : null,
       }, now);
       if (!reached || await hasOpenReturn(tx, orderId)) return { status: "awaiting_delivery" } as const;
     }

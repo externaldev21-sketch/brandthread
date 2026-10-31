@@ -108,9 +108,11 @@ describe("failed preorder shortfalls become collectable seller debt", () => {
     const { order: next } = await pay({ sellerId: f.seller, buyerId: await seedBuyer("next"),
       chargeModel: "held", dropId: nextDrop.id, items: [{ ...nextProduct, quantity: 1 }] });
     await setTracking(next.id);
-    await recordDelivery({ orderId: next.id, source: "buyer" });
+    expect(await recordDelivery({ orderId: next.id, source: "buyer" })).toMatchObject({ allDelivered: true });
+    const delivered = await reloadOrder(next.id);
+    expect(delivered.payoutReleaseAt).not.toBeNull();
     const beforeTransfer = fake.state.transfers.length;
-    const released = await releaseOrderFunds(next.id, "sweeper", { now: new Date(Date.now() + 4 * 86_400_000) });
+    const released = await releaseOrderFunds(next.id, "sweeper", { now: new Date(delivered.payoutReleaseAt!.getTime() + 1) });
     expect(released, JSON.stringify(released)).toMatchObject({ execution: { state: "paid" } });
     expect(released.execution?.amountCents).toBe(next.sellerNetCents - debt.amountCents);
     expect(fake.state.transfers).toHaveLength(beforeTransfer + 1);
