@@ -35,7 +35,7 @@ These Manufacturer Terms apply when you create a manufacturer profile on Brandth
 
 - Every order with a seller you met or worked with on Brandthread must be priced and paid through a Brandthread order card.
 - You must not ask for, accept or suggest payment outside Brandthread for those orders, including bank or wire transfer, T/T, PayPal, Wise, Zelle, Cash App, Venmo, Western Union, Alipay, WeChat Pay, crypto or cash.
-- Orders paid outside Brandthread aren't protected: no payment protection, dispute help or order tracking.
+- Brandthread cannot provide payment review, dispute help or order tracking for orders paid outside Brandthread.
 - Before a seller's first paid order with you, Brandthread hides email addresses, phone numbers, messaging app IDs, website links and payment details in messages and on your profile. These rules apply to sellers too.
 
 ## Non-circumvention

@@ -33,11 +33,37 @@ export function normalizePhoneNumber(raw: string): string {
 }
 
 /**
+ * Clerk's Expo/React clients expose their loaded environment through this
+ * internal getter (also used by Expo's own resource cache). Keep the SDK
+ * boundary here; missing settings must never advertise unsupported phone OTP.
+ */
+export function phoneSignInEnabled(clerk: unknown): boolean {
+  const client = clerk as {
+    __internal_environment?: {
+      userSettings?: { attributes?: { phone_number?: {
+        enabled?: boolean; used_for_first_factor?: boolean; first_factors?: string[];
+      } } };
+    };
+  } | null | undefined;
+  const phone = client?.__internal_environment?.userSettings?.attributes?.phone_number;
+  return phone?.enabled === true && phone.used_for_first_factor === true &&
+    phone.first_factors?.includes('phone_code') === true;
+}
+
+/** Never reveal phone formatting/digit groups or the full local part of a short email. */
+export function maskSignInIdentifier(raw: string): string {
+  const identifier = raw.trim();
+  const at = identifier.indexOf('@');
+  if (at > 0) return `${identifier[0]}***${identifier.slice(at)}`;
+  const digits = identifier.replace(/\D/g, '');
+  return digits.length >= 2 ? `•••• •• ${digits.slice(-2)}` : '•••• ••';
+}
+
+/**
  * Best-effort detection that a Clerk error means "phone sign-in isn't
  * enabled for this instance" rather than a real per-attempt failure (bad
- * number, rate limit, network). Clerk is external and gives this app no
- * direct capability-check API, so this is a heuristic over the error
- * shape — verify against the real Clerk instance once phone is configured.
+ * number, rate limit, network). This is a heuristic over the error
+ * shape, as a safety net if the instance configuration changes mid-attempt.
  */
 export function isPhoneStrategyUnsupportedError(err: { code?: string; message?: string; longMessage?: string } | null | undefined): boolean {
   if (!err) return false;

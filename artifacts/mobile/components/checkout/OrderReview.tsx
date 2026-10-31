@@ -5,8 +5,8 @@
  * ("Free shipping · Arrives Oct 16–20"; a radio list only when a store
  * offers 2+ ways to ship), the Contact / Ship to rows (name above the full
  * one-line address; each opens a sheet), Payment, the price breakdown ending
- * in the Total, and one legal line under Pay: "Protected by Buyer
- * Protection · Returns Policy". The page (app/buyer-checkout.tsx) keeps all
+ * in the Total, and one legal line under Pay: "Secure checkout · Returns
+ * Policy". The page (app/buyer-checkout.tsx) keeps all
  * the payment logic; these only draw it.
  */
 import React, { useMemo, useState } from 'react';
@@ -19,7 +19,6 @@ import type { CheckoutDisplayTotals } from '@/lib/checkoutReadiness';
 import type { CheckoutAddress, CheckoutSession } from '@/services/cartTypes';
 import { FONT, FS, SP } from '@/lib/theme';
 import { TABULAR_NUMS } from '@/constants/typography';
-import { GUARANTEE_DAYS } from '@/lib/deliveryGuarantee';
 import { LEGAL_DOCUMENTS } from '@/content/legal';
 import { buyerProtectionLines } from '@/content/buyerProtection';
 import { addressOneLine } from '@/lib/addressFormat';
@@ -287,11 +286,9 @@ export function ReviewTotals({
 // ─── Legal line ───────────────────────────────────────────────────────────────
 
 /**
- * One line under Pay: "Protected by Buyer Protection · Returns Policy".
- * Buyer Protection opens a short sheet (the Buyer Protection Policy): the
- * Terms' purchase protection, quoted verbatim, and the delivery guarantee
- * (refunded automatically if not delivered within 15 days, 60 for
- * pre-orders).
+ * One line under Pay: "Secure checkout · Returns Policy".
+ * Secure checkout opens the shared payment/support disclosures, including
+ * held-funds information only for preorders and drops.
  */
 export function ReviewLegal({ preorder }: { preorder: boolean }) {
   const ck = useCheckoutColors();
@@ -301,8 +298,7 @@ export function ReviewLegal({ preorder }: { preorder: boolean }) {
   return (
     <>
       <Text style={s.legal} numberOfLines={1} testID="order-review-legal">
-        Protected by{' '}
-        <Text style={s.link} onPress={() => setOpen(true)} accessibilityRole="link" testID="order-review-buyer-protection">Buyer Protection</Text>
+        <Text style={s.link} onPress={() => setOpen(true)} accessibilityRole="link" testID="order-review-buyer-protection">Secure checkout</Text>
         {' · '}
         <Text style={s.link} onPress={() => router.push(LEGAL_DOCUMENTS['refund-policy'].route as never)} accessibilityRole="link">Returns Policy</Text>
       </Text>
@@ -318,10 +314,7 @@ function BuyerProtectionSheet({ visible, preorder, onClose }: { visible: boolean
   return (
     <BottomSheet visible={visible} onClose={onClose} testID="buyer-protection-sheet">
       <View style={s.sheetBody}>
-        <Text style={s.sheetTitle} accessibilityRole="header">Buyer Protection Policy</Text>
-        <Text style={s.sheetText}>
-          Not delivered within {GUARANTEE_DAYS.regular} days{preorder ? ` (${GUARANTEE_DAYS.preorder} for pre-orders)` : ''}? You’re refunded automatically.
-        </Text>
+        <Text style={s.sheetTitle} accessibilityRole="header">Secure checkout</Text>
         {buyerProtectionLines({ preorder }).map(text => <Text key={text} style={s.sheetText}>{text}</Text>)}
         <Text
           style={[s.sheetText, s.link]}

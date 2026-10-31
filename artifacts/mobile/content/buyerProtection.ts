@@ -1,25 +1,13 @@
-/**
- * Buyer protection copy — no new wording. The heading is the app's
- * "Purchase protection · Brandthread protected" label (shown by
- * BuyerProtectionNote on product detail, checkout and order detail), and the
- * body is quoted verbatim from the Terms of Service in content/legal.ts, the
- * single legal source of truth.
- */
-import { LEGAL_DOCUMENTS } from './legal';
+/** Checkout information shared by product, checkout, order and preview surfaces. */
+export const BUYER_PROTECTION_TITLE = 'Secure checkout';
 
-export const BUYER_PROTECTION_TITLE = 'Purchase protection';
-export const BUYER_PROTECTION_STATUS = 'Brandthread protected';
-
-function termsBullet(sectionTitle: string, match: string): string | null {
-  const section = LEGAL_DOCUMENTS.terms.sections.find((candidate) => candidate.title === sectionTitle);
-  const bullet = section?.bullets?.find((text) => text.includes(match)) ?? null;
-  // Never surface an unresolved [OWNER/COUNSEL: …] drafting placeholder to buyers.
-  return bullet && !bullet.includes('[') ? bullet : null;
-}
-
-/** The Terms lines the buyer protection note quotes. */
+/** Explicit copy: legal sentence edits must not silently remove this information. */
 export function buyerProtectionLines({ preorder = false }: { preorder?: boolean } = {}): string[] {
-  const lines = [termsBullet('Buying on Brandthread', 'return, exchange, cancellation')];
-  if (preorder) lines.push(termsBullet('Preorders and drops', 'held by Brandthread'));
-  return lines.filter((line): line is string => !!line);
+  const lines = [
+    'You pay through Brandthread, and your card details go to Stripe, never the seller.',
+    "Returns and cancellations follow the seller's policy, shown on their store.",
+    "If you and the seller can't sort out a problem, Brandthread support will review it.",
+  ];
+  if (preorder) lines.push("Your payment is held until the seller ships. If the drop is cancelled or doesn't ship by its deadline, you're refunded automatically.");
+  return lines;
 }

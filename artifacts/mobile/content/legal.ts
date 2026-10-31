@@ -148,7 +148,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocId, LegalDocumentContent> = {
     title: 'Refund Policy',
     eyebrow: 'Legal · Buying',
     summary:
-      'How cancellations, returns and refunds work on Brandthread, including purchase protection, preorders and drops, and payment disputes.',
+      'How cancellations, returns and refunds work on Brandthread, including payments and support, preorders and drops, and payment disputes.',
     metaDescription:
       'Brandthread’s refund policy: cancelling orders, requesting returns, automatic refunds for failed drops, and payment disputes.',
     reviewNotice: DRAFT_NOTICE,

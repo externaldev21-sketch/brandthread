@@ -13,6 +13,20 @@ const screen = readFileSync(resolve(import.meta.dirname, '../app/sign-in.tsx'), 
  * wires Clerk's real emailCode/phoneCode strategies rather than a stub.
  */
 describe('sign-in OTP wiring', () => {
+  it('reads phone capability from the loaded Clerk environment before offering phone', () => {
+    expect(screen).toContain('useState(() => phoneSignInEnabled(clerk))');
+    expect(screen).toContain('clerk.addListener(refresh)');
+    expect(screen).not.toContain('useState(true)');
+    expect(screen).toContain("phoneSupported ? 'Email or phone number' : 'Email address'");
+    expect(screen).toContain("const maskedIdentifier = maskSignInIdentifier(identifier)");
+  });
+  it('uses shopper-neutral email placeholders on sign-in and reset', () => {
+    const forgot = readFileSync(resolve(import.meta.dirname, '../app/forgot-password.tsx'), 'utf8');
+    for (const source of [screen, forgot]) {
+      expect(source).toContain('you@example.com');
+      expect(source).not.toContain('you@yourbrand.com');
+    }
+  });
   it('sends a real Clerk email or phone code depending on the identifier', () => {
     expect(screen).toContain('signIn.emailCode.sendCode({ emailAddress: identifier.trim().toLowerCase() })');
     expect(screen).toContain('signIn.phoneCode.sendCode({ phoneNumber: normalizePhoneNumber(identifier) })');

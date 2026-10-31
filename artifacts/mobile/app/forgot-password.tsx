@@ -141,7 +141,7 @@ export default function ForgotPasswordScreen() {
                 <Text style={s.label}>Email address</Text>
                 <TextInput accessibilityLabel="Email"
                   style={s.input}
-                  placeholder="you@yourbrand.com"
+              placeholder="you@example.com"
                    placeholderTextColor={theme.subtle}
                   value={email}
                   onChangeText={t => { setEmail(t); setError(''); }}

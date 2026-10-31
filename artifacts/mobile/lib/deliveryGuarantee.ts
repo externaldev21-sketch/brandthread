@@ -59,10 +59,10 @@ export function formatCalendarDate(value: string | null | undefined, opts: DateF
   return formatLocalDate(value, opts);
 }
 
-/** The quiet buyer line. Null when the order has no guarantee (pre-guarantee orders). */
+/** A delivery deadline is information, not a blanket money-back promise. */
 export function guaranteeLine(deliverBy: string | null | undefined, opts: DateFormatOptions = {}): string | null {
   const date = formatLocalDate(deliverBy, opts);
-  return date ? `Guaranteed delivery by ${date} or automatic refund` : null;
+  return date ? `Delivery deadline: ${date}. Contact the seller about delays.` : null;
 }
 
 /** Seller banner copy for an order with unshipped items. */
@@ -311,8 +311,7 @@ export function unshippedItems<T extends { trackingNumber?: string | null; refun
 /** Days a paid item has to arrive before it is refunded automatically. */
 export const GUARANTEE_DAYS = { regular: 15, preorder: 60 } as const;
 
-/** The product page promise: "Delivered in 15 days or your money back". */
+/** Product page payment information; do not promise a general refund guarantee. */
 export function deliveryPromiseLine(isPreOrder: boolean): string {
-  const days = isPreOrder ? GUARANTEE_DAYS.preorder : GUARANTEE_DAYS.regular;
-  return `Delivered in ${days} days or your money back`;
+  return isPreOrder ? 'Preorder payment held until shipping' : 'Pay securely through Brandthread';
 }

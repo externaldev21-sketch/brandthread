@@ -41,7 +41,7 @@ export function LiveBuyerAgreementSheet({ visible, onAgree, onGoBack }: {
   const rows: React.ReactNode[] = [
     'Buy now takes you straight to checkout for that item',
     'Keep a valid payment method on file so your orders go through',
-    'Purchase protection covers orders that don’t arrive as described',
+    "If you and the seller can't sort out a problem, Brandthread support will review it.",
     <Text key="terms">
       You agree to our{' '}
       <Text style={link} onPress={() => router.push('/community-guidelines' as never)}>community guidelines</Text>

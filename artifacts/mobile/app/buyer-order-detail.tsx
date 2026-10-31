@@ -1573,7 +1573,7 @@ export default function BuyerOrderDetailScreen() {
                 <Text style={{ fontSize: FS.lg, fontFamily: FONT.bold, color: theme.text }}>Did it arrive?</Text>
               </View>
               <Text style={{ fontSize: FS.sm, fontFamily: FONT.regular, color: theme.muted, textAlign: 'center', lineHeight: 18, marginBottom: SP.lg }}>
-                Confirming marks this order as delivered and ends the delivery guarantee, so you will no longer be refunded automatically if it is late. Only confirm once it is in your hands.
+                Confirming marks this order as delivered and ends eligibility for automatic late-delivery refunds for this order. Only confirm once it is in your hands.
               </Text>
               <View style={{ flexDirection: 'row', gap: SP.sm }}>
                 <SecondaryButton label="Not yet" onPress={() => setShowReceiptSheet(false)} style={{ flex: 1 }} />

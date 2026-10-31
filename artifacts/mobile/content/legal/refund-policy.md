@@ -16,7 +16,7 @@ Version: 2026-09-23
 This policy explains how cancellations, returns and refunds work when you buy on Brandthread. It is part of our [Terms of Service](/terms). Sellers, not Brandthread, are the sellers of the products in their stores, so each seller’s own return and cancellation policy, shown on their store, applies in addition to this policy and to your legal rights.
 [LAWYER REVIEW] Confirm this policy is incorporated into the Terms by reference and that consumer-law rights for each launch region are preserved.
 
-## Purchase protection
+## Payments and support
 
 - Every checkout on Brandthread is paid through Brandthread. Keep your conversation and payment on Brandthread so we can help if something goes wrong.
 - If an order doesn’t arrive, isn’t as described, or a seller can’t ship it, contact the seller first from your order. If you can’t resolve it, contact Brandthread support and we’ll review it.

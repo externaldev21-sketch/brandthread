@@ -8,27 +8,22 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { BUYER_PROTECTION_STATUS, BUYER_PROTECTION_TITLE, buyerProtectionLines } from '@/content/buyerProtection';
-import { LEGAL_DOCUMENTS } from '@/content/legal';
+import { BUYER_PROTECTION_TITLE, buyerProtectionLines } from '@/content/buyerProtection';
 import { computeProfileLayout, PROFILE_GRID_GAP, PROFILE_WEB_COLUMN } from '@/components/profile/profileGeometry';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
 describe('buyer protection shown wherever a buyer commits money', () => {
-  it('quotes the Terms verbatim (no new copy) and never shows a drafting placeholder', () => {
-    const buying = LEGAL_DOCUMENTS.terms.sections.find((section) => section.title === 'Buying on Brandthread')!;
+  it('uses explicit checkout information without a protection status', () => {
     const [line] = buyerProtectionLines();
-    expect(buying.bullets).toContain(line);
+    expect(line).toBe('You pay through Brandthread, and your card details go to Stripe, never the seller.');
     const preorderLines = buyerProtectionLines({ preorder: true });
-    expect(preorderLines).toHaveLength(2);
+    expect(preorderLines).toHaveLength(4);
     for (const text of preorderLines) expect(text).not.toContain('[');
-    // The heading is the purchase protection label, rendered by the shared note.
-    expect(BUYER_PROTECTION_TITLE).toBe('Purchase protection');
-    expect(BUYER_PROTECTION_STATUS).toBe('Brandthread protected');
+    expect(BUYER_PROTECTION_TITLE).toBe('Secure checkout');
     const note = read('components/BuyerProtectionNote.tsx');
-    expect(note).toContain('{BUYER_PROTECTION_TITLE} · {BUYER_PROTECTION_STATUS}');
+    expect(note).not.toContain('BUYER_PROTECTION_STATUS');
     expect(note).toContain('>{BUYER_PROTECTION_TITLE}</Text>');
-    expect(note).toContain('>{BUYER_PROTECTION_STATUS}</Text>');
     // The unlinked buyer-settings "payments" section that also showed this
     // label (next to fake "1 saved" / "On" values) was removed.
     expect(read('app/buyer-settings-detail.tsx')).not.toContain(BUYER_PROTECTION_TITLE);
@@ -40,8 +35,10 @@ describe('buyer protection shown wherever a buyer commits money', () => {
       expect(source, file).toContain("import { BuyerProtectionNote } from '@/components/BuyerProtectionNote';");
       expect(source, file).toContain('<BuyerProtectionNote');
     }
-    // Checkout carries it in GOAT's legal line (Buyer Protection Policy link + the delivery guarantee).
-    expect(read('components/checkout/OrderReview.tsx')).toContain('Buyer Protection Policy');
+    const checkout = read('components/checkout/OrderReview.tsx');
+    expect(checkout).toContain('Secure checkout');
+    expect(checkout).toContain('buyerProtectionLines({ preorder })');
+    expect(checkout).not.toContain('>Buyer Protection Policy<');
   });
 });
 

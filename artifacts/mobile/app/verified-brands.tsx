@@ -65,7 +65,7 @@ export default function VerifiedBrandsScreen() {
 
         <Text style={s.section}>What it doesn’t mean</Text>
         <Text style={s.body}>
-          Verification confirms identity and standing. It isn’t an endorsement of a brand’s products, and every order is still covered by Brandthread purchase protection.
+          Verification confirms identity and standing. It isn’t an endorsement of a brand’s products. You pay through Brandthread; returns and cancellations follow the seller’s policy.
         </Text>
       </ScrollView>
     </View>

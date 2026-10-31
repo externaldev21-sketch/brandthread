@@ -25,7 +25,7 @@ import { useSignIn, useSSO, useAuth, useUser, useClerk } from '@clerk/expo';
 
 import { wasPreviousSessionDropped, MULTI_SESSION_OFF_MESSAGE } from '@/lib/multiSessionMode';
 
-import { detectIdentifierKind, normalizePhoneNumber, isPhoneStrategyUnsupportedError } from '@/lib/signInIdentifier';
+import { detectIdentifierKind, normalizePhoneNumber, isPhoneStrategyUnsupportedError, phoneSignInEnabled, maskSignInIdentifier } from '@/lib/signInIdentifier';
 
 import { OtpCodeInput } from '@/components/auth/OtpCodeInput';
 
@@ -111,11 +111,12 @@ export default function SignInScreen() {
   const [loading, setLoading]       = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  // Best-effort: this app has no way to ask Clerk "is phone sign-in on for
-  // this instance" up front. Stays true until a real attempt tells us
-  // otherwise, at which point the phone option quietly stops being offered
-  // for the rest of this screen's lifetime (see isPhoneStrategyUnsupportedError).
-  const [phoneSupported, setPhoneSupported] = useState(true);
+  const [phoneSupported, setPhoneSupported] = useState(() => phoneSignInEnabled(clerk));
+  useEffect(() => {
+    const refresh = () => setPhoneSupported(phoneSignInEnabled(clerk));
+    refresh();
+    return clerk.addListener(refresh);
+  }, [clerk]);
 
   // One-time-code step
   const [code, setCode]             = useState('');
@@ -135,7 +136,7 @@ export default function SignInScreen() {
   const isFetching = fetchStatus === 'fetching' || loading;
   const identifierKind = detectIdentifierKind(identifier);
   const canSendCode = identifierKind !== 'invalid' && (identifierKind !== 'phone' || phoneSupported) && !sendingCode;
-  const canSubmitPassword = identifierKind !== 'invalid' && password.length >= 1;
+  const canSubmitPassword = identifierKind !== 'invalid' && (identifierKind !== 'phone' || phoneSupported) && password.length >= 1;
   const canVerifyTotp = useBackupCode ? totpCode.trim().length >= 6 : totpCode.length === 6;
   const currentEmail = user?.primaryEmailAddress?.emailAddress ?? '';
   const showPreviewUser = __DEV__ && Platform.OS === 'web' && !isAddAccount;
@@ -489,9 +490,7 @@ export default function SignInScreen() {
 
   // ─── One-time-code entry screen ───────────────────────────────────────────────
   if (step === 'code') {
-    const maskedIdentifier = identifierKind === 'email'
-      ? identifier.replace(/^(.{2}).*(@.*)$/, '$1***$2')
-      : identifier.replace(/\d(?=\d{2})/g, '•');
+    const maskedIdentifier = maskSignInIdentifier(identifier);
     return (
       <View style={[s.root, { paddingTop: useHeaderTopInset() }]}>
         <StatusBar barStyle="light-content" />
@@ -769,7 +768,7 @@ export default function SignInScreen() {
               style={s.input}
               testID="release-check-email"
               accessibilityLabel={phoneSupported ? 'Email or phone number' : 'Email address'}
-              placeholder={phoneSupported ? 'you@yourbrand.com or phone number' : 'you@yourbrand.com'}
+              placeholder={phoneSupported ? 'you@example.com or phone number' : 'you@example.com'}
               placeholderTextColor={theme.subtle}
               value={identifier}
               onChangeText={t => { setIdentifier(t); setError(''); }}

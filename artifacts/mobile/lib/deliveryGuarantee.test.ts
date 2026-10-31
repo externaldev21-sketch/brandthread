@@ -18,11 +18,11 @@ describe('formatLocalDate / guaranteeLine', () => {
     expect(formatLocalDate(deliverBy, { locale: 'en-US', timeZone: 'Pacific/Auckland' })).toBe('Oct 15, 2026');
   });
 
-  it('builds the guarantee line in the given zone', () => {
+  it('shows a deadline without a general refund promise in the given zone', () => {
     expect(guaranteeLine(deliverBy, { locale: 'en-US', timeZone: 'America/Los_Angeles' }))
-      .toBe('Guaranteed delivery by Oct 14, 2026 or automatic refund');
+      .toBe('Delivery deadline: Oct 14, 2026. Contact the seller about delays.');
     expect(guaranteeLine(deliverBy, { locale: 'en-US', timeZone: 'Asia/Tokyo' }))
-      .toBe('Guaranteed delivery by Oct 15, 2026 or automatic refund');
+      .toBe('Delivery deadline: Oct 15, 2026. Contact the seller about delays.');
   });
 
   it('has no line without a usable deadline', () => {
@@ -181,9 +181,9 @@ describe('seller conflicts', () => {
 });
 
 describe('deliveryPromiseLine', () => {
-  it('promises 15 days for a regular item and 60 for a pre-order', async () => {
+  it('describes checkout and preorder holding without a money-back guarantee', async () => {
     const { deliveryPromiseLine } = await import('./deliveryGuarantee');
-    expect(deliveryPromiseLine(false)).toBe('Delivered in 15 days or your money back');
-    expect(deliveryPromiseLine(true)).toBe('Delivered in 60 days or your money back');
+    expect(deliveryPromiseLine(false)).toBe('Pay securely through Brandthread');
+    expect(deliveryPromiseLine(true)).toBe('Preorder payment held until shipping');
   });
 });

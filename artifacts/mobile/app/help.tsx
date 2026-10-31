@@ -48,7 +48,7 @@ const FAQS: Faq[] = [
   { q: 'How do I track my order?', a: 'Go to your Profile → My Orders and tap any order to see its tracking number and live delivery status.', category: 'General', popular: true },
   { q: 'Can I return or exchange an item?', a: 'Returns and exchanges are handled per-brand. Tap "Get Help" or "Return / Exchange" on any delivered order in My Orders to start the process with that brand.', category: 'General' },
   { q: 'How do I follow a brand?', a: 'Tap a brand\'s name anywhere in the app to view their profile, then tap "Follow". You\'ll see their drops in your Feed.', category: 'General' },
-  { q: 'What is escrow protection?', a: 'Escrow protection means your payment is held by Brandthread and only released to the brand after your order ships. If something goes wrong before shipping you can get a full refund.', category: 'Billing', popular: true },
+  { q: 'How does secure checkout work?', a: "You pay through Brandthread, and your card details go to Stripe, never the seller. Returns and cancellations follow the seller's policy, shown on their store. If you and the seller can't sort out a problem, Brandthread support will review it. For preorders and drops, your payment is held until the seller ships. If the drop is cancelled or doesn't ship by its deadline, you're refunded automatically.", category: 'Billing', popular: true },
   { q: 'How do I delete my account?', a: 'Go to Settings → Account → Delete Account. Your account is hidden right away and permanently deleted after 30 days. Sign back in during those 30 days to restore it. Order, payment and tax records are kept, without your personal details, for as long as the law requires.', category: 'Account' },
 ];
 

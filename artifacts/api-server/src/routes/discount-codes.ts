@@ -18,21 +18,37 @@ router.use(requireAuth);
 const VALID_TYPES = ["percentage", "fixed", "free_shipping", "free_item"] as const;
 const VALID_APPLIES_TO = ["entire_store", "specific_products", "collections"] as const;
 
-/** Validates the newer optional rules shared by create + update; returns an error message or null. */
-async function validateExtensions(sellerId: string, v: {
-  appliesTo?: string; collectionIds?: unknown; maxUsesPerCustomer?: unknown; minQuantity?: unknown; maxUses?: unknown;
+/** Validate the complete, effective targeting state for both create and edit. */
+async function validateTargeting(sellerId: string, v: {
+  appliesTo: string; productIds: string[]; collectionIds: string[];
 }): Promise<string | null> {
-  if (v.maxUses != null && (!Number.isInteger(v.maxUses) || (v.maxUses as number) < 1)) {
-    return "maxUses must be a whole number of at least 1";
+  if (v.appliesTo === "specific_products" && v.productIds.length === 0) {
+    return "Select at least one product for a specific-products discount code";
   }
-  if (v.appliesTo === "collections") {
-    const ids = Array.isArray(v.collectionIds) ? v.collectionIds.filter((id): id is string => typeof id === "string") : [];
-    if (ids.length === 0) return "collectionIds must be a non-empty array when appliesTo is collections";
-    const owned = await db
-      .select({ id: shopifyImportCollections.id })
-      .from(shopifyImportCollections)
+  if (v.appliesTo === "collections" && v.collectionIds.length === 0) {
+    return "Select at least one collection for a collections discount code";
+  }
+  if (v.productIds.length > 0) {
+    const ids = [...new Set(v.productIds)];
+    const owned = await db.select({ id: products.id }).from(products)
+      .where(and(eq(products.ownerId, sellerId), inArray(products.id, ids)));
+    if (owned.length !== ids.length) return "One or more productIds don't belong to this store";
+  }
+  if (v.collectionIds.length > 0) {
+    const ids = [...new Set(v.collectionIds)];
+    const owned = await db.select({ id: shopifyImportCollections.id }).from(shopifyImportCollections)
       .where(and(eq(shopifyImportCollections.ownerId, sellerId), inArray(shopifyImportCollections.id, ids)));
     if (owned.length !== ids.length) return "One or more collectionIds don't belong to this store";
+  }
+  return null;
+}
+
+/** Validates the newer optional rules shared by create + update; returns an error message or null. */
+function validateExtensions(v: {
+  maxUsesPerCustomer?: unknown; minQuantity?: unknown; maxUses?: unknown;
+}): string | null {
+  if (v.maxUses != null && (!Number.isInteger(v.maxUses) || (v.maxUses as number) < 1)) {
+    return "maxUses must be a whole number of at least 1";
   }
   if (v.maxUsesPerCustomer != null && (!Number.isInteger(v.maxUsesPerCustomer) || (v.maxUsesPerCustomer as number) < 1)) {
     return "maxUsesPerCustomer must be a whole number of at least 1";
@@ -258,23 +274,17 @@ router.post("/", requirePermission("marketing"), validateInput({ body: createDis
     }
     const scope = appliesTo && VALID_APPLIES_TO.includes(appliesTo as any) ? appliesTo : "entire_store";
     const scopedProductIds = Array.isArray(productIds) ? productIds.filter((id) => typeof id === "string") : [];
-    if (scope === "specific_products" && scopedProductIds.length === 0) {
-      res.status(400).json({ error: "productIds must be a non-empty array when appliesTo is specific_products" });
+    const targetingError = await validateTargeting(sellerId, {
+      appliesTo: scope, productIds: scopedProductIds,
+      collectionIds: Array.isArray(collectionIds) ? collectionIds : [],
+    });
+    if (targetingError) {
+      res.status(400).json({ error: targetingError });
       return;
     }
-    if (scopedProductIds.length > 0) {
-      const owned = await db
-        .select({ id: products.id })
-        .from(products)
-        .where(and(eq(products.ownerId, sellerId), inArray(products.id, scopedProductIds)));
-      if (owned.length !== scopedProductIds.length) {
-        res.status(400).json({ error: "One or more productIds don't belong to this store" });
-        return;
-      }
-    }
 
-    const extError = await validateExtensions(sellerId, {
-      appliesTo: scope, collectionIds, maxUsesPerCustomer, minQuantity, maxUses: singleUse ? null : maxUses,
+    const extError = validateExtensions({
+      maxUsesPerCustomer, minQuantity, maxUses: singleUse ? null : maxUses,
     });
     if (extError) {
       res.status(400).json({ error: extError });
@@ -527,6 +537,27 @@ router.patch("/:id", requirePermission("marketing"), validateInput({ params: dis
       }
     }
 
+    if (appliesTo !== undefined || productIds !== undefined || collectionIds !== undefined) {
+      const [current] = await db.select({
+        appliesTo: discountCodes.appliesTo, productIds: discountCodes.productIds,
+        collectionIds: discountCodes.collectionIds,
+      }).from(discountCodes)
+        .where(and(eq(discountCodes.id, id), eq(discountCodes.sellerId, sellerId))).limit(1);
+      if (!current) {
+        res.status(404).json({ error: "Discount code not found" });
+        return;
+      }
+      const targetingError = await validateTargeting(sellerId, {
+        appliesTo: appliesTo && VALID_APPLIES_TO.includes(appliesTo as any) ? appliesTo : current.appliesTo,
+        productIds: productIds === undefined ? current.productIds ?? [] : productIds ?? [],
+        collectionIds: collectionIds === undefined ? current.collectionIds ?? [] : collectionIds ?? [],
+      });
+      if (targetingError) {
+        res.status(400).json({ error: targetingError });
+        return;
+      }
+    }
+
     const updates: Record<string, unknown> = {};
     if (active !== undefined) updates.active = active;
     if (startsAt !== undefined || expiresAt !== undefined || scheduleTimeZone !== undefined) {
@@ -557,10 +588,9 @@ router.patch("/:id", requirePermission("marketing"), validateInput({ params: dis
     if (collectionIds !== undefined) updates.collectionIds = Array.isArray(collectionIds) ? collectionIds : [];
     if (maxUsesPerCustomer !== undefined) updates.maxUsesPerCustomer = maxUsesPerCustomer;
     if (minQuantity !== undefined) updates.minQuantity = minQuantity;
-    if (appliesTo === "collections" || collectionIds !== undefined || maxUsesPerCustomer !== undefined || minQuantity !== undefined || maxUses !== undefined) {
-      const extError = await validateExtensions(sellerId, {
-        appliesTo: appliesTo === "collections" ? appliesTo : undefined,
-        collectionIds, maxUsesPerCustomer, minQuantity, maxUses,
+    if (maxUsesPerCustomer !== undefined || minQuantity !== undefined || maxUses !== undefined) {
+      const extError = validateExtensions({
+        maxUsesPerCustomer, minQuantity, maxUses,
       });
       if (extError) {
         res.status(400).json({ error: extError });
