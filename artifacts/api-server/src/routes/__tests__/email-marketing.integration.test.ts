@@ -11,7 +11,7 @@ import type { Server } from "node:http";
 import crypto from "node:crypto";
 import express from "express";
 import { eq, inArray, sql } from "drizzle-orm";
-import { db, storefronts, customers, follows, users, emailSubscribers, emailCampaigns, emailSettings } from "@workspace/db";
+import { db, storefronts, customers, follows, users, emailSubscribers, emailCampaigns, emailSettings, notificationsFeed } from "@workspace/db";
 
 // Email marketing is on Growth+ (planCatalogue.ts: Starter has 0 sends); sellers here are Growth unless a test says otherwise.
 const planOf = vi.hoisted(() => new Map<string, "starter" | "growth" | "pro">());
@@ -40,7 +40,7 @@ import publicRouter from "../email-marketing-public";
 import storeRouter from "../store";
 import webhookRouter from "../email-marketing-webhook";
 import { setEmailProvider, type EmailProvider, type OutboundEmail } from "../../lib/emailMarketing/provider";
-import { enqueueCampaign, processCampaign } from "../../lib/emailMarketing/sender";
+import { enqueueCampaign, processCampaign, processDueCampaigns } from "../../lib/emailMarketing/sender";
 import { resolveAudience } from "../../lib/emailMarketing/audience";
 import { signToken } from "../../lib/emailMarketing/tokens";
 
@@ -464,6 +464,70 @@ describe("campaign send", () => {
     expect(sent).toHaveLength(0);
     expect((((await (await sellerJson(SELLER_A, "POST", `/campaigns/${c.id}/unschedule`, {})).json()) as any)).status).toBe("draft");
     await db.delete(emailSubscribers).where(eq(emailSubscribers.sellerId, SELLER_A));
+  });
+});
+
+describe("mailing address revalidation at delivery time", () => {
+  it.each([
+    { mode: "scheduled", address: null },
+    { mode: "scheduled", address: "   " },
+    { mode: "sending", address: null },
+    { mode: "sending", address: "   " },
+  ])("pauses $mode campaigns with address $address and notifies the seller", async ({ mode, address }) => {
+    const sellerId = `${P}-pause-${mode}-${address === null ? "null" : "blank"}`;
+    const recipient = addr(`${mode}-${address === null ? "null" : "blank"}`);
+    const postalAddress = "10 Main Street, Austin, TX 78701";
+    await db.insert(emailSettings).values({ sellerId, postalAddress });
+    await addSub(sellerId, recipient);
+    const [campaign] = await db.insert(emailCampaigns).values({
+      sellerId, subject: "Scheduled address regression", audience: "subscribers",
+      body: { headline: "New pieces", text: "Come look.", productIds: [], cta: null },
+      status: mode === "scheduled" ? "scheduled" : "draft",
+      scheduledAt: mode === "scheduled" ? new Date(Date.now() - 1000) : null,
+    }).returning();
+    try {
+      if (mode === "sending") await enqueueCampaign(campaign);
+      // The address was valid when this campaign was scheduled/enqueued.
+      await db.update(emailSettings).set({ postalAddress: address }).where(eq(emailSettings.sellerId, sellerId));
+      const deps = { provider: mockProvider, cap: 100, monthlyLeft: async () => 1000 };
+      if (mode === "scheduled") await processDueCampaigns(deps);
+      else await processCampaign(campaign.id, deps);
+
+      const [paused] = await db.select().from(emailCampaigns).where(eq(emailCampaigns.id, campaign.id));
+      expect(paused).toMatchObject({ status: "draft", scheduledAt: null, sentAt: null });
+      expect(sent.filter(email => email.to === recipient)).toHaveLength(0);
+      const queue = await db.execute(sql`SELECT status FROM email_campaign_sends WHERE campaign_id = ${campaign.id}::uuid`);
+      expect(queue.rows).toEqual(mode === "scheduled" ? [] : [{ status: "queued" }]);
+      const notices = () => db.select().from(notificationsFeed).where(eq(notificationsFeed.userId, sellerId));
+      expect(await notices()).toMatchObject([{
+        type: "email_campaign_paused", title: "Email campaign paused",
+        body: expect.stringContaining("mailing address is missing"),
+      }]);
+      // Later ticks cannot silently restart it or spam the seller.
+      await processDueCampaigns(deps);
+      await processCampaign(campaign.id, deps);
+      expect(await notices()).toHaveLength(1);
+      expect(sent.filter(email => email.to === recipient)).toHaveLength(0);
+
+      // The seller can fix the address and deliberately reschedule the draft;
+      // preserved queue rows must not produce duplicate deliveries.
+      await db.update(emailSettings).set({ postalAddress }).where(eq(emailSettings.sellerId, sellerId));
+      await db.update(emailCampaigns).set({ status: "scheduled", scheduledAt: new Date(Date.now() - 1000) })
+        .where(eq(emailCampaigns.id, campaign.id));
+      await processDueCampaigns(deps);
+      const delivered = sent.filter(email => email.to === recipient);
+      expect(delivered).toHaveLength(1);
+      expect(delivered[0].text).toContain(postalAddress);
+      expect(delivered[0].html).toContain(postalAddress);
+      const [done] = await db.select().from(emailCampaigns).where(eq(emailCampaigns.id, campaign.id));
+      expect(done.status).toBe("sent");
+    } finally {
+      await db.delete(notificationsFeed).where(eq(notificationsFeed.userId, sellerId));
+      await db.execute(sql`DELETE FROM email_campaign_sends WHERE seller_id = ${sellerId}`);
+      await db.delete(emailCampaigns).where(eq(emailCampaigns.sellerId, sellerId));
+      await db.delete(emailSubscribers).where(eq(emailSubscribers.sellerId, sellerId));
+      await db.delete(emailSettings).where(eq(emailSettings.sellerId, sellerId));
+    }
   });
 });
 

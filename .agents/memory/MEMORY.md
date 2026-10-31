@@ -50,11 +50,13 @@
 - [Stripe Connect payout truth](stripe-connect-payout-truth.md) — seller bank and verification UI must come from live Connect account state, never finance balances or cached labels.
 - [Expo web production boundary](expo-web-production-boundary.md) — browser hosting uses an Expo Router static export, same-origin Clerk/API routing, and explicit mobile-only fallbacks.
 - [Seller billing provider boundary](seller-billing-provider-boundary.md) — native seller plans use RevenueCat; web seller plans and all physical commerce remain Stripe; server computes access across both.
+- [Store promotion refunds](store-promotion-refund-boundary.md) — store refunds revoke delivery, never mint replacement credit; refunded transactions stay terminal across out-of-order events.
 - [Account-bound screen state](account-bound-screen-state.md) — Clerk can switch active sessions without unmounting routes; render guards and request generations must prevent prior-user data exposure.
 - [Clerk account switching](clerk-account-switching.md) — device accounts are real Clerk sessions; buyer/seller role belongs to the selected identity and is not an account-switch substitute.
 - [Account erasure boundary](account-erasure-boundary.md) — self-service deletion removes private/social data, anonymizes retained commerce, tombstones the subject, then deletes Clerk.
 - [Contextual push permission](contextual-push-permission.md) — never request native push at launch/onboarding; ask once per user only after a real follow/save/order/inbound-message event.
 - [Referral reward boundary](referral-reward-boundary.md) — referral attribution rewards 500 points when the invitee joins; attribution and reward must commit atomically and remain retry-safe.
+- [Daily reward attestation](daily-reward-attestation.md) — daily Thread Cash requires native provider proof; timed pings and install IDs alone are not bot or permanent-device proof.
 - [Buyer cancellation boundary](buyer-cancellation-boundary.md) — the 60-minute buyer cancellation is a locked terminal transition that must beat fulfillment, refund idempotently, and restore reserved stock once.
 - [Runtime infrastructure controls](runtime-infrastructure-controls.md) — current clients use API v1; legacy /api remains compatible, flags fail open to safe defaults, and offline caches are account-scoped.
 - [Trust and recovery boundaries](trust-recovery-boundaries.md) — product deletion has a five-minute server recovery window; IP status uses hashed capabilities; verified status is always derived.
@@ -127,3 +129,4 @@
 - [iPhone OS support](ios-support-policy.md) — owner requires preserving iOS 16 support; optional Clerk native components do not justify an iOS 17 minimum.
 - [Skia native installation](skia-native-install-lifecycle.md) — EAS iOS post-install runs after CocoaPods; prepare and verify native frameworks during package installation.
 - [Buyer guarantee approval](buyer-guarantee-approval.md) — broad Brandthread-backed buyer guarantees require owner approval; existing marketing copy is not approval to change money logic.
+- [Live auction launch safety](live-auction-payment-policy.md) — keep auctions off until automatic payment, checkout fallback, runner-up offers and unpaid-win blocking are verified.

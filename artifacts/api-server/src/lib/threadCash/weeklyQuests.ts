@@ -12,6 +12,7 @@
  * never pay twice. Same shape as creditReferralCash in lib/referrals/rewards.ts.
  */
 import { and, eq, sql } from "drizzle-orm";
+import { personKeyFor } from "../accountProfiles";
 import { db, threadCashConfig, threadCashEntries, threadCashStreaks } from "@workspace/db";
 import { assertThreadCashNotFrozen, getBalanceCents, ThreadCashError } from "./wallet";
 import { assertThreadCashEarnAllowed, reserveRewardsBudget } from "./earnGate";
@@ -65,6 +66,7 @@ export async function getWeeklyQuestRewardCents(executor: Executor = db): Promis
 
 /** Distinct local dates this week the server paid a daily reward or received a heartbeat. */
 async function countOpenDays(executor: Executor, buyerId: string, week: WeekWindow): Promise<number> {
+  const person = await personKeyFor(buyerId);
   const result = await executor.execute(sql`
     SELECT COUNT(*)::int AS n FROM (
       SELECT reference_id AS d FROM thread_cash_entries
@@ -72,7 +74,7 @@ async function countOpenDays(executor: Executor, buyerId: string, week: WeekWind
          AND reference_id BETWEEN ${week.startDate} AND ${week.endDate}
       UNION
       SELECT local_date AS d FROM thread_cash_heartbeats
-       WHERE buyer_id = ${buyerId} AND heartbeat_count > 0
+       WHERE buyer_id = ${person} AND heartbeat_count > 0
          AND local_date BETWEEN ${week.startDate} AND ${week.endDate}
     ) days`);
   return Number(rows<{ n: number }>(result)[0]?.n ?? 0);

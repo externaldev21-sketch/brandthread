@@ -1,6 +1,6 @@
 import { menuItemsFromButtons, openPullDownMenu } from '@/lib/contextMenu';
 
-import { hapticSuccessAction, haptics, haptic, hapticLight, hapticPrimaryAction } from '@/lib/haptics';
+import { hapticSuccessAction, haptics, haptic, hapticLight } from '@/lib/haptics';
 import { roomAnnouncement } from '@/lib/live/roomAnnouncement';
 
 /**
@@ -577,20 +577,14 @@ function BuyerLiveNativeScreen() {
 
   // ─── Live auction (live_auctions flag): Whatnot-style card above the composer ──
   const liveAuctionsEnabled = useAuctionFlag('live_auctions');
-  const auctionState = useLiveAuction(params.streamId, { enabled: liveAuctionsEnabled && !loading && !ended, viewerId: user?.id });
+  // Payment windows outlive the broadcast. A runner-up must still be able to
+  // open their notification and pay after the seller ends the stream.
+  const auctionState = useLiveAuction(params.streamId, { enabled: liveAuctionsEnabled && !loading, viewerId: user?.id, poll: true });
   const auctionEventRef = useRef(auctionState.handleEvent);
   auctionEventRef.current = auctionState.handleEvent;
   const [customBidOpen, setCustomBidOpen] = useState(false);
-  const [bidBusy, setBidBusy] = useState(false);
   // The win being paid for: checkout sends its id and the server charges the winning price.
   const [payingAuction, setPayingAuction] = useState<LiveAuction | null>(null);
-  const placeBid = async (amountCents: number) => {
-    hapticPrimaryAction();
-    setBidBusy(true);
-    const message = await auctionState.bid(amountCents);
-    setBidBusy(false);
-    if (message) setOrderSnackbar(message);
-  };
   const payAuction = (a: LiveAuction) => {
     void openPurchase({ productId: a.productId, productName: a.productName, priceCents: a.currentBidCents ?? a.startingBidCents }, a);
   };
@@ -750,7 +744,7 @@ function BuyerLiveNativeScreen() {
     );
   }
 
-  if (ended) {
+  if (ended && !auctionState.auction?.youWon) {
     const endedSellerId: string | undefined = stream?.seller_id;
     return (
       <View style={[s.root, s.center]}>
@@ -950,8 +944,7 @@ function BuyerLiveNativeScreen() {
             <LiveAuctionCard
               auction={auctionState.auction}
               receivedAt={auctionState.receivedAt}
-              busy={bidBusy}
-              onBid={amount => { void placeBid(amount); }}
+              onBid={() => setCustomBidOpen(true)}
               onCustom={() => setCustomBidOpen(true)}
               onPay={() => payAuction(auctionState.auction!)}
             />
@@ -965,6 +958,8 @@ function BuyerLiveNativeScreen() {
           visible={customBidOpen}
           onClose={() => setCustomBidOpen(false)}
           onSubmit={auctionState.bid}
+          eligibility={auctionState.eligibility}
+          onRefreshEligibility={auctionState.refreshEligibility}
         />
       ) : null}
 

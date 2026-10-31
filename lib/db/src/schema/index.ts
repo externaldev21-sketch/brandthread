@@ -1047,6 +1047,8 @@ export const checkoutSessions = pgTable('checkout_sessions', {
   dutiesCents: integer('duties_cents').notNull().default(0),
   dutiesQuoteId: text('duties_quote_id'),
   stripeTaxCalculationId: text('stripe_tax_calculation_id'),
+  /** Account that owns the immutable calculation; legacy rows stay seller-owned. */
+  stripeTaxLiability: text('stripe_tax_liability').notNull().default('seller'),
   stripePaymentIntentId: text('stripe_payment_intent_id'),
   // The buyer's tip for this seller group (migration 117); included in
   // amountTotalCents and paid out to the seller with the order.

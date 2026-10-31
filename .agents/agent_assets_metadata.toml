@@ -789,3 +789,45 @@ mtime_ms = 1792741129813
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/1898909c-d4f0-4677-877c-62fdfd5edc88/142cb44c-c7fb-4931-bde2-d000e6049c70"
 storage_version_token = "1792741399482506"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "jBmwiH3EjJNZLyjpVU8wj"
+uri = "file://generated-artifacts/settings-copy/buyer-settings.jpg"
+type = "image"
+title = "Buyer settings"
+description = "Updated buyer settings, including the Accounts Center subtitle. Captured from the Expo web preview."
+logical_id = "d78998e1-0fb5-4b49-a235-714767bc4bfc"
+content_hash = "sha256:ef307100bbf6c856aa25df7f79b3921fea337a9d87aa0f855742c02a49a373db"
+size = 26380
+mtime_ms = 1793400850143
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/d78998e1-0fb5-4b49-a235-714767bc4bfc/fc34192f-aef9-44ec-a48c-66a0128b74e3"
+storage_version_token = "1793401028123062"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "gm7b3tSjX16LKjWu6OibO"
+uri = "file://generated-artifacts/settings-copy/seller-settings.jpg"
+type = "image"
+title = "Seller settings"
+description = "Seller settings with the existing design preserved. Captured from the Expo web preview."
+logical_id = "c71c2799-ae60-4db5-be9b-0ccabd5fe472"
+content_hash = "sha256:ed92b7d42d65a72a80a20da2e89d0e1fe2f2bd3212162e9e23447ca9246a9d24"
+size = 25823
+mtime_ms = 1793400836535
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/c71c2799-ae60-4db5-be9b-0ccabd5fe472/69db97d4-1292-42ac-be23-0df7818c2fbd"
+storage_version_token = "1793401028640528"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "f7ALp47NZCJ3FoDvah6A2"
+uri = "file://generated-artifacts/settings-copy/help.jpg"
+type = "image"
+title = "Help and support"
+description = "Help screen with updated payment wording, category actions, assistant label and reply timing. Captured from the Expo web preview."
+logical_id = "edcb1ec4-e619-462f-90a8-738df9124c51"
+content_hash = "sha256:751c4d82eddc9a688fa709bb637c6498b421e9aec71b46399f67c2a2ba411b95"
+size = 77703
+mtime_ms = 1793400857259
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/edcb1ec4-e619-462f-90a8-738df9124c51/70086407-7d74-4442-a0bd-a4f45dec1a66"
+storage_version_token = "1793401029156723"
+content_type = "image/jpeg"

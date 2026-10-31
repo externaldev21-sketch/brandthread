@@ -38,6 +38,8 @@ import { useTabBarMetrics } from '@/components/buyer-nav/buyerTabBarMetrics';
 import { FONT, FS, SP, RADIUS } from '@/lib/theme';
 
 import { getInitials } from '@/lib/format';
+import { friendlyError } from '@/lib/friendlyError';
+import { showAlert } from '@/lib/actionSheet';
 
 
 
@@ -170,6 +172,9 @@ export default function SellerSettingsScreen() {
     try {
       await signOut();
       router.replace('/sign-in' as never);
+    } catch (err) {
+      setSignOutVisible(false);
+      showAlert('Couldn’t log out', friendlyError(err, 'Something went wrong. Try again.'));
     } finally {
       setSigningOut(false);
       setSignOutVisible(false);
@@ -235,9 +240,9 @@ export default function SellerSettingsScreen() {
 
       <ConfirmSheet
         visible={signOutVisible}
-        title="Sign out?"
-        message="You can sign back in to this Brandthread account anytime."
-        confirmLabel="Sign out"
+        title="Log out of your account?"
+        message="You can log back in to this Brandthread account anytime."
+        confirmLabel="Log out"
         loading={signingOut}
         onConfirm={confirmSignOut}
         onCancel={() => setSignOutVisible(false)}
@@ -481,8 +486,8 @@ function makeListStyles(colors: ReturnType<typeof useColors>) {
     rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     rowIcon: { width: 22, flexShrink: 0 },
     rowLabel: { flex: 1, minWidth: 0, fontSize: 16, fontFamily: FONT.regular },
-    rowBadge: { backgroundColor: colors.destructive, borderRadius: RADIUS.pill, paddingHorizontal: 7, paddingVertical: 2, minWidth: 18, alignItems: 'center' },
-    rowBadgeText: { fontSize: 11, lineHeight: 14, fontFamily: FONT.bold, color: colors.text },
+    rowBadge: { backgroundColor: colors.border, borderRadius: RADIUS.pill, paddingHorizontal: 7, paddingVertical: 2, minWidth: 18, alignItems: 'center' },
+    rowBadgeText: { fontSize: 11, lineHeight: 14, fontFamily: FONT.bold, color: colors.foreground },
     rowSoonBadge: { borderRadius: RADIUS.pill, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: colors.border },
     rowSoonBadgeText: { fontSize: 11, lineHeight: 14, fontFamily: FONT.semibold, color: colors.mutedForeground },
   });

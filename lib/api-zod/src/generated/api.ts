@@ -9,6 +9,133 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Sellers flagged after three distinct refunded store promotion purchases
+ */
+export const GetPromotionRefundReviewsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "sellerId": zod.string(),
+  "refundCount": zod.number(),
+  "refundedCreditCents": zod.number().describe('Nominal promotion credit value, not settled store-currency cash'),
+  "lastRefundAt": zod.coerce.date(),
+  "reviewRequired": zod.boolean()
+}))
+})
+
+
+export const CreateThreadCashDailyChallengeBody = zod.object({
+  "platform": zod.enum(['ios', 'android']),
+  "action": zod.enum(['register', 'heartbeat', 'claim']),
+  "installId": zod.string().uuid().optional()
+})
+
+export const CreateThreadCashDailyChallengeResponse = zod.object({
+  "challengeId": zod.string().uuid(),
+  "installId": zod.string().uuid(),
+  "payload": zod.string(),
+  "requestHash": zod.string(),
+  "expiresAt": zod.coerce.date(),
+  "cloudProjectNumber": zod.string().optional()
+})
+
+
+export const registerThreadCashDailyInstallBodyKeyIdMax = 128;
+
+export const registerThreadCashDailyInstallBodyAttestationMax = 24000;
+
+export const registerThreadCashDailyInstallBodyAssertionMax = 24000;
+
+export const registerThreadCashDailyInstallBodyIntegrityTokenMax = 24000;
+
+
+
+export const RegisterThreadCashDailyInstallBody = zod.object({
+  "challengeId": zod.string().uuid(),
+  "installId": zod.string().uuid(),
+  "platform": zod.enum(['ios', 'android']),
+  "keyId": zod.string().max(registerThreadCashDailyInstallBodyKeyIdMax).optional(),
+  "attestation": zod.string().max(registerThreadCashDailyInstallBodyAttestationMax).optional(),
+  "assertion": zod.string().max(registerThreadCashDailyInstallBodyAssertionMax).optional(),
+  "integrityToken": zod.string().max(registerThreadCashDailyInstallBodyIntegrityTokenMax).optional()
+})
+
+export const RegisterThreadCashDailyInstallResponse = zod.object({
+  "installId": zod.string().uuid()
+})
+
+
+export const recordThreadCashDailyHeartbeatBodyProofKeyIdMax = 128;
+
+export const recordThreadCashDailyHeartbeatBodyProofAttestationMax = 24000;
+
+export const recordThreadCashDailyHeartbeatBodyProofAssertionMax = 24000;
+
+export const recordThreadCashDailyHeartbeatBodyProofIntegrityTokenMax = 24000;
+
+
+
+export const RecordThreadCashDailyHeartbeatBody = zod.object({
+  "proof": zod.object({
+  "challengeId": zod.string().uuid(),
+  "installId": zod.string().uuid(),
+  "platform": zod.enum(['ios', 'android']),
+  "keyId": zod.string().max(recordThreadCashDailyHeartbeatBodyProofKeyIdMax).optional(),
+  "attestation": zod.string().max(recordThreadCashDailyHeartbeatBodyProofAttestationMax).optional(),
+  "assertion": zod.string().max(recordThreadCashDailyHeartbeatBodyProofAssertionMax).optional(),
+  "integrityToken": zod.string().max(recordThreadCashDailyHeartbeatBodyProofIntegrityTokenMax).optional()
+})
+})
+
+export const RecordThreadCashDailyHeartbeatResponse = zod.object({
+  "ok": zod.boolean(),
+  "heartbeatCount": zod.number(),
+  "activeSeconds": zod.number().optional(),
+  "counted": zod.boolean().optional(),
+  "paused": zod.boolean().optional()
+})
+
+
+export const claimThreadCashDailyRewardBodyProofKeyIdMax = 128;
+
+export const claimThreadCashDailyRewardBodyProofAttestationMax = 24000;
+
+export const claimThreadCashDailyRewardBodyProofAssertionMax = 24000;
+
+export const claimThreadCashDailyRewardBodyProofIntegrityTokenMax = 24000;
+
+
+
+export const ClaimThreadCashDailyRewardBody = zod.object({
+  "timezone": zod.string(),
+  "proof": zod.object({
+  "challengeId": zod.string().uuid(),
+  "installId": zod.string().uuid(),
+  "platform": zod.enum(['ios', 'android']),
+  "keyId": zod.string().max(claimThreadCashDailyRewardBodyProofKeyIdMax).optional(),
+  "attestation": zod.string().max(claimThreadCashDailyRewardBodyProofAttestationMax).optional(),
+  "assertion": zod.string().max(claimThreadCashDailyRewardBodyProofAssertionMax).optional(),
+  "integrityToken": zod.string().max(claimThreadCashDailyRewardBodyProofIntegrityTokenMax).optional()
+})
+})
+
+export const ClaimThreadCashDailyRewardResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
+ * @summary Check saved-card, shipping and unpaid-win requirements before bidding
+ */
+export const GetLiveAuctionEligibilityParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetLiveAuctionEligibilityResponse = zod.object({
+  "eligible": zod.boolean(),
+  "code": zod.union([zod.literal('AUCTION_CARD_REQUIRED'),zod.literal('AUCTION_ADDRESS_REQUIRED'),zod.literal('AUCTION_UNPAID_WIN'),zod.literal(null)]).nullable(),
+  "message": zod.string().nullable(),
+  "blockedUntil": zod.coerce.date().nullable()
+})
+
+
+/**
  * @summary Request a Brandthread launch email without creating an account
  */
 export const joinLaunchWaitlistBodyEmailMax = 254;

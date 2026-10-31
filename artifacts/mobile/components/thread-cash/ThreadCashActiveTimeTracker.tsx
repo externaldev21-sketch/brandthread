@@ -16,7 +16,7 @@ import React, { useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@clerk/expo';
-import { randomUUID } from 'expo-crypto';
+import { createDailyProof, isDailyAttestationSupported } from '@/lib/threadCashAttestation';
 import { useApi } from '@/lib/api';
 import { useFeatureFlag } from '@/contexts/FeatureFlagContext';
 import { useCelebrateThreadCash } from './CelebrationHost';
@@ -27,11 +27,11 @@ const TICK_MS = 1000;
 const PERSIST_EVERY_TICKS = 5;
 
 const STATE_KEY_PREFIX = 'bt:thread-cash:active-time:v1';
-const DEVICE_ID_KEY = 'bt:thread-cash:device-id:v1';
 
 type PersistedDayState = {
   localDate: string;
   activeSeconds: number;
+  serverActiveSeconds?: number;
   lastHeartbeatSeconds: number;
   claimed: boolean;
 };
@@ -42,14 +42,6 @@ function localDateString(date: Date, timeZone: string): string {
   } catch {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
   }
-}
-
-async function getOrCreateDeviceId(): Promise<string> {
-  const existing = await AsyncStorage.getItem(DEVICE_ID_KEY);
-  if (existing) return existing;
-  const id = randomUUID();
-  await AsyncStorage.setItem(DEVICE_ID_KEY, id);
-  return id;
 }
 
 export function ThreadCashActiveTimeTracker() {
@@ -64,7 +56,7 @@ export function ThreadCashActiveTimeTracker() {
   const claimingRef = useRef(false);
 
   useEffect(() => {
-    if (!threadCashEnabled || !userId) return;
+    if (!threadCashEnabled || !userId || !isDailyAttestationSupported()) return;
     let active = true;
     // Per-account state: never let the previous account's day (or tick
     // count) carry into this one — e.g. a tick that runs before this
@@ -81,7 +73,7 @@ export function ThreadCashActiveTimeTracker() {
         const raw = await AsyncStorage.getItem(storageKey);
         if (raw) {
           const parsed = JSON.parse(raw) as PersistedDayState;
-          if (parsed.localDate === today) return parsed;
+          if (parsed.localDate === today) return { ...parsed, serverActiveSeconds: 0 };
         }
       } catch {
         // Corrupt/missing persisted state — start fresh for today.
@@ -93,22 +85,28 @@ export function ThreadCashActiveTimeTracker() {
       try { await AsyncStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* best-effort */ }
     }
 
-    async function sendHeartbeatIfDue(state: PersistedDayState) {
-      if (state.activeSeconds - state.lastHeartbeatSeconds < HEARTBEAT_INTERVAL_SECONDS) return;
+    async function sendHeartbeatIfDue(state: PersistedDayState, initial = false) {
+      if (!initial && state.activeSeconds - state.lastHeartbeatSeconds < HEARTBEAT_INTERVAL_SECONDS) return;
       state.lastHeartbeatSeconds = state.activeSeconds;
       try {
-        await api.threadCash.dailyHeartbeat({ timezone, activeSeconds: state.activeSeconds });
+        const proof = await createDailyProof(api.threadCash, userId!, 'heartbeat');
+        if (!active) return;
+        const progress = await api.threadCash.dailyHeartbeat({ proof });
+        if (!active) return;
+        state.serverActiveSeconds = progress.activeSeconds ?? 0;
       } catch {
         // Offline/transient — the next tick will retry once the threshold is crossed again.
       }
     }
 
     async function tryClaim(state: PersistedDayState) {
-      if (state.claimed || claimingRef.current || state.activeSeconds < THREAD_CASH_ACTIVE_SECONDS_GOAL) return;
+      if (state.claimed || claimingRef.current || (state.serverActiveSeconds ?? 0) < THREAD_CASH_ACTIVE_SECONDS_GOAL) return;
       claimingRef.current = true;
       try {
-        const deviceId = await getOrCreateDeviceId();
-        const result = await api.threadCash.dailyClaim({ timezone, deviceId, activeSeconds: state.activeSeconds });
+        const proof = await createDailyProof(api.threadCash, userId!, 'claim');
+        if (!active) return;
+        const result = await api.threadCash.dailyClaim({ timezone, proof });
+        if (!active) return;
         state.claimed = true;
         await persist(state);
         const totalEarned = result.earnedCents + result.streakBonusCents;
@@ -135,11 +133,15 @@ export function ThreadCashActiveTimeTracker() {
       }
     }
 
+    let ticking = false;
     function startInterval() {
       if (intervalRef.current) return;
+      if (dayStateRef.current) void sendHeartbeatIfDue(dayStateRef.current, true);
       intervalRef.current = setInterval(() => {
         void (async () => {
-          if (!active) return;
+          if (!active || ticking) return;
+          ticking = true;
+          try {
           const today = localDateString(new Date(), timezone);
           let state = dayStateRef.current;
           if (!state || state.localDate !== today) {
@@ -159,6 +161,7 @@ export function ThreadCashActiveTimeTracker() {
           await sendHeartbeatIfDue(state);
           if (!active) return;
           await tryClaim(state);
+          } finally { ticking = false; }
         })();
       }, TICK_MS);
     }

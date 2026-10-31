@@ -30,7 +30,8 @@ import { stripe, STRIPE_WEBHOOK_SECRET } from "../lib/stripe";
 import { refundJobPayment } from "../lib/freelancerEscrow";
 import { logger } from "../lib/logger";
 import { reconcileRevenueCatEntitlement } from "../lib/nativeEntitlements";
-import { grantPromotionPurchase, iapPromotionsEnabled, isUndelivered, promotionPurchaseFromWebhookEvent } from "../lib/iapPromotions";
+import { grantPromotionPurchase, iapPromotionsEnabled, isUndelivered, promotionPurchaseFromWebhookEvent, promotionRefundFromWebhookEvent } from "../lib/iapPromotions";
+import { refundPromotionPurchase } from "../lib/iapPromotionRefunds";
 import { checkStripeTrial, recordNativeTrialClaim } from "../lib/sellerTrial";
 import { syncProductsToPlanSoon } from "../lib/planProductSync";
 import { revenueCatSubscriptionEvent, stripeSubscriptionEndedEvent, stripeSubscriptionEvents } from "../lib/subscriptionAnalytics";
@@ -664,6 +665,18 @@ router.post("/revenuecat", async (req: Request, res: Response): Promise<void> =>
     : typeof event.event_timestamp === "number" ? new Date(event.event_timestamp * 1000) : null;
 
   try {
+    // Refunds must also run with IAP grants paused. Handle before the generic
+    // event claim: a crash between that claim and revocation must not suppress
+    // provider retries. The refund transaction itself is durably idempotent.
+    const promotionRefund = promotionRefundFromWebhookEvent(event);
+    if (promotionRefund) {
+      const result = await refundPromotionPurchase({ ...promotionRefund, eventId });
+      await db.insert(revenueCatWebhookEvents).values({
+        eventId, appUserId, eventType: String(event.type), occurredAt,
+      }).onConflictDoNothing();
+      res.json({ received: true, promotion: result.status });
+      return;
+    }
     const [recorded] = await db.insert(revenueCatWebhookEvents).values({
       eventId, appUserId, eventType: typeof event.type === "string" ? event.type : null, occurredAt,
     }).onConflictDoNothing().returning({ id: revenueCatWebhookEvents.id });
@@ -859,17 +872,20 @@ export async function handleCartPaymentSucceeded(pi: any, providerEventId: strin
   }
 }
 
-/** Records the group's Stripe Tax calculation as a transaction on the seller's account (their filing). */
+/** Record on the account that priced this checkout, not the current flag state. */
 async function recordCartTaxTransaction(group: typeof checkoutSessions.$inferSelect): Promise<void> {
   if (!group.stripeTaxCalculationId || !stripe) return;
   const [order] = await db.select({ id: orders.id }).from(orders)
     .where(eq(orders.stripeCheckoutSessionId, group.stripeSessionId!)).limit(1);
   const [seller] = await db.select({ stripeAccountId: users.stripeAccountId })
     .from(users).where(eq(users.clerkId, group.sellerId)).limit(1);
-  if (!order || !seller?.stripeAccountId) return;
+  if (!order || (group.stripeTaxLiability !== "platform" && !seller?.stripeAccountId)) return;
   await stripe.tax.transactions.createFromCalculation(
     { calculation: group.stripeTaxCalculationId, reference: order.id },
-    { stripeAccount: seller.stripeAccountId, idempotencyKey: `tax-transaction/${order.id}` },
+    {
+      ...(group.stripeTaxLiability === "platform" ? {} : { stripeAccount: seller!.stripeAccountId! }),
+      idempotencyKey: `tax-transaction/${order.id}`,
+    },
   );
 }
 

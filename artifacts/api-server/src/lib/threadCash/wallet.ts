@@ -10,6 +10,7 @@
  * amount and have it credited.
  */
 import { randomUUID } from "node:crypto";
+import { personKeyFor } from "../accountProfiles";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, notInArray, like, sql } from "drizzle-orm";
 import {
   blocks, db, follows, orders, liveGiftPlatformFees, pool, threadCashConfig, threadCashEntries, threadCashHeartbeats, threadCashStreaks, threadCashDeviceClaims,
@@ -247,51 +248,77 @@ export async function awardDailyCheckInOnce(
 }
 
 // ─── Active-time daily claim (replaces the button-tap check-in trigger) ────
-// The buyer no longer taps to claim: the client accumulates foreground
-// seconds and pings a heartbeat roughly once a minute, then calls
-// /daily/claim once it has 420s. The award itself reuses the exact same
-// streak math and one-per-buyer-local-date ledger guard as
-// awardDailyCheckInOnce; the only difference is this extra gate requiring
-// the server to have actually heard from the client a handful of times that
-// day, so a client can't just claim on launch by lying about elapsed time.
+// Only attestation-verified daily routes call this path. The server credits
+// bounded observed intervals; client clocks, seconds and timezone cannot
+// advance eligibility. The UTC/person guard is in addition to the existing
+// streak, ledger, device cap, rewards kill switch and monthly budget.
 
 export const MIN_HEARTBEATS_FOR_DAILY_CLAIM = 6;
 export const MIN_ACTIVE_SECONDS_FOR_DAILY_CLAIM = 420;
+export const MIN_HEARTBEAT_INTERVAL_MS = 50_000;
+export const MAX_ACTIVE_HEARTBEAT_GAP_MS = 90_000;
 
-/** Records one heartbeat for the buyer's local day; idempotent-additive (each call increments). */
-export async function recordThreadCashHeartbeat(
-  buyerId: string,
-  localDate: string,
-  activeSeconds: number,
-): Promise<{ heartbeatCount: number }> {
-  const clampedSeconds = Math.max(0, Math.min(24 * 3600, Math.floor(activeSeconds) || 0));
-  const [row] = await db
-    .insert(threadCashHeartbeats)
-    .values({ buyerId, localDate, heartbeatCount: 1, activeSeconds: clampedSeconds })
-    .onConflictDoUpdate({
-      target: [threadCashHeartbeats.buyerId, threadCashHeartbeats.localDate],
-      set: {
-        heartbeatCount: sql`${threadCashHeartbeats.heartbeatCount} + 1`,
-        activeSeconds: sql`GREATEST(${threadCashHeartbeats.activeSeconds}, ${clampedSeconds})`,
-        updatedAt: new Date(),
-      },
-    })
-    .returning({ heartbeatCount: threadCashHeartbeats.heartbeatCount });
-  return { heartbeatCount: row?.heartbeatCount ?? 1 };
+async function requireDailyInstall(executor: DbExecutor, person: string, installId: string | null | undefined) {
+  if (!installId || !/^[0-9a-f-]{36}$/i.test(installId)) {
+    throw new ThreadCashError("Verify this app installation first.", 403, "THREAD_CASH_ATTESTATION_REQUIRED");
+  }
+  const result = await executor.execute(sql`SELECT id FROM thread_cash_installs
+    WHERE id = ${installId}::uuid AND person_id = ${person} AND revoked_at IS NULL`);
+  if (!result.rows.length) throw new ThreadCashError("Verify this app installation first.", 403, "THREAD_CASH_ATTESTATION_REQUIRED");
 }
 
-async function getHeartbeatState(executor: DbExecutor, buyerId: string, localDate: string): Promise<{ heartbeatCount: number }> {
+/** One accepted ping per 50s per PERSON/UTC day, from one attested install. */
+export async function recordThreadCashHeartbeat(
+  buyerId: string,
+  installId: string,
+): Promise<{ heartbeatCount: number; activeSeconds: number; counted: boolean }> {
+  const person = await personKeyFor(buyerId);
+  return db.transaction(async tx => {
+    const now = new Date();
+    const localDate = now.toISOString().slice(0, 10);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`thread-cash-active:${person}:${localDate}`}))`);
+    await requireDailyInstall(tx, person, installId);
+    const [row] = await tx.select().from(threadCashHeartbeats)
+      .where(and(eq(threadCashHeartbeats.buyerId, person), eq(threadCashHeartbeats.localDate, localDate))).limit(1);
+    if (row?.installId && row.installId !== installId) {
+      throw new ThreadCashError("Today's progress belongs to another installation.", 403, "THREAD_CASH_DAILY_INSTALL_BOUND");
+    }
+    if (!row?.installId || !row.lastAcceptedAt) {
+      await tx.insert(threadCashHeartbeats).values({
+        buyerId: person, localDate, installId, heartbeatCount: 1, activeSeconds: 0, lastAcceptedAt: now,
+      }).onConflictDoUpdate({
+        target: [threadCashHeartbeats.buyerId, threadCashHeartbeats.localDate],
+        set: { installId, heartbeatCount: 1, activeSeconds: 0, lastAcceptedAt: now, updatedAt: now },
+      });
+      return { heartbeatCount: 1, activeSeconds: 0, counted: true };
+    }
+    const gap = now.getTime() - row.lastAcceptedAt.getTime();
+    if (gap < MIN_HEARTBEAT_INTERVAL_MS || row.claimedAt) {
+      return { heartbeatCount: row.heartbeatCount, activeSeconds: row.activeSeconds, counted: false };
+    }
+    // No catch-up for background/offline time, nor credit for a day-long gap.
+    const credit = gap <= MAX_ACTIVE_HEARTBEAT_GAP_MS ? Math.min(60, Math.floor(gap / 1000)) : 0;
+    const heartbeatCount = row.heartbeatCount + 1;
+    const activeSeconds = Math.min(86400, row.activeSeconds + credit);
+    await tx.update(threadCashHeartbeats).set({
+      heartbeatCount, activeSeconds, lastAcceptedAt: now, updatedAt: now,
+    }).where(and(eq(threadCashHeartbeats.buyerId, person), eq(threadCashHeartbeats.localDate, localDate)));
+    return { heartbeatCount, activeSeconds, counted: true };
+  });
+}
+
+async function getHeartbeatState(executor: DbExecutor, buyerId: string, localDate: string) {
   const [row] = await executor
-    .select({ heartbeatCount: threadCashHeartbeats.heartbeatCount })
+    .select()
     .from(threadCashHeartbeats)
     .where(and(eq(threadCashHeartbeats.buyerId, buyerId), eq(threadCashHeartbeats.localDate, localDate)))
     .limit(1);
-  return { heartbeatCount: row?.heartbeatCount ?? 0 };
+  return row;
 }
 
 type ActiveTimeClaimAward = CheckInAward & {
-  /** Cumulative active seconds the client reports for this local date. */
-  activeSeconds: number;
+  /** Ignored legacy field. Eligibility is read exclusively from server state. */
+  activeSeconds?: number;
 };
 
 /**
@@ -303,15 +330,12 @@ type ActiveTimeClaimAward = CheckInAward & {
 export async function awardDailyActiveTimeClaimOnce(
   award: ActiveTimeClaimAward,
 ): Promise<{ created: boolean }> {
-  if (award.activeSeconds < MIN_ACTIVE_SECONDS_FOR_DAILY_CLAIM) {
-    throw new ThreadCashError(
-      "Keep the app open a little longer to earn today's Thread Cash.",
-      400,
-      "THREAD_CASH_NOT_ENOUGH_ACTIVE_TIME",
-    );
-  }
+  const person = await personKeyFor(award.buyerId);
   await assertThreadCashEarnAllowed();
   return db.transaction(async (tx) => {
+    const day = new Date().toISOString().slice(0, 10);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`thread-cash-active:${person}:${day}`}))`);
+    await requireDailyInstall(tx, person, award.deviceId);
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`thread-cash-checkin:${award.buyerId}:${award.localDate}`}))`);
     await assertThreadCashNotFrozen(tx, award.buyerId);
 
@@ -326,8 +350,12 @@ export async function awardDailyActiveTimeClaimOnce(
       .limit(1);
     if (existing) return { created: false };
 
-    const { heartbeatCount } = await getHeartbeatState(tx, award.buyerId, award.localDate);
-    if (heartbeatCount < MIN_HEARTBEATS_FOR_DAILY_CLAIM) {
+    const progress = await getHeartbeatState(tx, person, day);
+    if (progress?.claimedAt) return { created: false };
+    if (!progress || progress.installId !== award.deviceId || progress.activeSeconds < MIN_ACTIVE_SECONDS_FOR_DAILY_CLAIM) {
+      throw new ThreadCashError("Keep the app open a little longer to earn today's Thread Cash.", 400, "THREAD_CASH_NOT_ENOUGH_ACTIVE_TIME");
+    }
+    if (progress.heartbeatCount < MIN_HEARTBEATS_FOR_DAILY_CLAIM) {
       throw new ThreadCashError(
         "Keep the app open a little longer to earn today's Thread Cash.",
         400,
@@ -338,6 +366,8 @@ export async function awardDailyActiveTimeClaimOnce(
     await claimDeviceDailyReward(tx, award);
 
     await insertDailyRewardRows(tx, award, `Daily Thread Cash (${award.localDate})`);
+    await tx.update(threadCashHeartbeats).set({ claimedAt: new Date() })
+      .where(and(eq(threadCashHeartbeats.buyerId, person), eq(threadCashHeartbeats.localDate, day)));
     return { created: true };
   });
 }

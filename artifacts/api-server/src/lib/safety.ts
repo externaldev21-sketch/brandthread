@@ -183,16 +183,20 @@ export async function isBlockedEitherWay(a: string, b: string): Promise<boolean>
 
 export interface StandingProblem {
   status: 403 | 410;
-  body: { error: string; code: "ACCOUNT_SUSPENDED" | "ACCOUNT_DELETED" };
+  body: { error: string; code: "ACCOUNT_SUSPENDED" | "ACCOUNT_DELETED" | "ACCOUNT_PENDING_DELETION" };
 }
 
 /**
- * Suspended or deleted accounts cannot publish anything (posts, comments,
- * stories, messages, live chat). Returns null when the account may publish.
+ * Suspended, deleted or pending-deletion profiles cannot publish anything
+ * (posts, comments, stories, messages, live chat). Keeping a session for access
+ * to another profile does not authorize the hidden profile to publish.
  */
 export async function publishingRestriction(userId: string): Promise<StandingProblem | null> {
   const [account] = await db
-    .select({ suspendedAt: users.suspendedAt, deletedAt: users.deletedAt })
+    .select({
+      suspendedAt: users.suspendedAt, deletedAt: users.deletedAt,
+      deletionRequestedAt: users.deletionRequestedAt,
+    })
     .from(users)
     .where(eq(users.clerkId, userId))
     .limit(1);
@@ -205,6 +209,15 @@ export async function publishingRestriction(userId: string): Promise<StandingPro
       body: {
         error: "Your account is suspended for violating the Community Guidelines, so you can't post, comment or message right now. Contact support@brandthread.app to appeal.",
         code: "ACCOUNT_SUSPENDED",
+      },
+    };
+  }
+  if (account?.deletionRequestedAt) {
+    return {
+      status: 403,
+      body: {
+        error: "This profile is scheduled for deletion. Restore this profile by cancelling its deletion request before posting, commenting or messaging again.",
+        code: "ACCOUNT_PENDING_DELETION",
       },
     };
   }

@@ -21,6 +21,146 @@ tags:
     description: Account deletion, legal acceptance and sign-in sessions
 
 paths:
+  /admin/promotions/refund-reviews:
+    get:
+      operationId: getPromotionRefundReviews
+      tags: [moderation]
+      summary: Sellers flagged after three distinct refunded store promotion purchases
+      responses:
+        "200":
+          description: Moderator-only refund review queue
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [sellerId, refundCount, refundedCreditCents, lastRefundAt, reviewRequired]
+                      properties:
+                        sellerId:
+                          type: string
+                        refundCount:
+                          type: integer
+                        refundedCreditCents:
+                          type: integer
+                          description: Nominal promotion credit value, not settled store-currency cash
+                        lastRefundAt:
+                          type: string
+                          format: date-time
+                        reviewRequired:
+                          type: boolean
+        "401":
+          description: Sign-in required
+        "403":
+          description: Moderator access required
+  /thread-cash/daily/attestation/challenge:
+    post:
+      operationId: createThreadCashDailyChallenge
+      tags: [ThreadCash]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadCashDailyChallengeInput"
+      responses:
+        "200":
+          description: Account- and action-bound challenge, expires in two minutes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadCashDailyChallenge"
+        "503":
+          description: Attestation provider is not configured
+  /thread-cash/daily/attestation/register:
+    post:
+      operationId: registerThreadCashDailyInstall
+      tags: [ThreadCash]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadCashDailyProof"
+      responses:
+        "200":
+          description: Verified server-issued install, bound to signed-in person
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [installId]
+                properties:
+                  installId:
+                    type: string
+                    format: uuid
+        "403":
+          description: Unverified or replayed proof
+  /thread-cash/daily/heartbeat:
+    post:
+      operationId: recordThreadCashDailyHeartbeat
+      tags: [ThreadCash]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadCashDailyHeartbeatInput"
+      responses:
+        "200":
+          description: Authoritative server-clock progress, never client activeSeconds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadCashDailyProgress"
+        "403":
+          description: Verified installation required
+  /thread-cash/daily/claim:
+    post:
+      operationId: claimThreadCashDailyReward
+      tags: [ThreadCash]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadCashDailyClaimInput"
+      responses:
+        "200":
+          description: Daily claim result; existing reward budget and kill switch apply
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "403":
+          description: Verified installation required
+  /live/{id}/auctions/eligibility:
+    get:
+      operationId: getLiveAuctionEligibility
+      summary: Check saved-card, shipping and unpaid-win requirements before bidding
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Bidding eligibility for the signed-in buyer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveAuctionEligibility"
+        "401":
+          description: Sign in required
+        "403":
+          description: Auctions disabled
   /launch-waitlist:
     post:
       operationId: joinLaunchWaitlist
@@ -1299,6 +1439,105 @@ paths:
 
 components:
   schemas:
+    ThreadCashDailyChallengeInput:
+      type: object
+      required: [platform, action]
+      properties:
+        platform:
+          type: string
+          enum: [ios, android]
+        action:
+          type: string
+          enum: [register, heartbeat, claim]
+        installId:
+          type: string
+          format: uuid
+    ThreadCashDailyChallenge:
+      type: object
+      required: [challengeId, installId, payload, requestHash, expiresAt]
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        installId:
+          type: string
+          format: uuid
+        payload:
+          type: string
+        requestHash:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        cloudProjectNumber:
+          type: string
+    ThreadCashDailyProof:
+      type: object
+      required: [challengeId, installId, platform]
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        installId:
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum: [ios, android]
+        keyId:
+          type: string
+          maxLength: 128
+        attestation:
+          type: string
+          maxLength: 24000
+        assertion:
+          type: string
+          maxLength: 24000
+        integrityToken:
+          type: string
+          maxLength: 24000
+    ThreadCashDailyHeartbeatInput:
+      type: object
+      required: [proof]
+      properties:
+        proof:
+          $ref: "#/components/schemas/ThreadCashDailyProof"
+    ThreadCashDailyClaimInput:
+      type: object
+      required: [proof, timezone]
+      properties:
+        timezone:
+          type: string
+        proof:
+          $ref: "#/components/schemas/ThreadCashDailyProof"
+    ThreadCashDailyProgress:
+      type: object
+      required: [ok, heartbeatCount]
+      properties:
+        ok:
+          type: boolean
+        heartbeatCount:
+          type: integer
+        activeSeconds:
+          type: integer
+        counted:
+          type: boolean
+        paused:
+          type: boolean
+    LiveAuctionEligibility:
+      type: object
+      required: [eligible, code, message, blockedUntil]
+      properties:
+        eligible:
+          type: boolean
+        code:
+          type: [string, "null"]
+          enum: [AUCTION_CARD_REQUIRED, AUCTION_ADDRESS_REQUIRED, AUCTION_UNPAID_WIN, null]
+        message:
+          type: [string, "null"]
+        blockedUntil:
+          type: [string, "null"]
+          format: date-time
     LaunchWaitlistInput:
       type: object
       additionalProperties: false

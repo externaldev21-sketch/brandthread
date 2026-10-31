@@ -1,4 +1,8 @@
 import React from 'react';
+vi.mock('@/lib/threadCashAttestation', () => ({
+  isDailyAttestationSupported: () => true,
+  createDailyProof: vi.fn(async () => ({ challengeId: 'test', installId: 'test', platform: 'ios' })),
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
 

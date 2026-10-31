@@ -1275,6 +1275,7 @@ router.post("/checkout/session", validateRequest({ body: checkoutBodySchema }), 
       buyerId,
       sellerId,
       items: cartItems,
+      stripeTaxLiability: taxSwitches.liability ?? "seller",
       chargeModel: money.chargeModel,
       dropId: chargePlan.dropId,
       platformFeeCents: money.platformFeeCents,
@@ -1321,6 +1322,7 @@ router.post("/checkout/session", validateRequest({ body: checkoutBodySchema }), 
           .insert(checkoutSessions)
           .values(insertValues)
           .returning({ id: checkoutSessions.id });
+        for (const auctionId of auctionCheckoutIds) await recordAuctionCheckout(row.id, auctionId, buyerId, tx);
         await reserveStock(tx, row.id, cartItems.map((item) => ({
           variantId: item.variantId, quantity: item.quantity, productName: item.productName,
         })), { now: claimedAt, ttlMs: HOSTED_STOCK_RESERVATION_TTL_MS });
@@ -1383,7 +1385,6 @@ router.post("/checkout/session", validateRequest({ body: checkoutBodySchema }), 
       loyaltyReservation.reservationId = csId;
     }
     // Live auction win: the paid order closes the auction (lib/liveAuctions.ts).
-    for (const auctionId of auctionCheckoutIds) await recordAuctionCheckout(csId, auctionId, buyerId);
     if (threadCashReservation) {
       await bindThreadCashRedemptionToCheckout(
         threadCashReservation.buyerId,

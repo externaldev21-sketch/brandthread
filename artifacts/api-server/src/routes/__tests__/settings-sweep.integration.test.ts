@@ -402,6 +402,25 @@ describe("settings sweep: the control changes what it promises", () => {
     // Switching back on clears the opt-outs.
     await call(SELLER, "PATCH", "/api/taxes/config", { stripeTaxEnabled: true, chargeShippingTax: true });
     expect(await loadSellerTaxSwitches(SELLER)).toEqual({ automaticTax: true, shippingTax: true });
+    const original = await db.execute(sql`SELECT enabled FROM feature_flags WHERE key = 'marketplaceCollectsTax'`);
+    const wasEnabled = (original.rows[0] as { enabled: boolean } | undefined)?.enabled ?? false;
+    try {
+      await db.execute(sql`UPDATE feature_flags SET enabled = true WHERE key = 'marketplaceCollectsTax'`);
+      await call(SELLER, "PATCH", "/api/taxes/config", {
+        stripeTaxEnabled: false, chargeShippingTax: false, marketplaceCollectsTax: false,
+      });
+      expect(await loadSellerTaxSwitches(SELLER)).toEqual({
+        automaticTax: true, shippingTax: true, liability: "platform",
+      });
+      expect((await call(SELLER, "GET", "/api/taxes/status")).body).toMatchObject({
+        stripeTaxEnabled: false, chargeShippingTax: false,
+        automaticTaxAtCheckout: true, shippingTaxAtCheckout: true,
+        marketplaceCollectsTax: true, taxLiability: "platform",
+      });
+    } finally {
+      await db.execute(sql`UPDATE feature_flags SET enabled = ${wasEnabled} WHERE key = 'marketplaceCollectsTax'`);
+      await call(SELLER, "PATCH", "/api/taxes/config", { stripeTaxEnabled: true, chargeShippingTax: true });
+    }
   }));
 
   it("Shopping preferences › turning off personalization drops the cached For You ranking", () => behaviour("Shopping preferences", "Personalized recommendations", async () => {

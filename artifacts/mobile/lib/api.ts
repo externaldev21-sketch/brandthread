@@ -4,6 +4,7 @@
  * Every request attaches the Clerk Bearer token supplied by getToken().
  */
 import type { RisingBrandsResponse } from '@/lib/risingBrands';
+import type { ThreadCashDailyChallenge, ThreadCashDailyChallengeInput, ThreadCashDailyProof, ThreadCashDailyHeartbeatInput, ThreadCashDailyClaimInput, ThreadCashDailyProgress } from '@workspace/api-client-react';
 import { isFeedMediaWrite } from './feedVideoPublish';
 import type { SizeChartData, SizeChartPreset, SizeChartTemplateSummary, SizeChartTemplateDetail } from '@/lib/sizeChartTypes';
 import { prepareImageForUpload, presetForUploadPath } from '@/lib/imageUploadPrep';
@@ -5510,9 +5511,13 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
     threadCash: {
       get: () =>
         get<ThreadCashStatus>('/api/thread-cash'),
-      dailyHeartbeat: (body: { timezone: string; activeSeconds: number }) =>
-        post<{ ok: boolean; heartbeatCount: number }>('/api/thread-cash/daily/heartbeat', body),
-      dailyClaim: (body: { timezone: string; deviceId?: string; activeSeconds: number }) =>
+      dailyChallenge: (body: ThreadCashDailyChallengeInput) =>
+        post<ThreadCashDailyChallenge>('/api/thread-cash/daily/attestation/challenge', body),
+      dailyRegister: (body: ThreadCashDailyProof) =>
+        post<{ installId: string }>('/api/thread-cash/daily/attestation/register', body),
+      dailyHeartbeat: (body: ThreadCashDailyHeartbeatInput) =>
+        post<ThreadCashDailyProgress>('/api/thread-cash/daily/heartbeat', body),
+      dailyClaim: (body: ThreadCashDailyClaimInput) =>
         afterThreadCashWrite(post<ThreadCashCheckInResult>('/api/thread-cash/daily/claim', body)),
       history: (limit = 50) =>
         get<{ history: ThreadCashEntry[] }>(`/api/thread-cash/history?limit=${limit}`),

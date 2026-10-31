@@ -10,8 +10,9 @@ import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import crypto from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
-import { boosts, db, featuredSlots, iapPromotionPurchases, posts, revenueCatWebhookEvents, users } from "@workspace/db";
+import { eq, inArray, or, sql } from "drizzle-orm";
+import { adCampaigns, boosts, db, featuredSlots, iapPromotionPurchases, notificationsFeed, posts, revenueCatWebhookEvents, users } from "@workspace/db";
+import { releasePromotionCreditForTarget } from "../../lib/iapPromotionsStore";
 
 const rc = vi.hoisted(() => ({ purchases: new Map<string, { productId: string; transactionId: string }>() }));
 
@@ -111,9 +112,11 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await db.delete(iapPromotionPurchases).where(eq(iapPromotionPurchases.appUserId, seller));
+  await db.delete(iapPromotionPurchases).where(or(eq(iapPromotionPurchases.appUserId, seller), eq(iapPromotionPurchases.ownerId, seller)));
   await db.delete(revenueCatWebhookEvents).where(eq(revenueCatWebhookEvents.appUserId, seller));
   await db.delete(boosts).where(eq(boosts.sellerId, seller));
+  await db.delete(adCampaigns).where(eq(adCampaigns.sellerId, seller));
+  await db.delete(notificationsFeed).where(inArray(notificationsFeed.userId, [admin, seller]));
   await db.delete(featuredSlots).where(eq(featuredSlots.sellerId, seller));
   await db.delete(posts).where(eq(posts.userId, seller));
   await db.delete(users).where(inArray(users.clerkId, [admin, seller]));
@@ -122,7 +125,10 @@ afterAll(async () => {
 
 beforeEach(async () => {
   delete process.env.IAP_PROMOTIONS_ENABLED;
-  await db.delete(iapPromotionPurchases).where(eq(iapPromotionPurchases.appUserId, seller));
+  await db.delete(iapPromotionPurchases).where(or(eq(iapPromotionPurchases.appUserId, seller), eq(iapPromotionPurchases.ownerId, seller)));
+  await db.delete(boosts).where(eq(boosts.sellerId, seller));
+  await db.delete(adCampaigns).where(eq(adCampaigns.sellerId, seller));
+  await db.delete(notificationsFeed).where(eq(notificationsFeed.userId, admin));
   await db.delete(featuredSlots).where(eq(featuredSlots.sellerId, seller));
 });
 
@@ -252,5 +258,179 @@ describe("wave1-s06: malformed target ids", () => {
     const apply = await call(seller, "POST", "/api/iap-promotions/boost/not-a-uuid/apply-credit");
     expect(apply.status).toBe(404);
     expect(apply.body).toMatchObject({ status: "unmatched" });
+  });
+});
+
+describe("RevenueCat store promotion refunds", () => {
+  function event(tx: string, productId = "brandthread_boost_25", store = "APP_STORE") {
+    return { id: `refund_${crypto.randomUUID()}`, type: "CANCELLATION",
+      app_user_id: seller, transaction_id: tx, product_id: productId,
+      cancel_reason: "CUSTOMER_SUPPORT", store, event_timestamp_ms: Date.now() };
+  }
+  const deliver = (e: ReturnType<typeof event>) =>
+    call(null, "POST", "/api/webhooks/revenuecat", { event: e }, { authorization: RC_AUTH });
+  async function purchase(tx: string) {
+    return (await db.select().from(iapPromotionPurchases).where(eq(iapPromotionPurchases.transactionId, tx)))[0];
+  }
+  async function funded(kind: "boost" | "ad_campaign" | "featured_slot", status?: string, purchaser = seller) {
+    const now = new Date(), endsAt = new Date(Date.now() + 7 * 86400_000);
+    let id: string, product: string, amount: number, table: string;
+    if (kind === "boost") {
+      [{ id }] = await db.insert(boosts).values({
+        sellerId: seller, targetId: postId, targetType: "post", budgetCents: 2500,
+        status: status ?? "active", paidAt: now, startsAt: now, endsAt,
+      }).returning({ id: boosts.id });
+      product = "brandthread_boost_25"; amount = 2500; table = "boosts";
+    } else if (kind === "ad_campaign") {
+      [{ id }] = await db.insert(adCampaigns).values({
+        sellerId: seller, budgetCents: 2500, durationDays: 7, status: status ?? "active",
+        paymentRail: "store", paidAmountCents: 2500, paidAt: now, startsAt: now, endsAt,
+      }).returning({ id: adCampaigns.id });
+      product = "brandthread_ad_25"; amount = 2500; table = "ad_campaigns";
+    } else {
+      [{ id }] = await db.insert(featuredSlots).values({
+        sellerId: seller, durationDays: 7, priceCents: 5900, status: status ?? "approved",
+        paymentRail: "store", paidAt: now, startsAt: now, endsAt,
+      }).returning({ id: featuredSlots.id });
+      product = "brandthread_featured_7d"; amount = 5900; table = "featured_slots";
+    }
+    const tx = storeSale(product);
+    await db.insert(iapPromotionPurchases).values({
+      transactionId: tx, appUserId: purchaser, productId: product, kind,
+      amountCents: amount, targetId: id, grantedAt: now, source: "webhook",
+    });
+    return { id, tx, product, table: sql.identifier(table) };
+  }
+
+  it.each(["APP_STORE", "PLAY_STORE"])("revokes unused %s credit, including while new grants are paused", async store => {
+    const tx = storeSale("brandthread_featured_7d");
+    await db.insert(iapPromotionPurchases).values({
+      transactionId: tx, appUserId: seller, productId: "brandthread_featured_7d",
+      kind: "featured_slot", amountCents: 5900, source: "webhook",
+    });
+    await ageCredit(tx);
+    process.env.IAP_PROMOTIONS_ENABLED = "false";
+    expect((await deliver(event(tx, "brandthread_featured_7d", store))).body.promotion).toBe("refunded");
+    expect((await purchase(tx)).refundedAt).toBeTruthy();
+    delete process.env.IAP_PROMOTIONS_ENABLED;
+    expect((await call(seller, "GET", "/api/iap-promotions/credits")).body.credits).toEqual([]);
+    const slot = await call(seller, "POST", "/api/featured-slots", { durationDays: 7 });
+    const apply = await call(seller, "POST", `/api/iap-promotions/featured/${slot.body.id}/apply-credit`);
+    expect(apply.body.status).toBe("no_credit");
+    // Even if an outdated provider lookup still lists it, the local tombstone wins.
+    const verify = await call(seller, "POST", `/api/iap-promotions/featured/${slot.body.id}/verify`, { transactionId: tx });
+    expect(verify.body.status).toBe("ignored");
+  });
+
+  it.each(["boost", "ad_campaign", "featured_slot"] as const)("stops a running %s and preserves refund audit against stale writes", async kind => {
+    const p = await funded(kind);
+    const e = event(p.tx, p.product);
+    expect((await deliver(e)).status).toBe(200);
+    const result = await db.execute(sql`SELECT status, refund_status FROM ${p.table} WHERE id = ${p.id}::uuid`);
+    expect(result.rows[0]).toMatchObject({ status: "cancelled", refund_status: "store_refunded" });
+    expect(await purchase(p.tx)).toMatchObject({ refundReason: "CUSTOMER_SUPPORT", refundEventId: e.id });
+    await expect(db.execute(sql`UPDATE ${p.table} SET status = 'active' WHERE id = ${p.id}::uuid`)).rejects.toThrow();
+    await db.execute(sql`UPDATE ${p.table} SET refund_status = 'credited' WHERE id = ${p.id}::uuid`);
+    const audit = await db.execute(sql`SELECT refund_status FROM ${p.table} WHERE id = ${p.id}::uuid`);
+    expect(audit.rows[0]).toMatchObject({ refund_status: "store_refunded" });
+    expect(await releasePromotionCreditForTarget(kind, p.id)).toBe(false);
+    expect((await purchase(p.tx)).targetId).toBe(p.id);
+  });
+
+  it.each(["boost", "ad_campaign", "featured_slot"] as const)("cancels a not-yet-started %s", async kind => {
+    const p = await funded(kind, "in_review");
+    expect((await deliver(event(p.tx, p.product))).status).toBe(200);
+    const result = await db.execute(sql`SELECT status FROM ${p.table} WHERE id = ${p.id}::uuid`);
+    expect(result.rows[0]).toMatchObject({ status: "cancelled" });
+  });
+
+  it("records a completed promotion's refund without rewriting its completed status", async () => {
+    const p = await funded("ad_campaign", "completed");
+    await deliver(event(p.tx, p.product));
+    const result = await db.execute(sql`SELECT status, refunded_cents FROM ad_campaigns WHERE id = ${p.id}::uuid`);
+    expect(result.rows[0]).toMatchObject({ status: "completed", refunded_cents: 2500 });
+  });
+
+  it("keeps refund-before-purchase tombstones and survives an already-recorded webhook event", async () => {
+    const tx = storeSale("brandthread_featured_7d"), e = event(tx, "brandthread_featured_7d");
+    await db.insert(revenueCatWebhookEvents).values({ eventId: e.id, appUserId: seller, eventType: "CANCELLATION" });
+    expect((await deliver(e)).body.promotion).toBe("refunded");
+    const slot = await call(seller, "POST", "/api/featured-slots", { durationDays: 7 });
+    const late = await deliver({ ...e, id: `late_${crypto.randomUUID()}`, type: "NON_RENEWING_PURCHASE" });
+    expect(late.body.promotion).toBe("ignored");
+    const [row] = await db.select().from(featuredSlots).where(eq(featuredSlots.id, slot.body.id));
+    expect(row.status).toBe("pending_payment");
+  });
+
+  it("serializes a purchase/refund race so the refund always wins", async () => {
+    const slot = await call(seller, "POST", "/api/featured-slots", { durationDays: 7 });
+    const tx = storeSale("brandthread_featured_7d"), e = event(tx, "brandthread_featured_7d");
+    const results = await Promise.all([
+      deliver({ ...e, id: `purchase_${crypto.randomUUID()}`, type: "NON_RENEWING_PURCHASE" }),
+      deliver(e),
+    ]);
+    expect(results.map(r => r.status)).toEqual([200, 200]);
+    expect((await purchase(tx)).refundedAt).toBeTruthy();
+    const [row] = await db.select().from(featuredSlots).where(eq(featuredSlots.id, slot.body.id));
+    expect(["pending_payment", "cancelled"]).toContain(row.status);
+  });
+
+  it("counts distinct purchases, not deliveries, and alerts admins at the third refund", async () => {
+    for (let i = 0; i < 3; i++) {
+      const e = event(storeSale("brandthread_boost_25"));
+      const repeated = await Promise.all([deliver(e), deliver(e), deliver({ ...e, id: `retry_${crypto.randomUUID()}` })]);
+      expect(repeated.every(r => r.status === 200)).toBe(true);
+    }
+    const queue = await call(admin, "GET", "/api/admin/promotions/refund-reviews");
+    expect(queue.body.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sellerId: seller, refundCount: 3, refundedCreditCents: 7500, reviewRequired: true }),
+    ]));
+    const alerts = await db.select().from(notificationsFeed).where(eq(notificationsFeed.userId, admin));
+    expect(alerts.filter(a => a.type === "promotion_refund_review")).toHaveLength(1);
+    expect((await call(seller, "GET", "/api/admin/promotions/refund-reviews")).status).toBe(403);
+    expect((await call(null, "GET", "/api/admin/promotions/refund-reviews")).status).toBe(401);
+  });
+
+  it("cannot spend a refunded credit during an apply/refund race", async () => {
+    const slot = await call(seller, "POST", "/api/featured-slots", { durationDays: 7 });
+    const tx = storeSale("brandthread_featured_7d");
+    await db.insert(iapPromotionPurchases).values({
+      transactionId: tx, appUserId: seller, productId: "brandthread_featured_7d",
+      kind: "featured_slot", amountCents: 5900, source: "webhook",
+    });
+    await ageCredit(tx);
+    const [applied, refunded] = await Promise.all([
+      call(seller, "POST", `/api/iap-promotions/featured/${slot.body.id}/apply-credit`),
+      deliver(event(tx, "brandthread_featured_7d")),
+    ]);
+    expect([200, 404]).toContain(applied.status);
+    expect(refunded.status).toBe(200);
+    expect((await purchase(tx)).refundedAt).toBeTruthy();
+    const [row] = await db.select().from(featuredSlots).where(eq(featuredSlots.id, slot.body.id));
+    expect(["pending_payment", "cancelled"]).toContain(row.status);
+    expect((await call(seller, "GET", "/api/iap-promotions/credits")).body.credits).toEqual([]);
+  });
+
+  it("accepts an older transaction's recorded value after a catalogue price change", async () => {
+    const p = await funded("featured_slot");
+    await db.update(iapPromotionPurchases).set({ amountCents: 4900 }).where(eq(iapPromotionPurchases.transactionId, p.tx));
+    expect((await deliver(event(p.tx, p.product))).status).toBe(200);
+    expect(await purchase(p.tx)).toMatchObject({ amountCents: 4900, refundedAt: expect.any(Date) });
+  });
+
+  it("attributes a team purchase refund to the funded store owner", async () => {
+    const p = await funded("boost", "active", `team-${tag}`);
+    const result = await deliver(event(p.tx, p.product));
+    expect(result.status).toBe(200);
+    expect((await purchase(p.tx)).ownerId).toBe(seller);
+  });
+
+  it("rejects unauthenticated refund events and retries malformed transaction payloads", async () => {
+    const e = event(storeSale("brandthread_boost_25"));
+    expect((await call(null, "POST", "/api/webhooks/revenuecat", { event: e })).status).toBe(401);
+    expect(await purchase(e.transaction_id)).toBeUndefined();
+    const malformed = { ...e, transaction_id: undefined };
+    expect((await call(null, "POST", "/api/webhooks/revenuecat", { event: malformed }, { authorization: RC_AUTH })).status).toBe(500);
+    expect((await deliver(e)).status).toBe(200);
   });
 });

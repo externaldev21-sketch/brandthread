@@ -14,3 +14,15 @@ Treat recent-sign-in freshness as server-authoritative rather than adding a comp
 **Why:** A successful eligibility check is only a snapshot; proof can expire while the person reads the confirmation screen. A client clock cannot authorize deletion, and a rejected request must not leave password-less users relying on that snapshot.
 
 **How to apply:** On a reauthentication-required rejection, restore the account's available confirmation methods and require new proof before retrying. Preserve the server's ten-minute requirement and do not reinterpret unrelated server failures as proof expiry.
+
+Deleting one profile while keeping another on the same login deliberately
+retains sign-in sessions so the remaining profile and explicit restore action
+stay reachable. Session retention is not permission to publish from the hidden
+profile during the deletion grace period.
+
+**Why:** The owner requires pending-deletion profiles to stop posting,
+commenting and messaging immediately, without removing access to their
+remaining profile.
+
+**How to apply:** Enforce pending deletion at the publishing boundary, not by
+blanket session revocation or an auth denial that would also block restoration.

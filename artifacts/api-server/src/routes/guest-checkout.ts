@@ -413,6 +413,7 @@ router.post("/session", validateRequest({ body: guestCheckoutSchema }), async (r
         const [row] = await tx.insert(checkoutSessions).values({
         id: checkoutIdValue,
         buyerId: null, guestEmail: email, guestAccessTokenHash: tokenHash(accessToken), sellerId, items: cartItems,
+        stripeTaxLiability: taxSwitches.liability ?? "seller",
         shippingAddress: shippingAddressValue, ...(key ? { clientIdempotencyKey: key } : {}),
         chargeModel: money.chargeModel,
         dropId: chargePlan.dropId,

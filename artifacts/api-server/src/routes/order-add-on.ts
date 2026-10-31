@@ -206,7 +206,7 @@ router.post("/:orderId", validateRequest({ body: addSchema }), async (req, res) 
   };
 
   let priced: PricedGroup;
-  let tax: { taxCents: number; calculationId: string | null };
+  let tax: { taxCents: number; calculationId: string | null; taxLiability?: "platform" };
   try {
     priced = withoutShipping(await priceCartGroup({
       buyerId, items: [{ productId: body.productId, variantId: body.variantId, quantity: 1 }], shipping,
@@ -251,6 +251,7 @@ router.post("/:orderId", validateRequest({ body: addSchema }), async (req, res) 
         shippingCents: 0,
         taxCents: tax.taxCents,
         stripeTaxCalculationId: tax.calculationId,
+        stripeTaxLiability: tax.taxLiability ?? "seller",
       }).returning();
       await reserveStock(tx, inserted.id, priced.items.map((item) => ({
         variantId: item.variantId, quantity: item.quantity, productName: item.productName,

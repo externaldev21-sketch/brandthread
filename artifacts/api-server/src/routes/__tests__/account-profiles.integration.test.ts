@@ -258,8 +258,10 @@ describe("per-person limits are shared by linked profiles", () => {
       await db.insert(threadCashStreaks).values({ buyerId: buyerLogin, currentStreak: 1, longestStreak: 1, lastCheckInDate: today, timezone: "UTC" } as any);
       state.userId = linkedSeller;
       const res = await fetch(`${tcBase}/tc/check-in`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timezone: "UTC" }) });
-      expect(res.status).toBe(409);
-      expect(((await res.json()) as { code?: string }).code).toBe("THREAD_CASH_CLAIMED_ON_LINKED_PROFILE");
+      // The old unauthenticated-device check-in can no longer award ANY
+      // profile; daily claims now require account-bound native attestation.
+      expect(res.status).toBe(410);
+      expect(((await res.json()) as { code?: string }).code).toBe("THREAD_CASH_ATTESTATION_REQUIRED");
     } finally {
       await new Promise<void>((resolve) => tcServer.close(() => resolve()));
     }

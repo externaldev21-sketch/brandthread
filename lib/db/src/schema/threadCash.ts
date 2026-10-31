@@ -86,17 +86,16 @@ export const threadCashConfig = pgTable('thread_cash_config', {
   weeklyQuestRewardCents: integer('weekly_quest_reward_cents').default(50),
 });
 
-// Anti-abuse for the active-time daily claim: the client reports cumulative
-// active seconds, but the server independently counts heartbeats it
-// actually received that (buyer-local) day, and requires a minimum count
-// before paying out — a client that just fabricates "420 seconds elapsed"
-// without ever pinging the server can't claim. One row per buyer per local
-// day; heartbeatCount only ever increments.
+// Server-clock daily progress. buyerId is the canonical PERSON, localDate
+// is the server's UTC day; activity never comes from client-reported seconds.
 export const threadCashHeartbeats = pgTable('thread_cash_heartbeats', {
   buyerId:        text('buyer_id').notNull(),
   localDate:      text('local_date').notNull(), // buyer-local YYYY-MM-DD
   heartbeatCount: integer('heartbeat_count').notNull().default(0),
   activeSeconds:  integer('active_seconds').notNull().default(0),
+  installId:      uuid('install_id'),
+  lastAcceptedAt: timestamp('last_accepted_at', { withTimezone: true }),
+  claimedAt:     timestamp('claimed_at', { withTimezone: true }),
   createdAt:      timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt:      timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({

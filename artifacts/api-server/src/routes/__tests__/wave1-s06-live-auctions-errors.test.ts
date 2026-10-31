@@ -36,7 +36,7 @@ describe("live auction unexpected errors", () => {
   it("returns a generic 500 without the internal error message", async () => {
     const id = "00000000-0000-4000-8000-000000000001";
     const res = await fetch(`${base}/api/live/${id}/auctions/${id}/bid`, {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amountCents: 100 }),
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amountCents: 100, autoChargeConsent: "auction-autopay-v1" }),
     });
     expect(res.status).toBe(500);
     const body = await res.json() as any;

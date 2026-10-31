@@ -173,6 +173,8 @@ export type PricedGroup = {
 };
 
 export async function priceCartGroup(input: {
+  /** Server-only automatic auction attempt; never accepted in checkout request schemas. */
+  automaticAuctionPayment?: boolean;
   /** Null for a guest. Used for drop early access. */
   buyerId: string | null;
   /** Who the discount code's per-customer limits count against (the buyer id, or "guest:<email>"). */
@@ -229,6 +231,7 @@ export async function priceCartGroup(input: {
     // auction can't be bought any other way (throws AuctionError).
     const auctionPrice = await resolveAuctionLinePrice({
       buyerId: input.buyerId, productId: item.productId, variantId: item.variantId, quantity: item.quantity, auctionId: item.auctionId ?? null,
+      automaticAuctionPayment: input.automaticAuctionPayment,
     });
     const unitCents = auctionPrice ? auctionPrice.priceCents : (await effectiveUnitPrice({
       productId: item.productId, sellerId: row.sellerId, priceCents: row.priceCents, compareAtPriceCents: row.compareAtPriceCents,
@@ -424,8 +427,8 @@ export function groupChargeTotalCents(group: {
 }
 
 /**
- * Stripe Tax for one seller group, on the seller's connected account (their
- * registrations, their liability). Throws CartCheckoutError TAX_UNAVAILABLE
+ * Stripe Tax for one seller group, on the seller's connected account by default
+ * or the platform when marketplaceCollectsTax is on. Throws CartCheckoutError
  * when Stripe Tax can't calculate for this seller; the app then uses hosted
  * Checkout instead of charging without tax.
  */
@@ -435,15 +438,16 @@ export async function calculateGroupTax(
   shipping: CartShipping,
   /** Loyalty + Thread Cash on this group: they lower the taxable amount, as on hosted Checkout. */
   rewardDiscountCents = 0,
-): Promise<{ taxCents: number; calculationId: string | null }> {
-  // Taxes & duties: no tax when the seller turned automatic tax off, and no
-  // tax on shipping when they turned that off (lib/sellerTaxSwitches.ts).
+): Promise<{ taxCents: number; calculationId: string | null; taxLiability?: "platform" }> {
+  // Effective switches include the platform policy before seller opt-outs.
   const switches = await loadSellerTaxSwitches(group.sellerId);
   if (!switches.automaticTax) return { taxCents: 0, calculationId: null };
   const taxable = taxableAmounts(group, rewardDiscountCents);
   const lineAmounts = taxable.lineAmounts;
   const taxableShipping = switches.shippingTax ? taxable.shippingCents : 0;
-  if (lineAmounts.every((amount) => amount <= 0) && taxableShipping <= 0) return { taxCents: 0, calculationId: null };
+  if (lineAmounts.every((amount) => amount <= 0) && taxableShipping <= 0) return {
+    taxCents: 0, calculationId: null, ...(switches.liability === "platform" ? { taxLiability: "platform" as const } : {}),
+  };
   try {
     const calculation = await stripeClient.tax.calculations.create({
       currency: "usd",
@@ -468,8 +472,11 @@ export async function calculateGroupTax(
         tax_behavior: "exclusive",
       })),
       ...(taxableShipping > 0 ? { shipping_cost: { amount: taxableShipping, tax_behavior: "exclusive" as const } } : {}),
-    }, { stripeAccount: group.sellerStripeAccountId });
-    return { taxCents: Math.max(0, calculation.tax_amount_exclusive ?? 0), calculationId: calculation.id ?? null };
+    }, switches.liability === "platform" ? {} : { stripeAccount: group.sellerStripeAccountId });
+    return {
+      taxCents: Math.max(0, calculation.tax_amount_exclusive ?? 0), calculationId: calculation.id ?? null,
+      ...(switches.liability === "platform" ? { taxLiability: "platform" as const } : {}),
+    };
   } catch {
     throw new CartCheckoutError(409, "USE_HOSTED_CHECKOUT", "Tax couldn't be calculated for this seller here.", { reason: "tax_unavailable" });
   }

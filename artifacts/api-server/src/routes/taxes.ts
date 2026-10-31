@@ -19,7 +19,7 @@ import {
   getSellerTaxYearTotals,
 } from "../lib/sellerTaxLedger";
 import { dutiesAtCheckoutEnabled } from "../lib/intl/duties";
-import { effectiveTaxSwitches } from "../lib/sellerTaxSwitches";
+import { effectiveTaxSwitches, loadSellerTaxSwitches } from "../lib/sellerTaxSwitches";
 
 const router = Router();
 router.use(requireAuth);
@@ -59,6 +59,7 @@ router.get("/status", async (req, res) => {
   const sellerId = getSellerId(req);
   try {
     const config = await getOrCreateTaxConfig(sellerId);
+    const checkoutSwitches = await loadSellerTaxSwitches(sellerId);
 
     // Try to get live Stripe Tax settings if seller has a Connect account
     let stripeSettings: any = null;
@@ -69,25 +70,27 @@ router.get("/status", async (req, res) => {
         .where(eq(users.clerkId, sellerId))
         .limit(1);
 
-      if (user?.stripeAccountId) {
+      if (checkoutSwitches.liability === "platform" || user?.stripeAccountId) {
         try {
           stripeSettings = await (stripe as any).tax.settings.retrieve(
             {},
-            { stripeAccount: user.stripeAccountId },
+            checkoutSwitches.liability === "platform" ? {} : { stripeAccount: user!.stripeAccountId },
           );
         } catch { /* Tax settings may not exist for new accounts */ }
       }
     }
 
-    // Both switches are on unless the seller explicitly turned them off
-    // (lib/sellerTaxSwitches.ts) — the same values checkout uses.
+    // Keep saved seller preferences distinct from effective checkout policy.
     const switches = effectiveTaxSwitches(config);
     res.json({
       stripeTaxEnabled:    switches.automaticTax,
       provider:            "stripe_tax",
       providerConfigured:  Boolean(stripeSettings),
       providerStatus:      stripeSettings ? "configured" : "not_configured",
-      automaticTaxAtCheckout: switches.automaticTax,
+      automaticTaxAtCheckout: checkoutSwitches.automaticTax,
+      ...(checkoutSwitches.liability === "platform" ? {
+        marketplaceCollectsTax: true, taxLiability: "platform", shippingTaxAtCheckout: true,
+      } : {}),
       complianceNote: "Stripe calculates tax when an applicable registration and destination are configured. This setting is not a nexus determination or filing registration.",
       collectDuties:       config.collectDuties,
       // Intl #109: present only while DUTIES_AT_CHECKOUT_ENABLED (with a Zonos key).

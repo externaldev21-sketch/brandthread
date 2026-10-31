@@ -21,7 +21,7 @@ import { useApi } from '@/lib/api';
 import { haptics, haptic } from '@/lib/haptics';
 
 
-import { SUCCESS, SUCCESS_DIM, FONT, FS, RADIUS } from '@/lib/theme';
+import { FONT, FS, RADIUS } from '@/lib/theme';
 
 import { useSellerShell } from '@/contexts/SellerShellContext';
 
@@ -114,7 +114,7 @@ export default function LanguagesScreen() {
 
   return (
     <View style={[s.container, { backgroundColor: 'transparent' }]}>
-      <ScreenHeader title="Store language" />
+      <ScreenHeader title={isBuyer ? 'App language' : 'Store language'} />
       {loading ? (
         <View style={s.center}><ActivityIndicator color={colors.primary} /></View>
       ) : loadError ? (
@@ -138,7 +138,11 @@ export default function LanguagesScreen() {
 
           {/* Language list */}
           <View style={s.section}>
-            {isBuyer ? null : (
+            {isBuyer ? (
+              <Text style={[s.sectionSubtitle, { color: colors.mutedForeground }]}>
+                Brandthread is currently available in English. This saves your preferred language, but does not translate the app yet.
+              </Text>
+            ) : (
               <>
             <Text style={[s.sectionTitle, { color: colors.foreground }]}>Language you write your store in</Text>
             <Text style={[s.sectionSubtitle, { color: colors.mutedForeground }]}>
@@ -171,9 +175,9 @@ export default function LanguagesScreen() {
                     <View style={{ flex: 1 }}>
                       <View style={s.langNameRow}>
                         <Text style={[s.langName, { color: colors.foreground }]}>{lang.name}</Text>
-                        {isSelected && (
-                          <View style={[s.defaultBadge, { backgroundColor: SUCCESS_DIM }]}>
-                            <Text style={[s.defaultBadgeText, { color: SUCCESS }]}>Default</Text>
+                        {lang.code === 'en' && (
+                          <View style={[s.defaultBadge, { backgroundColor: colors.accent }]}>
+                            <Text style={[s.defaultBadgeText, { color: colors.mutedForeground }]}>Default</Text>
                           </View>
                         )}
                       </View>

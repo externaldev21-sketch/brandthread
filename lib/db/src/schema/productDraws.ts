@@ -31,6 +31,7 @@ export type DrawPricedSnapshot = {
   platformFeeBps: number;
   processingFeeEstimateCents: number;
   stripeTaxCalculationId: string | null;
+  stripeTaxLiability?: "seller" | "platform";
   shippingAddress: { name: string; street: string; line2: string | null; city: string; state: string; zip: string; country: string };
 };
 

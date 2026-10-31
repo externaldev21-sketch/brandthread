@@ -312,12 +312,14 @@ export async function activateFeaturedSlotFromStore(
 export async function confirmFeaturedSlotPaidById(
   slotId: string,
   paidAt: Date,
+  transaction?: Parameters<Parameters<typeof db.transaction>[0]>[0],
 ): Promise<{ slot: SlotRow; transitioned: boolean } | null> {
-  const result = await db.transaction(async (tx) => {
+  const work = async (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => {
     const [slot] = await tx.select().from(featuredSlots).where(eq(featuredSlots.id, slotId)).limit(1);
     if (!slot) return null;
     return moveSlotToReview(tx, slot, paidAt, "store");
-  });
+  };
+  const result = transaction ? await work(transaction) : await db.transaction(work);
   if (result?.transitioned && result.slot.stripeCheckoutSessionId) {
     try { await requireStripe().checkout.sessions.expire(result.slot.stripeCheckoutSessionId); } catch { /* best effort */ }
   }

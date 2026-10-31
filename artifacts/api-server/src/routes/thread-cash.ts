@@ -10,8 +10,7 @@
  * switch, monthly budget and per-device cap in lib/threadCash/earnGate.ts.
  *
  * GET  /api/thread-cash             — balance, streak state, config, history
- * POST /api/thread-cash/check-in    — DEPRECATED, kept for older clients; claim today's
- *                                      check-in (server-time, tz-aware)
+ * POST /api/thread-cash/check-in    — retired (410); cannot bypass attested daily claims
  * POST /api/thread-cash/daily/heartbeat — record ~60s of active foreground time today
  * POST /api/thread-cash/daily/claim     — claim today's reward once 7 cumulative active
  *                                      minutes (and enough heartbeats) have been recorded
@@ -51,7 +50,6 @@ import {
   ThreadCashError,
   cancelThreadCash,
   claimThreadCash,
-  awardDailyCheckInOnce,
   awardDailyActiveTimeClaimOnce,
   recordThreadCashHeartbeat,
   getBalanceCents,
@@ -76,7 +74,8 @@ import { getFundingBalances } from "../lib/threadCash/funding";
 import { stripe } from "../lib/stripe";
 import { liveTipsGate } from "../lib/liveTips";
 import { broadcastToRoom } from "../ws/liveHub";
-import { threadCashEarnPauseReason } from "../lib/threadCash/earnGate";
+import { threadCashEarnPauseReason, assertThreadCashEarnAllowed } from "../lib/threadCash/earnGate";
+import { createDailyChallenge, dailyChallengeInput, dailyProofInput, verifyDailyProof } from "../lib/threadCash/attestation";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -214,129 +213,78 @@ router.get("/", async (req, res) => {
 // twice, since the awarded reference is the exact resulting local date and
 // the DB enforces one row per (buyer, date).
 router.post("/check-in", async (req, res) => {
-  const buyerId = (req as any).clerkUserId as string;
-  // Admin kill switch (BT-448): answer "nothing today" so the client stops retrying.
-  if (await isThreadCashPaused("rewards")) { res.json(pausedRewardBody(await getBalanceCents(db, buyerId))); return; }
-  const timezone = normalizeTimezone(req.body?.timezone);
-  const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId.slice(0, 128) : null;
-
-  const [config, { state: previousState }] = await Promise.all([
-    getThreadCashConfig(),
-    loadStreakState(buyerId),
-  ]);
-  const now = new Date();
-  const result = computeCheckIn(previousState, config, now, timezone);
-
-  if (result.alreadyCheckedInToday) {
-    res.status(409).json({
-      error: "You've already checked in today.",
-      code: "THREAD_CASH_ALREADY_CHECKED_IN",
-      streak: { ...result.state, timezone, dayInCycle: result.dayInCycle },
-    });
-    return;
+  if (await isThreadCashPaused("rewards")) {
+    res.json(pausedRewardBody(await getBalanceCents(db, (req as any).clerkUserId))); return;
   }
+  res.status(410).json({ error: "Update the app to earn daily Thread Cash.", code: "THREAD_CASH_ATTESTATION_REQUIRED" });
+});
 
-  if (await linkedProfileClaimedToday(buyerId, config, now, timezone)) {
-    res.status(409).json(LINKED_CLAIM_BODY);
-    return;
-  }
-
-  let created: boolean;
+router.post("/daily/attestation/challenge", async (req, res) => {
+  const input = dailyChallengeInput.safeParse(req.body);
+  if (!input.success) { res.status(400).json({ error: "Invalid attestation challenge request." }); return; }
   try {
-    ({ created } = await awardDailyCheckInOnce({
-      buyerId,
-      localDate: result.state.lastCheckInDate!,
-      earnedCents: result.earnedCents,
-      streakBonusCents: result.streakBonusCents,
-      deviceId,
-    }));
+    res.json(await createDailyChallenge((req as any).clerkUserId, input.data));
   } catch (error) {
-    if (error instanceof ThreadCashError && NO_REWARD_TODAY_CODES.has(error.code)) {
-      sendNoRewardToday(res, error, await getBalanceCents(db, buyerId));
-      return;
-    }
-    if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
-      return;
-    }
-    throw error;
+    if (!(error instanceof ThreadCashError)) throw error;
+    res.status(error.status).json({ error: error.message, code: error.code });
   }
+});
 
-  // A concurrent request may have already claimed this exact local date
-  // between the read above and the award; the unique index is the real
-  // guard, this just keeps the persisted streak row from double-incrementing.
-  if (created) {
-    await db.insert(threadCashStreaks).values({
-      buyerId,
-      timezone,
-      currentStreak: result.state.currentStreak,
-      longestStreak: result.state.longestStreak,
-      lastCheckInDate: result.state.lastCheckInDate,
-      lastCheckInAt: now,
-      lastDeviceId: deviceId,
-    }).onConflictDoUpdate({
-      target: threadCashStreaks.buyerId,
-      set: {
-        timezone,
-        currentStreak: result.state.currentStreak,
-        longestStreak: result.state.longestStreak,
-        lastCheckInDate: result.state.lastCheckInDate,
-        lastCheckInAt: now,
-        lastDeviceId: deviceId,
-        updatedAt: now,
-      },
-    });
+router.post("/daily/attestation/register", async (req, res) => {
+  const proof = dailyProofInput.safeParse(req.body);
+  if (!proof.success) { res.status(400).json({ error: "Invalid installation proof." }); return; }
+  try {
+    res.json({ installId: await verifyDailyProof((req as any).clerkUserId, "register", proof.data) });
+  } catch (error) {
+    if (!(error instanceof ThreadCashError)) throw error;
+    res.status(error.status).json({ error: error.message, code: error.code });
   }
-
-  const balanceCents = await getBalanceCents(db, buyerId);
-  res.json({
-    ok: true,
-    earnedCents: created ? result.earnedCents : 0,
-    streakBonusCents: created ? result.streakBonusCents : 0,
-    streakBroken: result.streakBroken,
-    balanceCents,
-    streak: {
-      currentStreak: result.state.currentStreak,
-      longestStreak: result.state.longestStreak,
-      lastCheckInDate: result.state.lastCheckInDate,
-      timezone,
-      dayInCycle: result.dayInCycle,
-      streakBonusDays: config.streakBonusDays,
-    },
-  });
 });
 
 // ─── POST /api/thread-cash/daily/heartbeat ──────────────────────────────────
-// Body: { timezone?: string }. Fired roughly every 60s the app is
-// foregrounded. Purely additive bookkeeping — never itself pays out
-// anything — so it's safe to call liberally; /daily/claim is what actually
-// checks the accumulated count against the config gate.
+// Body: { proof }. Fresh provider proof for this action is mandatory.
+// Server-clock interval admission is atomic across installs and profiles.
 router.post("/daily/heartbeat", async (req, res) => {
   const buyerId = (req as any).clerkUserId as string;
-  const timezone = normalizeTimezone(req.body?.timezone);
-  const activeSeconds = Math.max(0, Math.floor(Number(req.body?.activeSeconds)) || 0);
   // Rewards off (kill switch): nothing to count toward.
   if (await threadCashEarnPauseReason()) {
     res.json({ ok: true, heartbeatCount: 0, paused: true });
     return;
   }
-  const localDate = localDateString(new Date(), timezone);
-  const { heartbeatCount } = await recordThreadCashHeartbeat(buyerId, localDate, activeSeconds);
-  res.json({ ok: true, heartbeatCount });
+  const proof = dailyProofInput.safeParse(req.body?.proof);
+  if (!proof.success) { res.status(403).json({ error: "Device verification required.", code: "THREAD_CASH_ATTESTATION_REQUIRED" }); return; }
+  try {
+    const installId = await verifyDailyProof(buyerId, "heartbeat", proof.data);
+    res.json({ ok: true, ...await recordThreadCashHeartbeat(buyerId, installId) });
+  } catch (error) {
+    if (!(error instanceof ThreadCashError)) throw error;
+    res.status(error.status).json({ error: error.message, code: error.code });
+  }
 });
 
 // ─── POST /api/thread-cash/daily/claim ──────────────────────────────────────
-// Body: { timezone?: string, deviceId?: string, activeSeconds: number }.
-// Replaces the button-tap /check-in as the buyer-facing trigger: the client
-// calls this once its cumulative foreground time for today reaches 420s.
-// "Server time" is still authoritative for which calendar day this is, same
-// as /check-in — see that handler's note.
+// Body: { timezone, proof }. Timezone controls streak display only; reward
+// eligibility and one-per-person admission use a server-owned UTC day.
 router.post("/daily/claim", async (req, res) => {
   const buyerId = (req as any).clerkUserId as string;
   if (await isThreadCashPaused("rewards")) { res.json(pausedRewardBody(await getBalanceCents(db, buyerId))); return; }
+  try { await assertThreadCashEarnAllowed(); }
+  catch (error) {
+    if (!(error instanceof ThreadCashError)) throw error;
+    sendNoRewardToday(res, error, await getBalanceCents(db, buyerId));
+    return;
+  }
   const timezone = normalizeTimezone(req.body?.timezone);
-  const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId.slice(0, 128) : null;
-  const activeSeconds = Math.max(0, Math.floor(Number(req.body?.activeSeconds)) || 0);
+  const proof = dailyProofInput.safeParse(req.body?.proof);
+  if (!proof.success) { res.status(403).json({ error: "Device verification required.", code: "THREAD_CASH_ATTESTATION_REQUIRED" }); return; }
+  let deviceId: string;
+  try {
+    deviceId = await verifyDailyProof(buyerId, "claim", proof.data);
+  } catch (error) {
+    if (!(error instanceof ThreadCashError)) throw error;
+    res.status(error.status).json({ error: error.message, code: error.code });
+    return;
+  }
 
   const [config, { state: previousState }] = await Promise.all([
     getThreadCashConfig(),
@@ -367,7 +315,6 @@ router.post("/daily/claim", async (req, res) => {
       earnedCents: result.earnedCents,
       streakBonusCents: result.streakBonusCents,
       deviceId,
-      activeSeconds,
     }));
   } catch (error) {
     if (error instanceof ThreadCashError && NO_REWARD_TODAY_CODES.has(error.code)) {

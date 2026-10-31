@@ -395,6 +395,7 @@ export async function acceptOffer(
         taxCents: tax.taxCents,
         tipCents: 0,
         stripeTaxCalculationId: tax.calculationId,
+        stripeTaxLiability: tax.taxLiability ?? "seller",
         upsellOfOrderId: input.orderId,
       }).returning();
       await reserveStock(tx, inserted.id, priced.items.map((item) => ({

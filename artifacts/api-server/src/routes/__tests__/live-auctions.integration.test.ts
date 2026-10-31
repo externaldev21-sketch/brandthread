@@ -9,13 +9,34 @@ import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import crypto from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
-  blocks, db, liveAuctionBids, liveAuctionCheckouts, liveAuctions, liveStreams, productVariants, products, users,
+  blocks, db, liveAuctionBids, liveAuctionCheckouts, liveAuctionOffers, liveAuctions, liveStreams, productVariants, products, users,
 } from "@workspace/db";
 
 const auth = vi.hoisted(() => ({ userId: "" }));
 const broadcasts = vi.hoisted(() => [] as Array<{ streamId: string; payload: any }>);
+const payment = vi.hoisted(() => ({
+  eligibilityCode: null as string | null,
+  charge: vi.fn(async () => "checkout_required"),
+  cancel: vi.fn(async () => ({ id: "pi_test", status: "canceled" })),
+  retrieve: vi.fn(async () => ({ id: "pi_test", status: "requires_payment_method" })),
+  sessionRetrieve: vi.fn(async (): Promise<any> => ({ id: "cs_async", status: "complete", payment_status: "unpaid", payment_intent: "pi_test" })),
+  sessionExpire: vi.fn(async (): Promise<any> => ({ id: "cs_async", status: "expired", payment_status: "unpaid" })),
+}));
+vi.mock("../../lib/liveAuctionEligibility", () => ({
+  auctionBidEligibility: async () => ({
+    eligibility: { eligible: !payment.eligibilityCode, code: payment.eligibilityCode, message: "Payment requirement", blockedUntil: null },
+    snapshot: { customerId: "cus_test", paymentMethodId: "pm_test", email: "auction@example.test", consentVersion: "auction-autopay-v1",
+      shipping: { name: "Test Buyer", street: "1 Test St", city: "Test", state: "CA", zip: "90001", country: "US", phone: "5551234567", line2: null } },
+  }),
+}));
+vi.mock("../../lib/auctionAutoCharge", () => ({ attemptAuctionCharge: payment.charge }));
+vi.mock("../../lib/stripe", () => ({
+  requireStripe: () => ({ paymentIntents: { cancel: payment.cancel, retrieve: payment.retrieve },
+    checkout: { sessions: { retrieve: payment.sessionRetrieve, expire: payment.sessionExpire } } }),
+}));
+vi.mock("../notifications-feed", () => ({ publishNotification: vi.fn(async () => ({})) }));
 
 vi.mock("../../middlewares/requireAuth", () => ({
   // The caller rides on a header so concurrent requests keep their own identity.
@@ -82,7 +103,7 @@ async function start(productId: string, extra: Record<string, unknown> = {}) {
 }
 
 async function bid(userId: string, auctionId: string, amountCents: number) {
-  return request(`/api/live/${streamId}/auctions/${auctionId}/bid`, "POST", { amountCents }, userId);
+  return request(`/api/live/${streamId}/auctions/${auctionId}/bid`, "POST", { amountCents, autoChargeConsent: "auction-autopay-v1" }, userId);
 }
 
 /** Moves an auction's clock (instead of sleeping in tests). */
@@ -111,9 +132,14 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  payment.eligibilityCode = null;
+  payment.charge.mockResolvedValue("checkout_required");
+  payment.retrieve.mockResolvedValue({ id: "pi_test", status: "requires_payment_method" });
   await setFlag(true);
-  // One open auction per live: clear any left open by the previous case.
-  await db.update(liveAuctions).set({ status: "cancelled" }).where(sql`${liveAuctions.streamId} = ${streamId}::uuid AND ${liveAuctions.status} = 'open'`);
+  // Each lifecycle case owns its offers; do not sweep an earlier case's wins.
+  await db.update(liveAuctions).set({ status: "cancelled" }).where(eq(liveAuctions.streamId, streamId));
+  await db.execute(sql`DELETE FROM live_auction_offers WHERE auction_id IN
+    (SELECT id FROM live_auctions WHERE stream_id = ${streamId}::uuid)`);
 });
 
 afterAll(async () => {
@@ -121,6 +147,7 @@ afterAll(async () => {
   const auctionRows = await db.select({ id: liveAuctions.id }).from(liveAuctions).where(eq(liveAuctions.streamId, streamId));
   const ids = auctionRows.map((r) => r.id);
   if (ids.length) {
+    await db.delete(liveAuctionOffers).where(inArray(liveAuctionOffers.auctionId, ids));
     await db.delete(liveAuctionBids).where(inArray(liveAuctionBids.auctionId, ids));
     await db.delete(liveAuctionCheckouts).where(inArray(liveAuctionCheckouts.auctionId, ids));
     await db.delete(liveAuctions).where(inArray(liveAuctions.id, ids));
@@ -169,6 +196,24 @@ describe("starting an auction", () => {
 });
 
 describe("bidding", () => {
+  it("refuses old clients that have not accepted automatic-payment terms", async () => {
+    const { productId } = await oneOfOne("Consent requirements");
+    const id = (await start(productId)).body.auction.id;
+    const result = await request(`/api/live/${streamId}/auctions/${id}/bid`, "POST", { amountCents: 500 }, ana);
+    expect(result.status).toBe(400);
+    expect(result.body.code).toBe("AUCTION_CONSENT_REQUIRED");
+    expect(await db.select().from(liveAuctionBids).where(eq(liveAuctionBids.auctionId, id))).toHaveLength(0);
+  });
+  it("rejects bidding without a saved card or complete shipping address", async () => {
+    const { productId } = await oneOfOne("Payment requirements");
+    const id = (await start(productId)).body.auction.id;
+    for (const code of ["AUCTION_CARD_REQUIRED", "AUCTION_ADDRESS_REQUIRED"]) {
+      payment.eligibilityCode = code;
+      expect((await bid(ana, id, 500)).body.code).toBe(code);
+    }
+    const rows = await db.select().from(liveAuctionBids).where(eq(liveAuctionBids.auctionId, id));
+    expect(rows).toHaveLength(0);
+  });
   it("orders bids by the increment ladder and tracks the leader", async () => {
     const { productId } = await oneOfOne("Ladder piece");
     const id = (await start(productId)).body.auction.id;
@@ -217,6 +262,161 @@ describe("bidding", () => {
     // Accepted bids, in time order, always went up by at least the increment.
     const ordered = [...bidsRows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     for (let i = 1; i < ordered.length; i++) expect(ordered[i].amountCents).toBeGreaterThan(ordered[i - 1].amountCents);
+  });
+});
+
+describe("payment safety and runner-up offers", () => {
+  async function wonWithRunners() {
+    const piece = await oneOfOne("Runner-up piece");
+    const id = (await start(piece.productId)).body.auction.id;
+    await bid(ana, id, 500);
+    await bid(ben, id, 600);
+    await bid(ana, id, 700);
+    await bid(cleo, id, 800);
+    await setEndsIn(id, -1);
+    const { settleDueAuctions } = await import("../../lib/liveAuctions");
+    await settleDueAuctions();
+    return { id, piece };
+  }
+
+  it("records successful automatic payment and never offers the paid piece to a runner-up", async () => {
+    payment.charge.mockResolvedValue("paid");
+    const { id } = await wonWithRunners();
+    const [row] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(row.paymentStatus).toBe("paid");
+    await db.update(liveAuctions).set({ payBy: new Date(Date.now() - 1) }).where(eq(liveAuctions.id, id));
+    const { settleDueAuctions } = await import("../../lib/liveAuctions");
+    await settleDueAuctions();
+    const [still] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(still.winnerUserId).toBe(cleo);
+    expect(still.offerNumber).toBe(0);
+  });
+
+  it("promotes distinct bidders at their own highest bids, with fresh windows, then releases only after exhaustion", async () => {
+    const { id, piece } = await wonWithRunners();
+    const { settleDueAuctions, resolveAuctionLinePrice } = await import("../../lib/liveAuctions");
+    const now = new Date();
+    await db.update(liveAuctions).set({ payBy: new Date(now.getTime() - 1) }).where(eq(liveAuctions.id, id));
+    await settleDueAuctions(now, streamId);
+    const [next] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(next).toMatchObject({ winnerUserId: ana, currentBidCents: 700, offerNumber: 1, paymentStatus: "checkout_required" });
+    expect(next.payBy!.getTime()).toBe(now.getTime() + 24 * 3600_000);
+    expect(await resolveAuctionLinePrice({ buyerId: ana, productId: piece.productId, variantId: piece.variantIds[0], quantity: 1, auctionId: id }))
+      .toEqual({ priceCents: 700, auctionId: id });
+    await expect(resolveAuctionLinePrice({ buyerId: cleo, productId: piece.productId, variantId: piece.variantIds[0], quantity: 1, auctionId: id }))
+      .rejects.toMatchObject({ code: "AUCTION_NOT_WON" });
+    const expired = await db.select().from(liveAuctionOffers).where(eq(liveAuctionOffers.auctionId, id));
+    expect(expired.find(o => o.bidderId === cleo)?.status).toBe("expired");
+    const secondNow = new Date(now.getTime() + 25 * 3600_000);
+    await settleDueAuctions(secondNow, streamId);
+    const [second] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(second).toMatchObject({ winnerUserId: ben, currentBidCents: 600, offerNumber: 2 });
+    await settleDueAuctions(new Date(secondNow.getTime() + 25 * 3600_000), streamId);
+    const [last] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(last.status).toBe("unsold");
+    expect(last.winnerUserId).toBeNull();
+  });
+
+  it("reconciles a payment that succeeded before its webhook instead of penalizing or promoting", async () => {
+    const { id } = await wonWithRunners();
+    const csId = crypto.randomUUID();
+    await db.execute(sql`INSERT INTO checkout_sessions (id, buyer_id, seller_id, items, stripe_payment_intent_id)
+      VALUES (${csId}::uuid, ${cleo}, ${host}, '[]'::json, 'pi_test')`);
+    const { recordAuctionCheckout, settleDueAuctions } = await import("../../lib/liveAuctions");
+    await recordAuctionCheckout(csId, id, cleo);
+    payment.retrieve.mockResolvedValue({ id: "pi_test", status: "succeeded" });
+    await db.update(liveAuctions).set({ payBy: new Date(Date.now() - 1) }).where(eq(liveAuctions.id, id));
+    await settleDueAuctions(new Date(), streamId);
+    const [row] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(row.paymentStatus).toBe("paid");
+    expect(row.winnerUserId).toBe(cleo);
+    await db.execute(sql`DELETE FROM checkout_sessions WHERE id = ${csId}::uuid`);
+  });
+
+  it("blocks a bidder with an expired win and permits bids after the 30-day cutoff", async () => {
+    const piece = await oneOfOne("Unpaid win block");
+    const id = (await start(piece.productId)).body.auction.id;
+    await db.insert(liveAuctionOffers).values({
+      auctionId: crypto.randomUUID(), bidderId: bidders[0], amountCents: 500, offerNumber: 0,
+      status: "expired", payBy: new Date(Date.now() - 1000), expiredAt: new Date(Date.now() - 1000),
+    });
+    expect((await bid(bidders[0], id, 500)).body.code).toBe("AUCTION_UNPAID_WIN");
+    await db.update(liveAuctionOffers).set({ expiredAt: new Date(Date.now() - 31 * 86400_000) })
+      .where(eq(liveAuctionOffers.bidderId, bidders[0]));
+    expect((await bid(bidders[0], id, 500)).status).toBe(200);
+    await db.delete(liveAuctionOffers).where(eq(liveAuctionOffers.bidderId, bidders[0]));
+  });
+
+  it("concurrent expiry workers issue only one runner-up offer", async () => {
+    const { id } = await wonWithRunners();
+    await db.update(liveAuctions).set({ payBy: new Date(Date.now() - 1) }).where(eq(liveAuctions.id, id));
+    const { processAuctionPayments } = await import("../../lib/liveAuctionPayments");
+    await Promise.all(Array.from({ length: 5 }, () => processAuctionPayments(new Date(), streamId)));
+    const offers = await db.select().from(liveAuctionOffers).where(eq(liveAuctionOffers.auctionId, id));
+    expect(offers).toHaveLength(2);
+    expect(offers.filter(o => o.offerNumber === 1)).toHaveLength(1);
+    const [row] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(row.offerNumber).toBe(1);
+  });
+
+  it("keeps processing payments reserved and rejects checkout claims during expiry", async () => {
+    const { id } = await wonWithRunners();
+    const csId = crypto.randomUUID();
+    await db.execute(sql`INSERT INTO checkout_sessions (id, buyer_id, seller_id, items, stripe_payment_intent_id)
+      VALUES (${csId}::uuid, ${cleo}, ${host}, '[]'::json, 'pi_test')`);
+    const { recordAuctionCheckout, settleDueAuctions } = await import("../../lib/liveAuctions");
+    await recordAuctionCheckout(csId, id, cleo);
+    payment.retrieve.mockResolvedValue({ id: "pi_test", status: "processing" });
+    await db.update(liveAuctions).set({ payBy: new Date(Date.now() - 1) }).where(eq(liveAuctions.id, id));
+    await settleDueAuctions(new Date(), streamId);
+    const [row] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(row.winnerUserId).toBe(cleo);
+    expect(row.offerNumber).toBe(0);
+    expect(row.paymentStatus).toBe("charging");
+    await expect(recordAuctionCheckout(crypto.randomUUID(), id, cleo)).rejects.toMatchObject({ code: "AUCTION_OFFER_CHANGED" });
+    await db.execute(sql`DELETE FROM checkout_sessions WHERE id = ${csId}::uuid`);
+  });
+  it("keeps completed/unpaid hosted Checkout pending, then promotes a runner after asynchronous failure", async () => {
+    const { id } = await wonWithRunners();
+    const csId = crypto.randomUUID();
+    await db.execute(sql`INSERT INTO checkout_sessions (id, buyer_id, seller_id, items, stripe_session_id)
+      VALUES (${csId}::uuid, ${cleo}, ${host}, '[]'::json, 'cs_async')`);
+    const { recordAuctionCheckout, settleDueAuctions } = await import("../../lib/liveAuctions");
+    await recordAuctionCheckout(csId, id, cleo);
+    payment.sessionRetrieve.mockResolvedValue({ id: "cs_async", status: "complete", payment_status: "unpaid", payment_intent: "pi_test" });
+    payment.retrieve.mockResolvedValue({ id: "pi_test", status: "processing" });
+    await db.update(liveAuctions).set({ payBy: new Date(Date.now() - 1000) }).where(eq(liveAuctions.id, id));
+    await settleDueAuctions(new Date(), streamId);
+    const [pending] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(pending.paymentStatus).toBe("charging");
+    expect(pending.winnerUserId).toBe(cleo);
+    const [currentOffer] = await db.select().from(liveAuctionOffers)
+      .where(and(eq(liveAuctionOffers.auctionId, id), eq(liveAuctionOffers.bidderId, cleo)));
+    expect(currentOffer.expiredAt).toBeNull();
+    const { unpaidWinBlock } = await vi.importActual<typeof import("../../lib/liveAuctionEligibility")>("../../lib/liveAuctionEligibility");
+    expect(await unpaidWinBlock(cleo)).toBeNull();
+    const anotherPiece = await oneOfOne("During async settlement");
+    const anotherId = (await start(anotherPiece.productId)).body.auction.id;
+    expect((await bid(cleo, anotherId, 500)).status).toBe(200);
+    // Stripe's async-payment failure leaves this same completed session unpaid
+    // and its reusable PaymentIntent requires a new payment method.
+    payment.retrieve.mockResolvedValue({ id: "pi_test", status: "requires_payment_method" });
+    payment.cancel.mockResolvedValue({ id: "pi_test", status: "canceled" });
+    await settleDueAuctions(new Date(), streamId);
+    expect(payment.cancel).toHaveBeenCalledWith("pi_test");
+    const [next] = await db.select().from(liveAuctions).where(eq(liveAuctions.id, id));
+    expect(next.winnerUserId).toBe(ana);
+    expect(next.offerNumber).toBe(1);
+    expect(next.currentBidCents).toBe(700);
+    const [expired] = await db.select().from(liveAuctionOffers)
+      .where(and(eq(liveAuctionOffers.auctionId, id), eq(liveAuctionOffers.bidderId, cleo)));
+    expect(expired.expiredAt).not.toBeNull();
+    expect(await unpaidWinBlock(cleo)).not.toBeNull();
+    // Give someone else the lead so "already leading" doesn't reject the
+    // attempted bid before the account's unpaid-win restriction is checked.
+    expect((await bid(ben, anotherId, 600)).status).toBe(200);
+    expect((await bid(cleo, anotherId, 700)).body.code).toBe("AUCTION_UNPAID_WIN");
+    await db.execute(sql`DELETE FROM checkout_sessions WHERE id = ${csId}::uuid`);
   });
 });
 

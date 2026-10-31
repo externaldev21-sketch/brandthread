@@ -548,7 +548,8 @@ export default function LiveScreen() {
                   <LiveAuctionCard
                     auction={auctionState.auction}
                     receivedAt={auctionState.receivedAt}
-                    onBid={amount => { void auctionState.bid(amount).then(m => { if (m) setNotice(m); }); }}
+                    // Quick bid opens the same confirm sheet: no bid without explicit consent.
+                    onBid={() => setCustomBidOpen(true)}
                     onCustom={() => setCustomBidOpen(true)}
                     // Paying happens in the live player's in-stream checkout, at the winning price.
                     onPay={() => {
@@ -611,6 +612,8 @@ export default function LiveScreen() {
           visible={customBidOpen}
           onClose={() => setCustomBidOpen(false)}
           onSubmit={auctionState.bid}
+          eligibility={auctionState.eligibility}
+          onRefreshEligibility={auctionState.refreshEligibility}
         />
       )}
       {options && (

@@ -20,6 +20,7 @@ import { requireAuth, requireModerator } from "../middlewares/requireAuth";
 import { checkPostMediaEligibility, refundBoostRecord } from "./boosts";
 import { refundSlotRecord, settleSlotWindow } from "./featured-slots";
 import { slotDisplayState } from "../lib/promotions/featured";
+import { listPromotionRefundReviews } from "../lib/iapPromotionRefunds";
 
 const router = Router();
 router.use(requireAuth);
@@ -40,6 +41,10 @@ async function audit(kind: "boost" | "featured_slot", targetId: string, reviewer
 }
 
 // ─── Queue ────────────────────────────────────────────────────────────────────
+
+router.get("/refund-reviews", async (_req, res) => {
+  res.json({ items: await listPromotionRefundReviews() });
+});
 
 router.get("/", async (req, res) => {
   const status = String(req.query.status ?? "in_review");

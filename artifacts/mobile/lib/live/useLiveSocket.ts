@@ -47,6 +47,7 @@ export type LiveSocketEvent =
   | { type: 'cohost_removed'; userId: string }
   // Live auctions (routes/live-auctions.ts, live_auctions flag)
   | { type: 'auction_started' | 'auction_bid' | 'auction_ended'; auction: import('./liveAuction').LiveAuction }
+  | { type: 'auction_payment_updated' }
   /** Synthesised client-side when the server closes this socket with 4003 (host banned this viewer). */
   | { type: 'removed' }
   /** The stream ended (host ended it, restarted, or went silent). */

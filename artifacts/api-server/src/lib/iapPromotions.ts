@@ -90,12 +90,16 @@ export type PurchaseRow = {
   amountCents: number;
   targetId: string | null;
   grantedAt: Date | null;
+  refundedAt?: Date | null;
+  ownerId?: string | null;
 };
 
 export type PromoTarget = { id: string; budgetCents: number };
 export type ActivateResult = "activated" | "already_active" | "ineligible";
 
 export interface PromoStore {
+  /** Production store serializes grant/credit/refund in one DB transaction. */
+  atomic?<T>(work: (store: PromoStore) => Promise<T>): Promise<T>;
   /** Insert the purchase if new. Returns the stored row and whether this call created it. */
   claimPurchase(row: Omit<PurchaseRow, "targetId" | "grantedAt"> & { source: string }): Promise<{ created: boolean; purchase: PurchaseRow }>;
   /**
@@ -140,6 +144,7 @@ export async function grantPromotionPurchase(
     now?: Date;
   },
 ): Promise<GrantResult> {
+  if (store.atomic) return store.atomic(s => grantPromotionPurchase(s, input));
   const parsed = parsePromoProductId(input.productId);
   if (!parsed || !input.transactionId) return { status: "ignored" };
   if (input.expectedKind && parsed.kind !== input.expectedKind) return { status: "ignored" };
@@ -152,9 +157,11 @@ export async function grantPromotionPurchase(
     kind: parsed.kind,
     amountCents: parsed.amountCents,
     source: input.source,
+    ownerId: input.ownerId ?? input.appUserId,
   });
   // A purchase belongs to whoever RevenueCat says bought it, never to a second claimant.
   if (purchase.appUserId !== input.appUserId) return { status: "conflict" };
+  if (purchase.refundedAt) return { status: "ignored" };
   if (purchase.grantedAt && purchase.targetId) {
     return { status: "already_granted", kind: parsed.kind, targetId: purchase.targetId };
   }
@@ -194,6 +201,7 @@ export async function applyPromotionCredit(
   store: PromoStore,
   input: { appUserId: string; ownerId?: string; kind: PromoKind; targetId: string; now?: Date },
 ): Promise<ApplyCreditResult> {
+  if (store.atomic) return store.atomic(s => applyPromotionCredit(s, input));
   const now = input.now ?? new Date();
   const target = await store.findTarget(input.kind, input.ownerId ?? input.appUserId, input.targetId);
   if (!target) return { status: "unmatched", kind: input.kind };
@@ -235,6 +243,8 @@ export function findPurchaseInPayload(
   if (!Array.isArray(items)) return null;
   for (const item of items) {
     const rec = item as Record<string, unknown>;
+    // Never let client verification revive a provider-refunded purchase.
+    if (rec.status === "refunded" || rec.refunded_at || rec.refunded_at_ms) continue;
     const ids = [rec.store_purchase_identifier, rec.transaction_id, rec.id].filter((v) => typeof v === "string");
     if (!ids.includes(transactionId)) continue;
     const rawProduct = rec.product_id ?? rec.product_identifier ?? rec.store_product_identifier;
@@ -256,4 +266,18 @@ export function promotionPurchaseFromWebhookEvent(event: unknown): {
   if (typeof appUserId !== "string" || typeof productId !== "string" || !transactionId) return null;
   if (!parsePromoProductId(productId)) return null;
   return { appUserId, transactionId, productId };
+}
+
+/** Non-renewing promotion refunds, not ordinary subscription cancellation. */
+export function promotionRefundFromWebhookEvent(event: unknown): {
+  appUserId: string; transactionId: string; productId: string; reason: string;
+} | null {
+  const e = event as Record<string, unknown> | null;
+  if (!e || e.type !== "CANCELLATION") return null;
+  // RevenueCat documents CUSTOMER_SUPPORT for store refunds.
+  // DEVELOPER_INITIATED is also a revocation of a one-off store purchase.
+  if (!["CUSTOMER_SUPPORT", "DEVELOPER_INITIATED"].includes(String(e.cancel_reason))) return null;
+  const purchase = promotionPurchaseFromWebhookEvent({ ...e, type: "NON_RENEWING_PURCHASE" });
+  if (!purchase && parsePromoProductId(e.product_id)) throw new Error("Missing promotion refund transaction");
+  return purchase ? { ...purchase, reason: String(e.cancel_reason) } : null;
 }

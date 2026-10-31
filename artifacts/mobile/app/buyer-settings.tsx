@@ -164,7 +164,7 @@ export default function BuyerSettingsScreen() {
                   {!textOnly && <Icon name={item.icon} size={ROW_ICON_SIZE} color={color} />}
                   <View style={s.rowText}>
                     <Text style={[s.rowLabel, { color }]} numberOfLines={1}>{item.label}</Text>
-                    {item.showDescription && item.action === 'delete-account' ? (
+                    {item.showDescription ? (
                       <Text style={[s.rowDescription, { color: theme.subtle }]} numberOfLines={1}>{item.description}</Text>
                     ) : null}
                   </View>
@@ -212,7 +212,7 @@ function styles(theme: ReturnType<typeof useAppTheme>['theme']) {
     },
     searchInput: { flex: 1, fontSize: FS.sm, fontFamily: FONT.regular, paddingVertical: 0 },
     scrollContent: {},
-    version: { fontSize: FS.xs, fontFamily: FONT.regular, textAlign: 'center', marginTop: 4 },
+    version: { fontSize: FS.xs, fontFamily: FONT.regular, color: theme.muted, textAlign: 'center', marginTop: 4 },
     noResults: { fontSize: FS.sm, fontFamily: FONT.regular, textAlign: 'center', marginTop: SP.xl, paddingHorizontal: SIDE_INSET },
     section: { marginTop: SP.md },
     sectionHeader: {

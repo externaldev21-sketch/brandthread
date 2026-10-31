@@ -20,6 +20,7 @@ import { broadcastToRoom } from "../ws/liveHub";
 import { logger } from "./logger";
 import { isBlockedEitherWay } from "./safety";
 import { loadRestriction } from "./liveModerationState";
+import { auctionBidEligibility } from "./liveAuctionEligibility";
 import {
   BID_REJECTION_MESSAGES, bidRejection, bidderDisplayName, extendedEndsAt, minIncrementCents, minNextBidCents,
   oneOfOneVariant, settleOutcome, type BidRejection, type StartInput,
@@ -62,6 +63,8 @@ function toAuction(r: Row) {
     status: String(r.status),
     winnerUserId: r.winner_user_id ?? null,
     winnerOrderId: r.winner_order_id ?? null,
+    paymentStatus: String(r.payment_status ?? "checkout_required"),
+    offerNumber: Number(r.offer_number ?? 0),
     payBy: r.pay_by ? new Date(r.pay_by) : null,
     settledAt: r.settled_at ? new Date(r.settled_at) : null,
   };
@@ -101,11 +104,15 @@ export async function publicAuction(a: Auction, viewerId: string | null = null, 
     serverNow: now.toISOString(),
     status: a.status,
     winnerName: a.status === "sold" ? leaderName : null,
+    winnerUserId: a.winnerUserId,
+    payBy: a.payBy?.toISOString() ?? null,
+    paymentStatus: a.paymentStatus,
+    offerNumber: a.offerNumber,
     ...(viewerId ? {
       youAreLeading: a.status === "open" && a.leaderUserId === viewerId,
       youWon,
-      payable: youWon && !a.winnerOrderId && !!a.payBy && a.payBy.getTime() > now.getTime(),
-      paid: youWon && !!a.winnerOrderId,
+      payable: youWon && a.paymentStatus === "checkout_required" && !a.winnerOrderId && !!a.payBy && a.payBy.getTime() > now.getTime(),
+      paid: youWon && (!!a.winnerOrderId || a.paymentStatus === "paid"),
       isHost: viewerId === a.sellerId,
     } : {}),
   };
@@ -138,7 +145,7 @@ export async function startAuction(sellerId: string, streamId: string, input: St
   const held = await db.execute(sql`
     SELECT 1 FROM live_auctions
     WHERE product_id = ${input.productId}::uuid
-      AND (status = 'open' OR (status = 'sold' AND winner_order_id IS NULL AND pay_by > ${now.toISOString()}::timestamptz))
+      AND (status = 'open' OR (status = 'sold' AND winner_order_id IS NULL))
     LIMIT 1
   `);
   if (held.rows.length) throw new AuctionError(409, "ALREADY_AUCTIONED", "This piece is already in an auction.");
@@ -176,9 +183,15 @@ async function settleOne(auctionId: string, now: Date): Promise<Auction | null> 
     const updated = await tx.execute(sql`
       UPDATE live_auctions
       SET status = ${outcome.status}, winner_user_id = ${outcome.winnerUserId},
-          pay_by = ${outcome.payBy ? outcome.payBy.toISOString() : null}::timestamptz, settled_at = ${now.toISOString()}::timestamptz
+           pay_by = ${outcome.payBy ? outcome.payBy.toISOString() : null}::timestamptz, settled_at = ${now.toISOString()}::timestamptz,
+           payment_status = ${outcome.winnerUserId ? "pending" : "checkout_required"}
       WHERE id = ${auctionId}::uuid
       RETURNING *
+    `);
+    if (outcome.winnerUserId && outcome.payBy) await tx.execute(sql`
+      INSERT INTO live_auction_offers (auction_id, bidder_id, amount_cents, offer_number, pay_by)
+      VALUES (${auctionId}::uuid, ${outcome.winnerUserId}, ${row.current_bid_cents}, 0, ${outcome.payBy.toISOString()}::timestamptz)
+      ON CONFLICT DO NOTHING
     `);
     return toAuction(updated.rows[0] as Row);
   });
@@ -198,6 +211,9 @@ export async function settleDueAuctions(now: Date = new Date(), streamId?: strin
   for (const r of due.rows as any[]) {
     if (await settleOne(String(r.id), now)) n++;
   }
+  // Dynamic import avoids the checkout-pricing -> auction-price module cycle.
+  const { processAuctionPayments } = await import("./liveAuctionPayments");
+  await processAuctionPayments(now, streamId);
   return n;
 }
 
@@ -213,6 +229,10 @@ export async function placeBid(streamId: string, auctionId: string, bidderId: st
     if ((await loadRestriction(streamId, bidderId)) === "ban") throw new AuctionError(403, "REMOVED", "The host removed you from this live.");
   }
   await settleDueAuctions(now(), streamId);
+  const { eligibility, snapshot } = await auctionBidEligibility(bidderId, now());
+  if (!eligibility.eligible || !snapshot) {
+    throw new AuctionError(403, eligibility.code ?? "AUCTION_CARD_REQUIRED", eligibility.message ?? "Add a saved card before bidding.");
+  }
 
   const result = await db.transaction(async (tx) => {
     const locked = await tx.execute(sql`SELECT * FROM live_auctions WHERE id = ${auctionId}::uuid FOR UPDATE`);
@@ -220,6 +240,15 @@ export async function placeBid(streamId: string, auctionId: string, bidderId: st
     const at = now();
     const rejection: BidRejection | null = bidRejection({ auction: a, bidderId, amountCents, now: at });
     if (rejection) return { rejection, auction: a };
+    // Only reconciled, expired offers are nonpayment. An overdue processing
+    // payment must not penalize a buyer whose money is still being settled.
+    const unpaid = await tx.execute(sql`
+      SELECT 1 FROM live_auction_offers WHERE bidder_id = ${bidderId}
+      AND status = 'expired'
+      AND expired_at > ${at.toISOString()}::timestamptz - interval '30 days'
+      LIMIT 1
+    `);
+    if (unpaid.rows.length) throw new AuctionError(403, "AUCTION_UNPAID_WIN", "Bidding is blocked because an auction win went unpaid.");
     const endsAt = extendedEndsAt(a.endsAt, at, a.suddenDeath);
     const updated = await tx.execute(sql`
       UPDATE live_auctions
@@ -229,8 +258,8 @@ export async function placeBid(streamId: string, auctionId: string, bidderId: st
       RETURNING *
     `);
     await tx.execute(sql`
-      INSERT INTO live_auction_bids (auction_id, bidder_id, amount_cents, created_at)
-      VALUES (${auctionId}::uuid, ${bidderId}, ${amountCents}, ${at.toISOString()}::timestamptz)
+      INSERT INTO live_auction_bids (auction_id, bidder_id, amount_cents, created_at, payment_snapshot)
+      VALUES (${auctionId}::uuid, ${bidderId}, ${amountCents}, ${at.toISOString()}::timestamptz, ${JSON.stringify(snapshot)}::jsonb)
     `);
     return { rejection: null, auction: toAuction(updated.rows[0] as Row) };
   });
@@ -283,7 +312,9 @@ export async function activeAuctionFor(streamId: string, viewerId: string | null
         OR settled_at > ${new Date(now.getTime() - RECENT_END_SECONDS * 1000).toISOString()}::timestamptz
         ${viewerId ? sql`OR (status = 'sold' AND winner_user_id = ${viewerId} AND winner_order_id IS NULL AND pay_by > ${now.toISOString()}::timestamptz)` : sql``}
       )
-    ORDER BY (status = 'open') DESC, created_at DESC
+    ORDER BY
+      ${viewerId ? sql`(status = 'sold' AND winner_user_id = ${viewerId} AND winner_order_id IS NULL AND payment_status <> 'paid') DESC, pay_by ASC NULLS LAST,` : sql``}
+      (status = 'open') DESC, created_at DESC
     LIMIT 1
   `);
   return rows.rows[0] ? toAuction(rows.rows[0] as Row) : null;
@@ -300,6 +331,7 @@ export async function activeAuctionFor(streamId: string, viewerId: string | null
  */
 export async function resolveAuctionLinePrice(input: {
   buyerId: string | null; productId: string; variantId: string; quantity: number; auctionId?: string | null; now?: Date;
+  automaticAuctionPayment?: boolean;
 }): Promise<{ priceCents: number; auctionId: string } | null> {
   const now = input.now ?? new Date();
   if (input.auctionId) {
@@ -313,7 +345,8 @@ export async function resolveAuctionLinePrice(input: {
       || (a.variantId && a.variantId !== input.variantId) || a.currentBidCents == null) {
       throw new AuctionError(403, "AUCTION_NOT_WON", "Only the winner can pay for this auction.");
     }
-    if (a.winnerOrderId) throw new AuctionError(409, "AUCTION_PAID", "This auction is already paid for.");
+    if (a.winnerOrderId || a.paymentStatus === "paid") throw new AuctionError(409, "AUCTION_PAID", "This auction is already paid for.");
+    if (a.paymentStatus !== "checkout_required" && !input.automaticAuctionPayment) throw new AuctionError(409, "AUCTION_PAYMENT_PENDING", "Your saved-card payment is being checked. Please wait.");
     if (!a.payBy || a.payBy.getTime() <= now.getTime()) throw new AuctionError(410, "AUCTION_PAY_EXPIRED", "The time to pay for this auction has passed.");
     if (input.quantity !== 1) throw new AuctionError(400, "AUCTION_QUANTITY", "An auctioned piece is a single item.");
     return { priceCents: a.currentBidCents, auctionId: a.id };
@@ -321,15 +354,21 @@ export async function resolveAuctionLinePrice(input: {
   const held = await db.execute(sql`
     SELECT 1 FROM live_auctions
     WHERE product_id = ${input.productId}::uuid
-      AND (status = 'open' OR (status = 'sold' AND winner_order_id IS NULL AND pay_by > ${now.toISOString()}::timestamptz))
+      AND (status = 'open' OR (status = 'sold' AND winner_order_id IS NULL))
     LIMIT 1
   `);
   if (held.rows.length) throw new AuctionError(409, "AUCTION_HOLD", "This piece is being auctioned right now.");
   return null;
 }
 
-export async function recordAuctionCheckout(checkoutSessionId: string, auctionId: string, buyerId: string): Promise<void> {
-  await db.execute(sql`
+export async function recordAuctionCheckout(checkoutSessionId: string, auctionId: string, buyerId: string, executor: Pick<typeof db, "execute"> = db): Promise<void> {
+  const locked = await executor.execute(sql`SELECT * FROM live_auctions WHERE id = ${auctionId}::uuid FOR UPDATE`);
+  const a = locked.rows[0] as Row | undefined;
+  if (!a || a.status !== "sold" || a.winner_user_id !== buyerId || a.payment_status !== "checkout_required"
+    || a.winner_order_id || new Date(a.pay_by).getTime() <= Date.now()) {
+    throw new AuctionError(409, "AUCTION_OFFER_CHANGED", "This auction offer is no longer available. Refresh before paying.");
+  }
+  await executor.execute(sql`
     INSERT INTO live_auction_checkouts (checkout_session_id, auction_id, buyer_id)
     VALUES (${checkoutSessionId}::uuid, ${auctionId}::uuid, ${buyerId})
     ON CONFLICT (checkout_session_id) DO NOTHING
@@ -340,10 +379,22 @@ export async function recordAuctionCheckout(checkoutSessionId: string, auctionId
 export async function markAuctionPaid(checkoutSessionId: string, orderId: string): Promise<void> {
   try {
     await db.execute(sql`
-      UPDATE live_auctions la SET winner_order_id = ${orderId}::uuid
+      UPDATE live_auctions la SET winner_order_id = ${orderId}::uuid, payment_status = 'paid'
       FROM live_auction_checkouts c
       WHERE c.checkout_session_id = ${checkoutSessionId}::uuid AND la.id = c.auction_id AND la.winner_order_id IS NULL
+        AND la.winner_user_id = c.buyer_id
     `);
+    await db.execute(sql`
+      UPDATE live_auction_offers o SET status = 'paid'
+      FROM live_auction_checkouts c
+      WHERE c.checkout_session_id = ${checkoutSessionId}::uuid AND o.auction_id = c.auction_id AND o.bidder_id = c.buyer_id
+        AND o.status <> 'expired'
+    `);
+    const streams = await db.execute(sql`
+      SELECT la.stream_id FROM live_auctions la JOIN live_auction_checkouts c ON c.auction_id = la.id
+      WHERE c.checkout_session_id = ${checkoutSessionId}::uuid
+    `);
+    for (const row of streams.rows as Row[]) broadcastToRoom(row.stream_id, { type: "auction_payment_updated" });
   } catch (err) {
     logger.warn({ err, checkoutSessionId }, "marking auction paid failed");
   }

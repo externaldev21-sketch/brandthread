@@ -19,7 +19,7 @@ import { TABULAR_NUMS } from '@/constants/typography';
 import { radius } from '@/constants/radii';
 import { useAuctionClock } from '@/lib/live/useAuctionClock';
 import {
-  auctionRemainingMs, auctionStatusLine, formatAuctionClock, formatBid, type LiveAuction,
+  auctionRemainingMs, auctionStatusLine, formatAuctionClock, formatBid, formatPayBy, winnerState, type LiveAuction,
 } from '@/lib/live/liveAuction';
 import { LIVE_RED } from './LiveAvatarRing';
 
@@ -36,9 +36,18 @@ export function LiveAuctionCard({
   onCancel?: () => void;
 }) {
   const open = auction.status === 'open';
-  const now = useAuctionClock(open, 250);
+  const won = auction.status === 'sold' && auction.youWon === true;
+  const now = useAuctionClock(open || won, open ? 250 : 1000);
   const left = open ? auctionRemainingMs(auction, receivedAt, now) : 0;
   const statusLine = auctionStatusLine(auction);
+  // Server clock estimate: snapshot serverNow + device time since it arrived.
+  const serverNowMs = (Date.parse(auction.serverNow) || 0) + (now - receivedAt);
+  const win = winnerState(auction, serverNowMs);
+  const offerPrefix = win.kind !== 'none' && win.offer ? `Offer at your bid ${formatBid(auction.currentBidCents ?? auction.startingBidCents)} · ` : '';
+  const payLine = win.kind === 'processing' ? `${offerPrefix}Charging your saved card automatically`
+    : win.kind === 'paid' ? `${offerPrefix}Paid`
+    : win.kind === 'checkout' ? `${offerPrefix}Card charge didn’t go through — pay${formatPayBy(win.payBy) ? ` by ${formatPayBy(win.payBy)}` : ' soon'} to keep it`
+    : win.kind === 'expired' ? 'Payment deadline passed' : null;
   const price = auction.currentBidCents ?? auction.startingBidCents;
   const host = auction.isHost === true;
   const styles = useMemo(() => makeStyles(), []);
@@ -74,6 +83,7 @@ export function LiveAuctionCard({
         </View>
       </View>
 
+      {payLine ? <Text style={styles.meta} testID="live-auction-payment-status">{payLine}</Text> : null}
       {open && !host && onBid ? (
         <View style={styles.actions}>
           <Pressable onPress={onCustom} style={styles.custom} accessibilityRole="button" testID="live-auction-custom">
@@ -97,7 +107,7 @@ export function LiveAuctionCard({
           <Text style={styles.customText}>Cancel auction</Text>
         </Pressable>
       ) : null}
-      {!open && auction.youWon && auction.payable && onPay ? (
+      {win.kind === 'checkout' && auction.payable && onPay ? (
         <Pressable onPress={onPay} style={styles.pay} accessibilityRole="button" testID="live-auction-pay">
           <Text style={styles.bidText}>{`Pay ${formatBid(price)}`}</Text>
         </Pressable>

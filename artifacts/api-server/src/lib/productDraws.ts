@@ -196,6 +196,7 @@ export async function priceDrawEntry(
       platformFeeBps: priced.platformFeeBps,
       processingFeeEstimateCents: priced.processingFeeEstimateCents,
       stripeTaxCalculationId: tax.calculationId,
+      stripeTaxLiability: tax.taxLiability ?? "seller",
       shippingAddress: {
         name: shipping.name, street: shipping.street, line2: shipping.line2, city: shipping.city,
         state: shipping.state, zip: shipping.zip, country: shipping.country,
@@ -365,6 +366,7 @@ async function chargeWinner(stripe: Pick<Stripe, "paymentIntents">, entry: Entry
         shippingCents: p.shippingCents,
         taxCents: p.taxCents,
         stripeTaxCalculationId: p.stripeTaxCalculationId,
+        stripeTaxLiability: p.stripeTaxLiability ?? "seller",
         stripePaymentIntentId: intentId,
       }).returning({ id: checkoutSessions.id });
       await tx.update(checkoutSessions).set({ stripeSessionId: `${intentId}:${row.id}` }).where(eq(checkoutSessions.id, row.id));

@@ -5,7 +5,7 @@
  * recipient immediately before sending. Safe to run from several instances:
  * rows are claimed with FOR UPDATE SKIP LOCKED.
  */
-import { db, emailCampaigns, emailSettings, products, productVariants, storefronts, users } from "@workspace/db";
+import { db, emailCampaigns, emailSettings, notificationsFeed, products, productVariants, storefronts, users } from "@workspace/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { logger } from "../logger";
 import { getWebOrigin } from "../webOrigin";
@@ -103,7 +103,25 @@ export async function loadRenderProducts(sellerId: string, ids: string[]): Promi
 }
 
 export function missingSenderFields(ctx: { postalAddress: string | null }): string[] {
-  return ctx.postalAddress ? [] : ["mailing_address"];
+  return ctx.postalAddress?.trim() ? [] : ["mailing_address"];
+}
+
+/** Return to an editable draft, atomically recording why sending was stopped. */
+async function pauseForMissingSender(campaign: CampaignRow, now: Date): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [paused] = await tx.update(emailCampaigns)
+      .set({ status: "draft", scheduledAt: null, updatedAt: now })
+      .where(and(eq(emailCampaigns.id, campaign.id), eq(emailCampaigns.status, "sending")))
+      .returning({ id: emailCampaigns.id });
+    if (!paused) return; // Another worker already stopped it; do not notify twice.
+    await tx.insert(notificationsFeed).values({
+      userId: campaign.sellerId,
+      category: "marketing",
+      type: "email_campaign_paused",
+      title: "Email campaign paused",
+      body: `“${campaign.subject}” was returned to drafts because your mailing address is missing. Add it in Email settings, then send or reschedule the draft.`,
+    });
+  });
 }
 
 /** Snapshot the audience into the queue and flip the campaign to 'sending'. Returns the recipient count. */
@@ -152,6 +170,13 @@ export async function processCampaign(campaignId: string, deps: ProcessDeps = {}
   const [campaign] = await db.select().from(emailCampaigns).where(eq(emailCampaigns.id, campaignId)).limit(1);
   if (!campaign || campaign.status !== "sending") return result;
 
+  const ctx = await loadSenderContext(campaign.sellerId);
+  if (missingSenderFields(ctx).length) {
+    await pauseForMissingSender(campaign, now());
+    result.remaining = await queuedCount(campaignId);
+    return result;
+  }
+
   // Rows claimed by a worker that died are failed, not retried, so a recipient is never emailed twice.
   await db.execute(sql`
     UPDATE email_campaign_sends SET status = 'failed', error = 'interrupted'
@@ -165,7 +190,6 @@ export async function processCampaign(campaignId: string, deps: ProcessDeps = {}
     return result;
   }
 
-  const ctx = await loadSenderContext(campaign.sellerId);
   const body = campaign.body as CampaignBody;
   const renderProducts = await loadRenderProducts(campaign.sellerId, body.productIds ?? []);
 
@@ -279,7 +303,12 @@ export async function processDueCampaigns(deps: ProcessDeps = {}): Promise<numbe
   `);
   for (const row of due.rows as Array<{ id: string }>) {
     const [c] = await db.select().from(emailCampaigns).where(eq(emailCampaigns.id, row.id)).limit(1);
-    if (c) await enqueueCampaign(c);
+    if (!c || c.status !== "sending") continue;
+    if (missingSenderFields(await loadSenderContext(c.sellerId)).length) {
+      await pauseForMissingSender(c, now);
+      continue;
+    }
+    await enqueueCampaign(c);
   }
   const sending = await db.select({ id: emailCampaigns.id }).from(emailCampaigns).where(eq(emailCampaigns.status, "sending"));
   for (const c of sending) {

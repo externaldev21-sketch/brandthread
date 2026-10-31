@@ -229,6 +229,9 @@ export async function purgeAccount(clerkUserId: string): Promise<boolean> {
   await db.transaction(async (tx) => {
     const deletedSubject = `deleted:${account.id}`;
     // Private, device, social, preference and draft data.
+    await tx.execute(sql`DELETE FROM thread_cash_attestation_challenges WHERE person_id = ${clerkUserId}`);
+    await tx.execute(sql`DELETE FROM thread_cash_installs WHERE person_id = ${clerkUserId}`);
+    await tx.execute(sql`DELETE FROM thread_cash_heartbeats WHERE buyer_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM push_tokens WHERE user_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM buyer_addresses WHERE buyer_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM cart_items WHERE user_id = ${clerkUserId}`);

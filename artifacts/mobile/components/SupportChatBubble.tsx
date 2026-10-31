@@ -124,7 +124,7 @@ export function SupportChatModal({ visible, onClose }: { visible: boolean; onClo
       setMsgs([{
         id:      'welcome',
         role:    'assistant',
-        content: "Hi, I'm the Brandthread Support AI.\n\nI can answer questions about your orders, payouts, drops, live shopping, the Manufacturer Hub, and more — using your real account data.\n\nWhat can I help you with?",
+        content: "Hi, I'm the Brandthread Support AI.\n\nI can answer questions about your orders, payouts, drops, live shopping, the Manufacturer Hub, and more — using your real account data.\n\nIf you need a person, tap Human and I can hand your question to our support team.\n\nWhat can I help you with?",
         ts:      Date.now(),
       }]);
     }
@@ -187,7 +187,7 @@ export function SupportChatModal({ visible, onClose }: { visible: boolean; onClo
       setEscalated(true);
       setMsgs(prev => [...prev, {
         id: uid(), role: 'assistant', ts: Date.now(),
-        content: "I've flagged your case for our human support team. You'll receive a reply at your account email within 2 business hours.",
+        content: "I've flagged your case for our human support team. We usually reply at your account email within 1 business day.",
       }]);
     } catch {
       escalationRef.current = 'idle';
@@ -248,7 +248,7 @@ export function SupportChatModal({ visible, onClose }: { visible: boolean; onClo
         {escalated && (
           <View style={s.escalatedBanner}>
             <Icon name="check-circle" size={14} color={SUCCESS_GRN} />
-            <Text style={s.escalatedText}>Ticket submitted — reply within 2 business hours</Text>
+            <Text style={s.escalatedText}>Ticket submitted — we usually reply within 1 business day</Text>
           </View>
         )}
 

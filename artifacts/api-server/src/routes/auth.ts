@@ -1,3 +1,4 @@
+import { summarizeProfile } from "../lib/safety";
 import { Router, type Request, type Response } from "express";
 import { clerkClient } from "@clerk/express";
 import { revokeAppleSignInAfterDeletion } from "../lib/appleSignInRevoke";
@@ -914,8 +915,8 @@ router.post(
       void createWelcomeConversationOnce(clerkUserId, accountType, {
         name: body.displayName ?? body.name,
         handle: body.username ? `@${body.username}` : "",
-        initials: (body.displayName ?? body.name).trim().slice(0, 2).toUpperCase() || "U",
-        color: "#8B5CF6",
+        initials: summarizeProfile({ ...body, brandName: null }).initials,
+        color: "#3D3D42",
       }).catch((err) => {
         (req as any).log?.error({ err, clerkUserId }, "Failed to send Brandthread Agent welcome");
       });

@@ -16,6 +16,7 @@ import { eq } from "drizzle-orm";
 
 const state = vi.hoisted(() => ({
   userId: "",
+  welcome: vi.fn(async (..._args: unknown[]) => undefined),
   clerkUser: {
     id: "",
     emailAddresses: [{ emailAddress: "" }],
@@ -47,6 +48,9 @@ vi.mock("./loyalty", () => ({
 
 vi.mock("../lib/brandthreadEmail", () => ({
   sendWelcomeEmail: vi.fn(async () => undefined),
+}));
+vi.mock("../lib/brandthreadAgent", () => ({
+  createWelcomeConversationOnce: state.welcome,
 }));
 
 import authRouter from "./auth";
@@ -175,6 +179,10 @@ describe("signup identity synchronization", () => {
       accountType: "buyer",
       onboardingComplete: true,
     });
+    expect(state.welcome).toHaveBeenCalledWith(buyerId, "buyer", {
+      name: "Avery Stone", handle: `@avery_${suffix}`, initials: "AS", color: "#3D3D42",
+    });
+    expect(state.welcome.mock.calls.filter(([id]) => id === buyerId)).toHaveLength(1);
 
     const switchedAccount = await request(
       buyerId,
@@ -238,6 +246,9 @@ describe("signup identity synchronization", () => {
       clerkId: sellerId,
       accountType: "seller",
       onboardingComplete: true,
+    });
+    expect(state.welcome).toHaveBeenCalledWith(sellerId, "seller", {
+      name: "Mila Chen", handle: `@mila_${suffix}`, initials: "MC", color: "#3D3D42",
     });
   });
 

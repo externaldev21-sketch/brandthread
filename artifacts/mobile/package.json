@@ -155,6 +155,7 @@
     "@expo-google-fonts/poiret-one": "^0.4.1",
     "@expo-google-fonts/poppins": "^0.4.1",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@expo/app-integrity": "~57.0.2",
     "@react-native-community/datetimepicker": "9.1.0",
     "@react-navigation/native": "7.3.7",
     "@sentry/react-native": "~7.11.0",

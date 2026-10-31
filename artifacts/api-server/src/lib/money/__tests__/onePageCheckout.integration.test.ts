@@ -41,7 +41,7 @@ vi.mock("../../../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, checkoutSessions, orders, productVariants, shippingRates } from "@workspace/db";
+import { db, checkoutSessions, orders, productVariants, shippingRates, sellerTaxConfig } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { fake } from "./fakeStripe";
 import { logger } from "../../logger";
@@ -72,6 +72,44 @@ afterAll(async () => {
   await expectLedgerBalanced();
 });
 beforeEach(() => fake.reset());
+
+describe("marketplace tax liability snapshots", () => {
+  it.each([true, false])("keeps priced liability after the platform flag changes (initially %s)", async platform => {
+    const original = await db.execute(sql`SELECT enabled FROM feature_flags WHERE key = 'marketplaceCollectsTax'`);
+    const wasEnabled = (original.rows[0] as { enabled: boolean } | undefined)?.enabled ?? false;
+    const cart = await seedCart(`tax-liability-${platform}`);
+    try {
+      await db.execute(sql`UPDATE feature_flags SET enabled = ${platform} WHERE key = 'marketplaceCollectsTax'`);
+      // Platform collection must override both opt-outs. Seller-owned pricing
+      // needs those switches on in order to create a seller Tax calculation.
+      for (const sellerId of [cart.sellerA, cart.sellerB]) {
+        await db.insert(sellerTaxConfig).values({
+          sellerId, automaticTaxOptedOut: platform, shippingTaxOptedOut: platform,
+        });
+      }
+      const paid = await call(app.base, "POST", "/api/buyer/checkout/payment-intent", cart.buyer, body(cart.groups));
+      expect(paid.status, JSON.stringify(paid.body)).toBe(200);
+      const intent = fake.state.paymentIntents.get(paid.body.paymentIntentId);
+      const rows = await db.select().from(checkoutSessions).where(eq(checkoutSessions.stripePaymentIntentId, intent.id));
+      expect(rows).toHaveLength(2);
+      expect(rows.every(row => row.stripeTaxLiability === (platform ? "platform" : "seller"))).toBe(true);
+      expect(rows.every(row => (row.taxCents ?? 0) > 0)).toBe(true);
+      expect(fake.state.taxCalculations.every(calc => platform
+        ? !calc.options.stripeAccount : Boolean(calc.options.stripeAccount))).toBe(true);
+      expect(fake.state.taxCalculations.some(calc => calc.params.shipping_cost?.amount === 1200)).toBe(true);
+      // Toggle before payment succeeds: callbacks must use the checkout
+      // snapshot, never the current setting, in BOTH directions.
+      await db.execute(sql`UPDATE feature_flags SET enabled = ${!platform} WHERE key = 'marketplaceCollectsTax'`);
+      await handleCartPaymentSucceeded(succeeded(intent.id), `evt_${uid("platform-tax")}`, new Date());
+      expect(fake.state.taxTransactions).toHaveLength(2);
+      expect(fake.state.taxTransactions.every(transaction => platform
+        ? !transaction.options.stripeAccount : Boolean(transaction.options.stripeAccount))).toBe(true);
+      expect(new Set(fake.state.taxTransactions.map(transaction => transaction.options.idempotencyKey)).size).toBe(2);
+    } finally {
+      await db.execute(sql`UPDATE feature_flags SET enabled = ${wasEnabled} WHERE key = 'marketplaceCollectsTax'`);
+    }
+  });
+});
 
 async function stockOf(variantId: string): Promise<number> {
   const [row] = await db.select({ stock: productVariants.stock }).from(productVariants)

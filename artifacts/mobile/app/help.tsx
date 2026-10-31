@@ -44,12 +44,12 @@ interface Faq {
 
 const FAQS: Faq[] = [
   { q: 'How do drops work?', a: 'Drops are limited-time products from brands you follow. When a drop goes live you get a notification. Tap the drop to view it and place your order before it sells out. Pre-orders are charged immediately and shipped when production is complete.', category: 'General', popular: true },
-  { q: 'When does my payment get charged?', a: 'For in-stock items your card is charged at checkout. For pre-order drops your card is charged immediately, but the brand only receives funds once your order ships — we hold the money in escrow to protect you.', category: 'Billing', popular: true },
-  { q: 'How do I track my order?', a: 'Go to your Profile → My Orders and tap any order to see its tracking number and live delivery status.', category: 'General', popular: true },
-  { q: 'Can I return or exchange an item?', a: 'Returns and exchanges are handled per-brand. Tap "Get Help" or "Return / Exchange" on any delivered order in My Orders to start the process with that brand.', category: 'General' },
+  { q: 'When does my payment get charged?', a: 'For in-stock items your card is charged at checkout. For pre-order drops your card is charged immediately, but we hold your payment until your order ships before releasing it to the brand.', category: 'Billing', popular: true },
+  { q: 'How do I track my order?', a: 'Buyers: Settings and activity → Orders and returns. Sellers: Settings → Your purchases. Tap an order to see its tracking number and delivery status.', category: 'General', popular: true },
+  { q: 'Can I return or exchange an item?', a: 'Returns and exchanges are handled per-brand. Buyers: Settings and activity → Orders and returns. Sellers: Settings → Your purchases. Open an eligible delivered order and tap "Request return", or tap "Report a problem" for order support.', category: 'General' },
   { q: 'How do I follow a brand?', a: 'Tap a brand\'s name anywhere in the app to view their profile, then tap "Follow". You\'ll see their drops in your Feed.', category: 'General' },
   { q: 'How does secure checkout work?', a: "You pay through Brandthread, and your card details go to Stripe, never the seller. Returns and cancellations follow the seller's policy, shown on their store. If you and the seller can't sort out a problem, Brandthread support will review it. For preorders and drops, your payment is held until the seller ships. If the drop is cancelled or doesn't ship by its deadline, you're refunded automatically.", category: 'Billing', popular: true },
-  { q: 'How do I delete my account?', a: 'Go to Settings → Account → Delete Account. Your account is hidden right away and permanently deleted after 30 days. Sign back in during those 30 days to restore it. Order, payment and tax records are kept, without your personal details, for as long as the law requires.', category: 'Account' },
+  { q: 'How do I delete my account?', a: 'Buyers: Settings and activity → Accounts Center → Delete account. Sellers: Settings → Delete account or store. Your account is hidden right away and permanently deleted after 30 days. Sign back in during those 30 days to restore it. Order, payment and tax records are kept, without your personal details, for as long as the law requires.', category: 'Account' },
 ];
 
 const CATEGORIES: { key: Category; icon: IconName }[] = [
@@ -166,14 +166,24 @@ export default function HelpScreen() {
     scrollRef.current?.scrollTo({ y: contactY, animated: true });
   }
 
-  // Live Chat is the in-app support assistant (it can hand off to a person).
+  function selectCategory(next: Category) {
+    if (next === 'Bug' || next === 'Feature') {
+      setCategory(next);
+      setSubmitted(false);
+      scrollToContact();
+      return;
+    }
+    setActiveCategory(activeCategory === next ? null : next);
+  }
+
+  // Chat is the in-app AI support assistant (it can hand off to a person).
   // It reads the account, so it needs one; signed out, offer email instead.
   function openLiveChat() {
     if (isSignedIn) {
       setChatOpen(true);
       return;
     }
-    Alert.alert('Sign in to chat', 'Live chat is available once you sign in. You can email us any time.', [
+    Alert.alert('Sign in to chat', 'Our AI support assistant is available once you sign in. You can email us any time.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Email us', onPress: () => { Linking.openURL('mailto:support@brandthread.app').catch(() => {}); } },
     ]);
@@ -242,9 +252,10 @@ export default function HelpScreen() {
                   return (
                     <TouchableOpacity
                       key={c.key}
+                      testID={`help-category-${c.key.toLowerCase()}`}
                       style={[s.categoryCard, categoryW !== undefined && { width: categoryW }]}
                       activeOpacity={0.85}
-                      onPress={() => { haptic('select'); setActiveCategory(c.key); }}
+                      onPress={() => { haptic('select'); selectCategory(c.key); }}
                     >
                       <View style={[s.categoryIconWrap, { backgroundColor: theme.accent + '18' }]}>
                         <Icon name={c.icon} size={ICON.md} color={theme.accent} />
@@ -274,7 +285,7 @@ export default function HelpScreen() {
                   key={c.key}
                   label={c.key}
                   active={activeCategory === c.key}
-                  onPress={() => setActiveCategory(activeCategory === c.key ? null : c.key)}
+                  onPress={() => selectCategory(c.key)}
                 />
               ))}
             </View>
@@ -311,7 +322,7 @@ export default function HelpScreen() {
           </TouchableOpacity>
           <TouchableOpacity style={s.contactBtn} onPress={openLiveChat} activeOpacity={0.8} accessibilityRole="button" testID="help-live-chat">
             <Icon name="message-circle" size={ICON.md} color={theme.accent} />
-            <Text style={s.contactLabel}>Live Chat</Text>
+            <Text style={s.contactLabel}>Chat with our assistant</Text>
           </TouchableOpacity>
           <TouchableOpacity style={s.contactBtn} onPress={showAllArticles} activeOpacity={0.8} testID="help-full-docs">
             <Icon name="book-open" size={ICON.md} color={theme.accent} />
@@ -328,7 +339,7 @@ export default function HelpScreen() {
               <Icon name="life-buoy" size={ICON.md} color={theme.accent} />
               <Text style={s.ticketTitle}>Still stuck? Send us a message</Text>
             </View>
-            <Text style={s.ticketSub}>We typically respond within 2 hours on business days.</Text>
+            <Text style={s.ticketSub}>We usually reply within 1 business day.</Text>
 
             {submitted ? (
               <View style={s.submittedBadge}>

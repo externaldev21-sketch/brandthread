@@ -199,6 +199,7 @@ function breakdownFromRows(rows: Array<typeof checkoutSessions.$inferSelect>, gi
 
 type PricedCartGroup = PricedGroup & {
   taxCents: number; calculationId: string | null; totalCents: number;
+  taxLiability?: "platform";
   giftCardId: string | null; giftCardCents: number;
   loyaltyCents: number; threadCashCents: number;
   tipCents: number; tippingEnabled: boolean; guestCheckoutOnly: boolean;
@@ -277,6 +278,7 @@ async function finishPricing(
       ...group,
       taxCents: tax.taxCents,
       calculationId: tax.calculationId,
+      ...(tax.taxLiability ? { taxLiability: tax.taxLiability } : {}),
       giftCardId: gift?.cardId ?? null,
       giftCardCents: gift?.cents ?? 0,
       firstOrderDiscountCents,
@@ -641,12 +643,16 @@ export function createCheckoutIntentRouter(mode: CheckoutIntentMode): Router {
             shippingCents: group.shippingCents,
             taxCents: group.taxCents,
             stripeTaxCalculationId: group.calculationId,
+            stripeTaxLiability: group.taxLiability ?? "seller",
             dutiesCents: group.dutiesCents,
             dutiesQuoteId: group.dutiesQuoteId,
           }).returning();
           if (group.firstOrderDiscountCents > 0 && payer.buyerId && !(await reserveFirstOrderDiscount(tx, {
             buyerId: payer.buyerId, checkoutSessionId: row.id, amountCents: group.firstOrderDiscountCents,
           }))) throw new CartCheckoutError(409, "FIRST_ORDER_DISCOUNT_UNAVAILABLE", "Your first-order discount is already being used. Check your total and pay again.");
+          for (const item of body.groups[index]?.items ?? []) {
+            if (item.auctionId && payer.buyerId) await recordAuctionCheckout(row.id, item.auctionId, payer.buyerId, tx);
+          }
           await reserveStock(tx, row.id, group.items.map((item) => ({
             variantId: item.variantId, quantity: item.quantity, productName: item.productName,
           })));
@@ -677,9 +683,6 @@ export function createCheckoutIntentRouter(mode: CheckoutIntentMode): Router {
     // is linked only after every seller group has a durable checkout row.
     for (const [index, row] of rows.entries()) {
       const source = body.groups[index];
-      for (const item of source?.items ?? []) {
-        if (item.auctionId && payer.buyerId) await recordAuctionCheckout(row.id, item.auctionId, payer.buyerId);
-      }
       await recordLiveCheckout({
         checkoutSessionId: row.id, streamId: source?.liveStreamId,
         buyerId: payer.buyerId, sellerId: row.sellerId,

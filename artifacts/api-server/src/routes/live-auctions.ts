@@ -16,6 +16,7 @@ import { requireAuth, requirePlan } from "../middlewares/requireAuth";
 import { isBlockedEitherWay, optionalViewerId } from "../lib/safety";
 import { parseStartInput } from "../lib/liveAuctionRules";
 import { logger } from "../lib/logger";
+import { auctionBidEligibility } from "../lib/liveAuctionEligibility";
 import {
   AuctionError, activeAuctionFor, cancelAuction, isLiveAuctionsEnabled, placeBid, publicAuction, startAuction,
 } from "../lib/liveAuctions";
@@ -74,12 +75,27 @@ router.get("/:id/auctions/active", async (req, res) => {
   }
 });
 
+router.get("/:id/auctions/eligibility", requireAuth, async (req, res) => {
+  if (!(await gate(res))) return;
+  try {
+    const { eligibility } = await auctionBidEligibility((req as any).clerkUserId);
+    return res.json(eligibility);
+  } catch (e) {
+    return fail(res, e);
+  }
+});
+
 router.post("/:id/auctions/:auctionId/bid", requireAuth, async (req, res) => {
   const bidderId = (req as any).clerkUserId as string;
   const streamId = String(req.params.id);
   const auctionId = String(req.params.auctionId);
   if (!UUID_RE.test(streamId) || !UUID_RE.test(auctionId)) return res.status(404).json({ error: "Auction not found" });
   if (!(await gate(res))) return;
+  // Older clients must not place bids under new automatic-payment terms
+  // without showing the consent screen first.
+  if (req.body?.autoChargeConsent !== "auction-autopay-v1") {
+    return res.status(400).json({ code: "AUCTION_CONSENT_REQUIRED", error: "Confirm the automatic-payment terms before bidding. Update the app if needed." });
+  }
   const amountCents = Number(req.body?.amountCents);
   try {
     const a = await placeBid(streamId, auctionId, bidderId, amountCents);

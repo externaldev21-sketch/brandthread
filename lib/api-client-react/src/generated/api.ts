@@ -31,6 +31,7 @@ import type {
   CallCredentials,
   CallTokenInput,
   CallTokenRenewalInput,
+  ClaimThreadCashDailyReward200,
   CommentThread,
   ContentRejected,
   CreateCommentInput,
@@ -43,6 +44,7 @@ import type {
   DropBroadcastPreview,
   GetModerationAccess200,
   GetPartnerManufacturer200,
+  GetPromotionRefundReviews200,
   HealthStatus,
   LaunchWaitlistInput,
   LaunchWaitlistResult,
@@ -53,6 +55,7 @@ import type {
   ListModerationReportsParams,
   ListMutedWords200,
   ListPublicManufacturersParams,
+  LiveAuctionEligibility,
   Manufacturer,
   ManufacturerApplicationInput,
   ManufacturerApplicationReceipt,
@@ -87,6 +90,7 @@ import type {
   OrderTimeline,
   ProductionOrderInput,
   PublicManufacturer,
+  RegisterThreadCashDailyInstall200,
   RenewCallToken200,
   Report,
   ResolveReportInput,
@@ -97,6 +101,12 @@ import type {
   SampleDetailDecisionInput,
   SampleOrder,
   SampleOrderImageUploadReceipt,
+  ThreadCashDailyChallenge,
+  ThreadCashDailyChallengeInput,
+  ThreadCashDailyClaimInput,
+  ThreadCashDailyHeartbeatInput,
+  ThreadCashDailyProgress,
+  ThreadCashDailyProof,
   UploadManufacturerThreadAttachment201
 } from './api.schemas';
 
@@ -126,6 +136,416 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetPromotionRefundReviewsUrl = () => {
+
+
+
+
+  return `/api/admin/promotions/refund-reviews`
+}
+
+/**
+ * @summary Sellers flagged after three distinct refunded store promotion purchases
+ */
+export const getPromotionRefundReviews = async ( options?: RequestInit): Promise<GetPromotionRefundReviews200> => {
+
+  return customFetch<GetPromotionRefundReviews200>(getGetPromotionRefundReviewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPromotionRefundReviewsQueryKey = () => {
+    return [
+    `/api/admin/promotions/refund-reviews`
+    ] as const;
+    }
+
+
+export const getGetPromotionRefundReviewsQueryOptions = <TData = Awaited<ReturnType<typeof getPromotionRefundReviews>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPromotionRefundReviews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPromotionRefundReviewsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPromotionRefundReviews>>> = ({ signal }) => getPromotionRefundReviews({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPromotionRefundReviews>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPromotionRefundReviewsQueryResult = NonNullable<Awaited<ReturnType<typeof getPromotionRefundReviews>>>
+export type GetPromotionRefundReviewsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Sellers flagged after three distinct refunded store promotion purchases
+ */
+
+export function useGetPromotionRefundReviews<TData = Awaited<ReturnType<typeof getPromotionRefundReviews>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPromotionRefundReviews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPromotionRefundReviewsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateThreadCashDailyChallengeUrl = () => {
+
+
+
+
+  return `/api/thread-cash/daily/attestation/challenge`
+}
+
+export const createThreadCashDailyChallenge = async (threadCashDailyChallengeInput: ThreadCashDailyChallengeInput, options?: RequestInit): Promise<ThreadCashDailyChallenge> => {
+
+  return customFetch<ThreadCashDailyChallenge>(getCreateThreadCashDailyChallengeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(threadCashDailyChallengeInput)
+  }
+);}
+
+
+
+
+export const getCreateThreadCashDailyChallengeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createThreadCashDailyChallenge>>, TError,{data: BodyType<ThreadCashDailyChallengeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createThreadCashDailyChallenge>>, TError,{data: BodyType<ThreadCashDailyChallengeInput>}, TContext> => {
+
+const mutationKey = ['createThreadCashDailyChallenge'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createThreadCashDailyChallenge>>, {data: BodyType<ThreadCashDailyChallengeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createThreadCashDailyChallenge(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateThreadCashDailyChallengeMutationResult = NonNullable<Awaited<ReturnType<typeof createThreadCashDailyChallenge>>>
+    export type CreateThreadCashDailyChallengeMutationBody = BodyType<ThreadCashDailyChallengeInput>
+    export type CreateThreadCashDailyChallengeMutationError = ErrorType<void>
+
+    export const useCreateThreadCashDailyChallenge = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createThreadCashDailyChallenge>>, TError,{data: BodyType<ThreadCashDailyChallengeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createThreadCashDailyChallenge>>,
+        TError,
+        {data: BodyType<ThreadCashDailyChallengeInput>},
+        TContext
+      > => {
+      return useMutation(getCreateThreadCashDailyChallengeMutationOptions(options));
+    }
+
+export const getRegisterThreadCashDailyInstallUrl = () => {
+
+
+
+
+  return `/api/thread-cash/daily/attestation/register`
+}
+
+export const registerThreadCashDailyInstall = async (threadCashDailyProof: ThreadCashDailyProof, options?: RequestInit): Promise<RegisterThreadCashDailyInstall200> => {
+
+  return customFetch<RegisterThreadCashDailyInstall200>(getRegisterThreadCashDailyInstallUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(threadCashDailyProof)
+  }
+);}
+
+
+
+
+export const getRegisterThreadCashDailyInstallMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerThreadCashDailyInstall>>, TError,{data: BodyType<ThreadCashDailyProof>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerThreadCashDailyInstall>>, TError,{data: BodyType<ThreadCashDailyProof>}, TContext> => {
+
+const mutationKey = ['registerThreadCashDailyInstall'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerThreadCashDailyInstall>>, {data: BodyType<ThreadCashDailyProof>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerThreadCashDailyInstall(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterThreadCashDailyInstallMutationResult = NonNullable<Awaited<ReturnType<typeof registerThreadCashDailyInstall>>>
+    export type RegisterThreadCashDailyInstallMutationBody = BodyType<ThreadCashDailyProof>
+    export type RegisterThreadCashDailyInstallMutationError = ErrorType<void>
+
+    export const useRegisterThreadCashDailyInstall = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerThreadCashDailyInstall>>, TError,{data: BodyType<ThreadCashDailyProof>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof registerThreadCashDailyInstall>>,
+        TError,
+        {data: BodyType<ThreadCashDailyProof>},
+        TContext
+      > => {
+      return useMutation(getRegisterThreadCashDailyInstallMutationOptions(options));
+    }
+
+export const getRecordThreadCashDailyHeartbeatUrl = () => {
+
+
+
+
+  return `/api/thread-cash/daily/heartbeat`
+}
+
+export const recordThreadCashDailyHeartbeat = async (threadCashDailyHeartbeatInput: ThreadCashDailyHeartbeatInput, options?: RequestInit): Promise<ThreadCashDailyProgress> => {
+
+  return customFetch<ThreadCashDailyProgress>(getRecordThreadCashDailyHeartbeatUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(threadCashDailyHeartbeatInput)
+  }
+);}
+
+
+
+
+export const getRecordThreadCashDailyHeartbeatMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordThreadCashDailyHeartbeat>>, TError,{data: BodyType<ThreadCashDailyHeartbeatInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordThreadCashDailyHeartbeat>>, TError,{data: BodyType<ThreadCashDailyHeartbeatInput>}, TContext> => {
+
+const mutationKey = ['recordThreadCashDailyHeartbeat'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordThreadCashDailyHeartbeat>>, {data: BodyType<ThreadCashDailyHeartbeatInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordThreadCashDailyHeartbeat(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordThreadCashDailyHeartbeatMutationResult = NonNullable<Awaited<ReturnType<typeof recordThreadCashDailyHeartbeat>>>
+    export type RecordThreadCashDailyHeartbeatMutationBody = BodyType<ThreadCashDailyHeartbeatInput>
+    export type RecordThreadCashDailyHeartbeatMutationError = ErrorType<void>
+
+    export const useRecordThreadCashDailyHeartbeat = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordThreadCashDailyHeartbeat>>, TError,{data: BodyType<ThreadCashDailyHeartbeatInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recordThreadCashDailyHeartbeat>>,
+        TError,
+        {data: BodyType<ThreadCashDailyHeartbeatInput>},
+        TContext
+      > => {
+      return useMutation(getRecordThreadCashDailyHeartbeatMutationOptions(options));
+    }
+
+export const getClaimThreadCashDailyRewardUrl = () => {
+
+
+
+
+  return `/api/thread-cash/daily/claim`
+}
+
+export const claimThreadCashDailyReward = async (threadCashDailyClaimInput: ThreadCashDailyClaimInput, options?: RequestInit): Promise<ClaimThreadCashDailyReward200> => {
+
+  return customFetch<ClaimThreadCashDailyReward200>(getClaimThreadCashDailyRewardUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(threadCashDailyClaimInput)
+  }
+);}
+
+
+
+
+export const getClaimThreadCashDailyRewardMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimThreadCashDailyReward>>, TError,{data: BodyType<ThreadCashDailyClaimInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof claimThreadCashDailyReward>>, TError,{data: BodyType<ThreadCashDailyClaimInput>}, TContext> => {
+
+const mutationKey = ['claimThreadCashDailyReward'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof claimThreadCashDailyReward>>, {data: BodyType<ThreadCashDailyClaimInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  claimThreadCashDailyReward(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClaimThreadCashDailyRewardMutationResult = NonNullable<Awaited<ReturnType<typeof claimThreadCashDailyReward>>>
+    export type ClaimThreadCashDailyRewardMutationBody = BodyType<ThreadCashDailyClaimInput>
+    export type ClaimThreadCashDailyRewardMutationError = ErrorType<void>
+
+    export const useClaimThreadCashDailyReward = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimThreadCashDailyReward>>, TError,{data: BodyType<ThreadCashDailyClaimInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof claimThreadCashDailyReward>>,
+        TError,
+        {data: BodyType<ThreadCashDailyClaimInput>},
+        TContext
+      > => {
+      return useMutation(getClaimThreadCashDailyRewardMutationOptions(options));
+    }
+
+export const getGetLiveAuctionEligibilityUrl = (id: string,) => {
+
+
+
+
+  return `/api/live/${id}/auctions/eligibility`
+}
+
+/**
+ * @summary Check saved-card, shipping and unpaid-win requirements before bidding
+ */
+export const getLiveAuctionEligibility = async (id: string, options?: RequestInit): Promise<LiveAuctionEligibility> => {
+
+  return customFetch<LiveAuctionEligibility>(getGetLiveAuctionEligibilityUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLiveAuctionEligibilityQueryKey = (id: string,) => {
+    return [
+    `/api/live/${id}/auctions/eligibility`
+    ] as const;
+    }
+
+
+export const getGetLiveAuctionEligibilityQueryOptions = <TData = Awaited<ReturnType<typeof getLiveAuctionEligibility>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLiveAuctionEligibility>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLiveAuctionEligibilityQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLiveAuctionEligibility>>> = ({ signal }) => getLiveAuctionEligibility(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLiveAuctionEligibility>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLiveAuctionEligibilityQueryResult = NonNullable<Awaited<ReturnType<typeof getLiveAuctionEligibility>>>
+export type GetLiveAuctionEligibilityQueryError = ErrorType<void>
+
+
+/**
+ * @summary Check saved-card, shipping and unpaid-win requirements before bidding
+ */
+
+export function useGetLiveAuctionEligibility<TData = Awaited<ReturnType<typeof getLiveAuctionEligibility>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLiveAuctionEligibility>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLiveAuctionEligibilityQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getJoinLaunchWaitlistUrl = () => {
 

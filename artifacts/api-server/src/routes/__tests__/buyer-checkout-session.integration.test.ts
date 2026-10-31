@@ -10,8 +10,8 @@ import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import crypto from "node:crypto";
-import { db, checkoutSessions, drops, productVariants, products, users } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, checkoutSessions, drops, productVariants, products, users, sellerTaxConfig } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
 
 const TEST_SUFFIX = crypto.randomBytes(6).toString("hex");
 const BUYER_ID = `checkout-session-test-buyer-${TEST_SUFFIX}`;
@@ -205,6 +205,10 @@ beforeEach(async () => {
     accountType: "seller",
     stripeAccountId: SELLER_ACCOUNT_ID,
     stripeAccountStatus: "active",
+    // These are checkout-money tests, not seller-plan eligibility tests.
+    // A Connect account alone no longer grants permission to sell.
+    subscriptionStatus: "active",
+    subscriptionPlanId: "pro",
   });
   await seedProduct();
 });
@@ -304,6 +308,27 @@ describe("POST /api/buyer/checkout/session", () => {
     ]);
   });
 
+  it.each([false, true])("honors the platform tax override in hosted checkout (enabled %s)", async platform => {
+    const original = await db.execute(sql`SELECT enabled FROM feature_flags WHERE key = 'marketplaceCollectsTax'`);
+    const wasEnabled = (original.rows[0] as { enabled: boolean } | undefined)?.enabled ?? false;
+    try {
+      await db.execute(sql`UPDATE feature_flags SET enabled = ${platform} WHERE key = 'marketplaceCollectsTax'`);
+      await db.insert(sellerTaxConfig).values({
+        sellerId: SELLER_ID, automaticTaxOptedOut: true, shippingTaxOptedOut: true,
+      });
+      const result = await postCheckout(checkoutBody());
+      expect(result.status).toBe(200);
+      expect(fakeStripe.sessionCreates[0].params.automatic_tax).toEqual(platform
+        ? { enabled: true, liability: { type: "self" } } : { enabled: false });
+      const [checkout] = await db.select().from(checkoutSessions)
+        .where(eq(checkoutSessions.stripeSessionId, result.body.sessionId));
+      expect(checkout.stripeTaxLiability).toBe(platform ? "platform" : "seller");
+    } finally {
+      await db.execute(sql`UPDATE feature_flags SET enabled = ${wasEnabled} WHERE key = 'marketplaceCollectsTax'`);
+      await db.delete(sellerTaxConfig).where(eq(sellerTaxConfig.sellerId, SELLER_ID));
+    }
+  });
+
   it("rejects a soft-deleted product before creating a Stripe session", async () => {
     await db.update(products).set({ deletedAt: new Date(), removalKind: "seller_deleted" })
       .where(eq(products.id, productId));
@@ -353,13 +378,14 @@ describe("POST /api/buyer/checkout/session", () => {
     expect(fakeStripe.sessionCreates).toHaveLength(0);
   });
 
-  it("sets the application fee to 5% of the server-resolved subtotal plus Stripe processing", async () => {
+  it("sets the application fee to 5% of merchandise plus shipping, plus Stripe processing", async () => {
     const result = await postCheckout(checkoutBody());
 
     expect(result.status).toBe(200);
     const createCall = fakeStripe.sessionCreates[0];
-    // 2 × $25.00 = $50.00 → 5% = 250¢; processing 2.9% + 30¢ of $50 = 175¢.
-    expect(createCall.params.payment_intent_data.application_fee_amount).toBe(425);
+    // 2 × $25 + $6 default shipping = $56 commission base.
+    // 5% = 280¢; processing 2.9% + 30¢ = 192¢ (rounded).
+    expect(createCall.params.payment_intent_data.application_fee_amount).toBe(472);
     expect(createCall.params.payment_intent_data.transfer_data.destination).toBe(
       SELLER_ACCOUNT_ID,
     );
@@ -368,8 +394,8 @@ describe("POST /api/buyer/checkout/session", () => {
     expect(saved).toMatchObject({
       chargeModel: "destination",
       dropId: null,
-      platformFeeCents: 250,
-      processingFeeEstimateCents: 175,
+      platformFeeCents: 280,
+      processingFeeEstimateCents: 192,
     });
   });
 

@@ -5,6 +5,99 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type ThreadCashDailyChallengeInputPlatform = typeof ThreadCashDailyChallengeInputPlatform[keyof typeof ThreadCashDailyChallengeInputPlatform];
+
+
+export const ThreadCashDailyChallengeInputPlatform = {
+  ios: 'ios',
+  android: 'android',
+} as const;
+
+export type ThreadCashDailyChallengeInputAction = typeof ThreadCashDailyChallengeInputAction[keyof typeof ThreadCashDailyChallengeInputAction];
+
+
+export const ThreadCashDailyChallengeInputAction = {
+  register: 'register',
+  heartbeat: 'heartbeat',
+  claim: 'claim',
+} as const;
+
+export interface ThreadCashDailyChallengeInput {
+  platform: ThreadCashDailyChallengeInputPlatform;
+  action: ThreadCashDailyChallengeInputAction;
+  installId?: string;
+}
+
+export interface ThreadCashDailyChallenge {
+  challengeId: string;
+  installId: string;
+  payload: string;
+  requestHash: string;
+  expiresAt: string;
+  cloudProjectNumber?: string;
+}
+
+export type ThreadCashDailyProofPlatform = typeof ThreadCashDailyProofPlatform[keyof typeof ThreadCashDailyProofPlatform];
+
+
+export const ThreadCashDailyProofPlatform = {
+  ios: 'ios',
+  android: 'android',
+} as const;
+
+export interface ThreadCashDailyProof {
+  challengeId: string;
+  installId: string;
+  platform: ThreadCashDailyProofPlatform;
+  /** @maxLength 128 */
+  keyId?: string;
+  /** @maxLength 24000 */
+  attestation?: string;
+  /** @maxLength 24000 */
+  assertion?: string;
+  /** @maxLength 24000 */
+  integrityToken?: string;
+}
+
+export interface ThreadCashDailyHeartbeatInput {
+  proof: ThreadCashDailyProof;
+}
+
+export interface ThreadCashDailyClaimInput {
+  timezone: string;
+  proof: ThreadCashDailyProof;
+}
+
+export interface ThreadCashDailyProgress {
+  ok: boolean;
+  heartbeatCount: number;
+  activeSeconds?: number;
+  counted?: boolean;
+  paused?: boolean;
+}
+
+/**
+ * @nullable
+ */
+export type LiveAuctionEligibilityCode = typeof LiveAuctionEligibilityCode[keyof typeof LiveAuctionEligibilityCode] | null;
+
+
+export const LiveAuctionEligibilityCode = {
+  AUCTION_CARD_REQUIRED: 'AUCTION_CARD_REQUIRED',
+  AUCTION_ADDRESS_REQUIRED: 'AUCTION_ADDRESS_REQUIRED',
+  AUCTION_UNPAID_WIN: 'AUCTION_UNPAID_WIN',
+} as const;
+
+export interface LiveAuctionEligibility {
+  eligible: boolean;
+  /** @nullable */
+  code: LiveAuctionEligibilityCode;
+  /** @nullable */
+  message: string | null;
+  /** @nullable */
+  blockedUntil: string | null;
+}
+
 export type LaunchWaitlistInputSource = typeof LaunchWaitlistInputSource[keyof typeof LaunchWaitlistInputSource];
 
 
@@ -1253,6 +1346,25 @@ export interface LegalAcceptanceInput {
   version: string;
   source?: LegalAcceptanceInputSource;
 }
+
+export type GetPromotionRefundReviews200ItemsItem = {
+  sellerId: string;
+  refundCount: number;
+  /** Nominal promotion credit value, not settled store-currency cash */
+  refundedCreditCents: number;
+  lastRefundAt: string;
+  reviewRequired: boolean;
+};
+
+export type GetPromotionRefundReviews200 = {
+  items: GetPromotionRefundReviews200ItemsItem[];
+};
+
+export type RegisterThreadCashDailyInstall200 = {
+  installId: string;
+};
+
+export type ClaimThreadCashDailyReward200 = { [key: string]: unknown };
 
 export type RenewCallToken200 = CallCredentials & {
   renewed: true;

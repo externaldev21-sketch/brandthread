@@ -47,6 +47,7 @@
     "helmet": "^8.1.0",
     "http-proxy-middleware": "^4.2.0",
     "ioredis": "^5.11.1",
+    "node-app-attest": "1.0.1",
     "node-forge": "^1.4.0",
     "onnxruntime-node": "1.23.2",
     "openai": "^6.45.0",
