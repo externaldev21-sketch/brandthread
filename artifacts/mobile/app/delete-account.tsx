@@ -214,6 +214,16 @@ export default function DeleteAccountScreen() {
         setTyped('');
         setAcknowledged(false);
       } else {
+        if (apiErrorCode(err) === 'REAUTH_REQUIRED') {
+          // The server may reject a sign-in that was fresh when this screen
+          // opened. Restore the existing proof options instead of trusting
+          // that stale check and leaving password-less accounts stuck.
+          setCheck((prev) => prev?.reauthOptions
+            ? { ...prev, reauthOptions: { ...prev.reauthOptions, recentSignIn: false } }
+            : prev);
+          setAppleProof(null);
+          setCode('');
+        }
         setDeleteError(apiErrorMessage(err, 'We couldn’t schedule your account deletion. Try again, or email support@brandthread.app.'));
       }
     } finally {

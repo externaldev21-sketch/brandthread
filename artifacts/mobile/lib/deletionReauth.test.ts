@@ -34,4 +34,28 @@ describe('delete-account re-authentication (QA-0074)', () => {
     const plan = deletionReauthPlan({ reauth: 'email_code', reauthOptions: undefined, os: 'ios' });
     expect(plan).toMatchObject({ showApple: false, showSignInAgain: false, showEmailCode: true });
   });
+
+  it.each([
+    { os: 'ios', apple: true, emailCode: true, showApple: true },
+    { os: 'ios', apple: true, emailCode: false, showApple: true },
+    { os: 'android', apple: true, emailCode: true, showApple: false },
+    { os: 'ios', apple: false, emailCode: true, showApple: false },
+    { os: 'android', apple: false, emailCode: false, showApple: false },
+  ])('restores available SSO options after recent-sign-in rejection: %j', ({ os, apple, emailCode, showApple }) => {
+    const reauthOptions = { apple, emailCode, recentSignIn: true };
+    const confirmed = deletionReauthPlan({ reauth: 'email_code', reauthOptions, os });
+    expect(confirmed.alreadyConfirmed).toBe(true);
+    expect(deletionReauthSatisfied(confirmed, none)).toBe(true);
+
+    const expired = deletionReauthPlan({
+      reauth: 'email_code', reauthOptions: { ...reauthOptions, recentSignIn: false }, os,
+    });
+    expect(expired).toEqual({
+      mode: 'sso', alreadyConfirmed: false, showApple, showSignInAgain: true, showEmailCode: emailCode,
+    });
+    expect(deletionReauthSatisfied(expired, none)).toBe(false);
+    expect(deletionReauthSatisfied(expired, { ...none, code: '12345' })).toBe(false);
+    expect(deletionReauthSatisfied(expired, { ...none, code: '123456' })).toBe(true);
+    expect(deletionReauthSatisfied(expired, { ...none, appleIdentityToken: 'fresh-token' })).toBe(true);
+  });
 });

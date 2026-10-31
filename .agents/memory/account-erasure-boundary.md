@@ -8,3 +8,9 @@ Permanent deletion must erase private, device, profile, and social data while an
 **Why:** Removing only the auth account can orphan personal data, while deleting all financial rows can corrupt legally required records. A tombstone also prevents old authenticated clients from silently reprovisioning an erased account.
 
 **How to apply:** Commit database cleanup first, then delete the Clerk user. Make retries idempotent, require an exact destructive confirmation, and expose the same working in-app flow to buyer and seller accounts.
+
+Treat recent-sign-in freshness as server-authoritative rather than adding a competing client countdown.
+
+**Why:** A successful eligibility check is only a snapshot; proof can expire while the person reads the confirmation screen. A client clock cannot authorize deletion, and a rejected request must not leave password-less users relying on that snapshot.
+
+**How to apply:** On a reauthentication-required rejection, restore the account's available confirmation methods and require new proof before retrying. Preserve the server's ten-minute requirement and do not reinterpret unrelated server failures as proof expiry.
