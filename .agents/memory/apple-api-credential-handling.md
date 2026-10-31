@@ -22,7 +22,7 @@ EAS API-key injection does not prove non-interactive signing bootstrap is suppor
 
 Apple signing can be bootstrapped with the ASC API and an OpenSSL-generated CSR/P12 on Linux, then handed to EAS as local credentials.
 **Why:** A working ASC key can create certificates/profiles even when EAS refuses to bootstrap them non-interactively. The certificate's private key is generated locally and cannot be downloaded from Apple later.
-**How to apply:** Preserve signing material with restricted permissions outside the checkout and reuse it on retries. Never create replacement certificates merely because EAS's remote credential store is empty; never revoke credentials during build troubleshooting.
+**How to apply:** Preserve generated signing material with restricted permissions in durable, ignored, non-public storage and reuse it on retries. Follow the current Expo skill's permitted publishing flow, not historical CLI build logs. Never create replacement certificates merely because a remote credential store is empty; never revoke credentials during build troubleshooting.
 
 EAS source staging must have room for both its repository copy and compressed archive, and must not be a descendant of the source directory.
 **Why:** The workspace's 5 GiB temporary filesystem can fill during source packaging before any cloud build exists; moving TMPDIR under the workspace instead triggers fs-extra's self-copy rejection.
@@ -43,3 +43,7 @@ EAS accepting local signing credentials does not establish that the provisioning
 Apple Pay capability enablement and merchant creation through ASC do not establish the merchant-to-App-ID association.
 **Why:** In October 2026, both operations returned success, but a regenerated profile contained an empty in-app-payments entitlement. The public bundleId merchantIds relationship returned PATH_ERROR, and Apple's documented capability API exposes no merchant linkage.
 **How to apply:** Have the owner associate the merchant in the Developer portal's App ID Apple Pay configuration, then regenerate the profile with the existing certificate. Do not blame key roles without a permission-denied response or retry builds with an empty merchant entitlement.
+
+A provisioning profile's Associated Domains permission can be the string `*`, not just an array.
+**Why:** Apple's signed profile used that wildcard after the capabilities were enabled; an array-only validator incorrectly rejected it despite authorizing the app's requested domains.
+**How to apply:** Decode the actual signed profile and compare its permission to the app's domains, accepting a wildcard string or appropriate array values. Require the exact merchant identifier separately; a populated Apple Pay capability alone is insufficient.
