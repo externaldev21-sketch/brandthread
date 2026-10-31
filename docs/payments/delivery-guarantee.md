@@ -30,7 +30,7 @@ Dev's rule, verbatim: *"For a regular order, if it's not pre-order, it should on
 2. Refund the undelivered items past `deliver_by` that have a **"not delivered" signal** (`autoRefundableItemSql`):
    * **never shipped**: no tracking number, or no carrier scan at all (a label the carrier never scanned, Shippo `PRE_TRANSIT`, is not a shipment);
    * **the carrier says it won't arrive**: latest status `exception` (Shippo `FAILURE`) or `returned_to_sender`;
-   * **the buyer says it didn't arrive**: a pending/approved return request with a "not received" reason (the app's refund request screen sends `Order not received` to `POST /api/returns`). The refund closes that request (`refunded`).
+   * **the buyer says it didn't arrive**: a pending/approved return request with a "not received" reason (the app's refund request screen sends `Order not received` to `POST /api/returns`). If the latest carrier status is `in_transit` or `out_for_delivery`, the item receives **one five-day extension of its original deadline**, not an immediate refund. The durable per-item `transit_extension_at` prevents a repeat extension. Buyer and seller receive an Activity/push notice with a tracking link. Once the extended deadline expires, undelivered items refund even if the claim has since closed. A carrier exception/return during the extension refunds without waiting for the grace period to finish. No tracking, no scans and carrier failures otherwise keep their existing rules. The refund closes a pending claim (`refunded`).
 
    A parcel the carrier scanned in transit with no delivered scan (unknown carrier, local delivery, guest buyer) is **not** refunded by default, because the goods have often arrived. It waits for the buyer's claim; its payout stays held.
    For each refunded order:
@@ -41,6 +41,7 @@ Dev's rule, verbatim: *"For a regular order, if it's not pre-order, it should on
    * buyer: "You've been refunded $X", seller: "Order #… was refunded, not delivered in time", via Activity + push.
 3. Refund failure: `auto_refund_attempts++`, exponential back-off (`auto_refund_next_attempt_at`: 10m, 30m, 2h, 6h, then every 6h), `logger.error` on every failure (which reports to Sentry). From the 3rd failed attempt the message is tagged `alert: "auto_refund_stuck"` so it pages.
 4. Seller warnings at 5 days, 2 days and 12 hours before `deliver_by` while an item still has no tracking: "Ship and add tracking or this order will be auto-refunded."
+5. Carrier-confirmed delivery after an automatic refund adds the high-severity `delivered_after_auto_refund` order risk flag, resets `risk_reviewed` for admin review, and notifies the seller once. This never reverses a refund or restarts payouts. Existing authenticated admin commerce order details expose the flag. Polling continues for auto-refunded shipments for 30 days (including cancelled and partially delivered orders); verified tracking webhooks remain accepted afterward.
 
 ## API contract
 

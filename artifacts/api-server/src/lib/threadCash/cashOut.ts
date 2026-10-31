@@ -120,7 +120,7 @@ export async function cashOutThreadCash(
     const recovery = await payoutPauseForRecovery(tx, sellerId);
     if (recovery.paused) {
       throw new ThreadCashError(
-        `Payouts are paused while $${(recovery.owedCents / 100).toFixed(2)} from a lost chargeback is recovered from your upcoming order payouts.`,
+        `Payouts are paused while $${(recovery.owedCents / 100).toFixed(2)} of seller debt is recovered from your upcoming order payouts.`,
         409,
         "PAYOUTS_PAUSED_RECOVERY",
       );

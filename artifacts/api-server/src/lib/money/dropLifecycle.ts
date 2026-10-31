@@ -20,6 +20,7 @@ import { refundOrder, RefundError } from "./refunds";
 import { payoutHoldApplies } from "../delivery/payoutGate";
 import { maxPreorderShipDays, preorderMaxDeliveryDays } from "../delivery/policy";
 import { DROP_OPEN_STATES, orderStatusMachine, type OrderStatus } from "./stateMachines";
+import { announceFailedDropShortfall, moveFailedDropShortfall, sweepFailedDropShortfalls } from "./dropShortfall";
 
 /**
  * The longest a preorder drop may keep buyer money. Card networks allow
@@ -181,7 +182,11 @@ export async function failDrop(
         WHERE o.drop_id = ${dropId}::uuid AND r.state = 'processing') AS processing
   `));
   if ((remaining?.held ?? 0) === 0 && (remaining?.processing ?? 0) === 0) {
-    await advanceDropEscrow(db, dropId, "failed");
+    const debt = await db.transaction(async (tx) => {
+      await advanceDropEscrow(tx, dropId, "failed");
+      return moveFailedDropShortfall(tx, dropId);
+    });
+    await announceFailedDropShortfall(debt);
     summary.state = "failed";
   }
   return summary;
@@ -235,6 +240,7 @@ export async function runMoneySweep(now = new Date()): Promise<{
     ));
   }
 
+  await sweepFailedDropShortfalls();
   const releasesSettled = await sweepOrderReleases({ now });
 
   const unrecovered = rows<{ id: string }>(await db.execute(sql`

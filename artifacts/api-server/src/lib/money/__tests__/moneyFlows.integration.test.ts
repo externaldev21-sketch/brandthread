@@ -40,7 +40,7 @@ vi.mock("../../../middlewares/requireRole", async (importOriginal) => {
   };
 });
 
-import { db, drops, manufacturers, orderRefunds, orderReleases, orders, productVariants, sampleOrders, users } from "@workspace/db";
+import { db, drops, manufacturers, orderRefunds, orderReleases, orders, productVariants, sampleOrders, sellerRecoveries, users } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { fake } from "./fakeStripe";
 import {
@@ -562,12 +562,14 @@ describe("failed drops", () => {
     // The manufacturer was paid from money that went back to buyers: the
     // drop shows what the seller owes Brandthread.
     const dropHeld = await held(seller, { dropId: drop.id });
-    expect(dropHeld).toBeLessThan(0);
+    expect(dropHeld).toBe(0);
+    const [debt] = await db.select().from(sellerRecoveries).where(eq(sellerRecoveries.dropId, drop.id));
+    expect(debt.amountCents).toBeGreaterThan(0);
     const summaryRoute = await call(app.base, "GET", "/api/finance/summary", seller);
     expect(summaryRoute.status).toBe(200);
-    expect(summaryRoute.body.owed.amount).toBe(-dropHeld);
+    expect(summaryRoute.body.owed.amount).toBe(debt.amountCents);
     expect(summaryRoute.body.held.drops.find((d: any) => d.dropId === drop.id)).toMatchObject({
-      escrowState: "failed", ordersRefunded: 2, ordersReleased: 1, shortfallCents: -dropHeld,
+      escrowState: "failed", ordersRefunded: 2, ordersReleased: 1, shortfallCents: 0,
     });
     await expectWalletMatchesLedger(drop.id, seller);
 

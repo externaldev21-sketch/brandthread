@@ -16,7 +16,7 @@
  *     price can still be paid by card, never from held funds.
  *  2. The manufacturer is verified (verified_at set) and active.
  *  3. The manufacturer is not the seller: different user id, different Stripe
- *     account, different email, and not the same company email domain.
+ *     account, different bank fingerprint, different email, and not the same company email domain.
  *  4. Wallet-funded bulk payments for a drop never exceed
  *     PREORDER_BULK_MAX_PCT (default 60) % of the pre-order money it holds.
  */
@@ -62,12 +62,14 @@ export type BulkWalletInput = {
     verifiedAt: Date | string | null | undefined;
     clerkId: string | null | undefined;
     stripeAccountId: string | null | undefined;
+    bankFingerprints?: string[];
     /** Contact email on the manufacturer profile and the manufacturer user's login email. */
     emails: Array<string | null | undefined>;
   };
   seller: {
     clerkId: string;
     stripeAccountId: string | null | undefined;
+    bankFingerprints?: string[];
     email: string | null | undefined;
   };
   wallet: {
@@ -106,7 +108,8 @@ export function bulkWalletRefusal(input: BulkWalletInput): BulkWalletRefusal | n
   const sameEmail = Boolean(sellerEmail) && mfrEmails.includes(sellerEmail!);
   const sameCompanyDomain = Boolean(sellerDomain) && !PUBLIC_MAIL_DOMAINS.has(sellerDomain!)
     && mfrEmails.some((email) => emailDomain(email) === sellerDomain);
-  if (sameUser || sameStripe || sameEmail || sameCompanyDomain) {
+  const sameBank = (mfr.bankFingerprints ?? []).some((fp) => fp && input.seller.bankFingerprints?.includes(fp));
+  if (sameUser || sameStripe || sameEmail || sameCompanyDomain || sameBank) {
     return {
       status: 403,
       code: "MANUFACTURER_SAME_AS_SELLER",

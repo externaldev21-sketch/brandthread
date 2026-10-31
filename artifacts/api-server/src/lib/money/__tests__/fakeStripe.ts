@@ -265,8 +265,8 @@ export function createFakeStripe() {
         id, charges_enabled: true, payouts_enabled: true, details_submitted: true,
       }),
       /** One verified default USD bank account (manual payout tests). */
-      listExternalAccounts: async () => ({
-        data: [{ id: "ba_test_default", object: "bank_account", currency: "usd", default_for_currency: true, status: "verified", last4: "6789" }],
+      listExternalAccounts: async (accountId: string) => ({
+        data: [{ id: "ba_test_default", object: "bank_account", currency: "usd", default_for_currency: true, status: "verified", last4: "6789", fingerprint: `bank_${accountId}` }],
         has_more: false,
       }),
     },

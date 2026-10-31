@@ -27,6 +27,9 @@ import { requireStripe, PLATFORM_COMMISSION_RATE, computeApplicationFeeCents } f
 import { lockDrop, recordBulkPaidFromHeld } from "../lib/money/escrow";
 import { DROP_OPEN_STATES } from "../lib/money/stateMachines";
 import { bulkWalletRefusal, bulkWalletRemainingCents } from "../lib/money/bulkWalletPolicy";
+import { BulkBankIdentityError, connectedBankFingerprints } from "../lib/money/bulkBankIdentity";
+import { loginFor } from "../lib/accountProfiles";
+import { announceFailedDropShortfall, moveFailedDropShortfall } from "../lib/money/dropShortfall";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { ObjectPermission } from "../lib/objectAcl";
 import { publishNotification } from "./notifications-feed";
@@ -875,13 +878,21 @@ router.post("/:id/pay-from-wallet", async (req, res) => {
       const [seller] = await db.select({ email: users.email, stripeAccountId: users.stripeAccountId })
         .from(users).where(eq(users.clerkId, sellerId)).limit(1);
       const bulkPaid = await walletBulkPaidCents([wallet.id], order.id);
+      const [manufacturerLogin, sellerLogin] = await Promise.all([
+        row.mfrClerkId ? loginFor(row.mfrClerkId) : Promise.resolve(null), loginFor(sellerId),
+      ]);
+      const [manufacturerBanks, sellerBanks] = await Promise.all([
+        connectedBankFingerprints(stripe, row.mfrStripeId),
+        connectedBankFingerprints(stripe, seller?.stripeAccountId),
+      ]);
       const refusal = bulkWalletRefusal({
         order: { issuedBy: order.issuedBy, priceCents: order.priceCents },
         manufacturer: {
-          status: mfr?.status, verifiedAt: mfr?.verifiedAt, clerkId: row.mfrClerkId, stripeAccountId: row.mfrStripeId,
+          status: mfr?.status, verifiedAt: mfr?.verifiedAt, clerkId: manufacturerLogin, stripeAccountId: row.mfrStripeId,
           emails: [mfr?.contactEmail, mfrUser?.email],
+          bankFingerprints: manufacturerBanks,
         },
-        seller: { clerkId: sellerId, stripeAccountId: seller?.stripeAccountId, email: seller?.email },
+        seller: { clerkId: sellerLogin, stripeAccountId: seller?.stripeAccountId, email: seller?.email, bankFingerprints: sellerBanks },
         wallet: { balanceCents: wallet.balanceCents, bulkPaidCents: bulkPaid.get(wallet.id) ?? 0 },
       });
       if (refusal) {
@@ -929,6 +940,21 @@ router.post("/:id/pay-from-wallet", async (req, res) => {
       )).returning({ id: sampleOrders.id });
       if (!claim) return false;
       await lockDrop(tx, wallet.dropId);
+      // Recheck the lifecycle and cumulative cap under the same drop lock as
+      // refunds, releases and wallet reservations. A preflight read cannot
+      // protect against two different bulk cards being paid concurrently.
+      const [currentDrop] = await tx.select({ state: drops.escrowState })
+        .from(drops).where(eq(drops.id, wallet.dropId)).limit(1);
+      const [currentWallet] = await tx.select().from(dropWallets).where(eq(dropWallets.id, walletId)).limit(1);
+      if (!currentDrop?.state || !(DROP_OPEN_STATES as readonly string[]).includes(currentDrop.state)) {
+        throw new Error("DROP_FUNDS_UNAVAILABLE");
+      }
+      const [spent] = await tx.select({ total: sql<string>`COALESCE(SUM(${sampleOrders.priceCents}), 0)` })
+        .from(sampleOrders).where(and(eq(sampleOrders.walletId, walletId),
+          ne(sampleOrders.id, order.id), inArray(sampleOrders.walletPaymentState, ["processing", "paid"])));
+      if (!currentWallet || order.priceCents > bulkWalletRemainingCents(currentWallet.balanceCents, Number(spent?.total ?? 0))) {
+        throw new Error("BULK_EXCEEDS_PREORDER_CAP");
+      }
       const [reserved] = await tx.update(dropWallets).set({
         reservedCents: sql`${dropWallets.reservedCents} + ${order.priceCents}`,
         updatedAt: new Date(),
@@ -1029,8 +1055,10 @@ router.post("/:id/pay-from-wallet", async (req, res) => {
         metadata: { source: "drop_wallet", orderType: order.orderType, notificationOwner: "request" },
       }).onConflictDoNothing({ target: manufacturerActivityEvents.providerEventId })
         .returning({ id: manufacturerActivityEvents.id });
-      return { order: reconciled, ownsNotification: !!notificationOwner };
+      const dropDebt = await moveFailedDropShortfall(tx, wallet.dropId);
+      return { order: reconciled, ownsNotification: !!notificationOwner, dropDebt };
     });
+    await announceFailedDropShortfall(reconciliation.dropDebt);
     if (row.mfrClerkId && reconciliation.ownsNotification) {
       const notificationContext = orderNotificationContext(order);
       await publishNotification({
@@ -1049,6 +1077,15 @@ router.post("/:id/pay-from-wallet", async (req, res) => {
       updatedAt: reconciliation.order.updatedAt.toISOString(),
     });
   } catch (err) {
+    if (err instanceof BulkBankIdentityError) {
+      res.status(err.status).json({ error: err.message, code: err.code }); return;
+    }
+    if (err instanceof Error && ["BULK_EXCEEDS_PREORDER_CAP", "DROP_FUNDS_UNAVAILABLE"].includes(err.message)) {
+      res.status(409).json({ error: err.message === "BULK_EXCEEDS_PREORDER_CAP"
+        ? "This payment exceeds the remaining manufacturer allowance for the drop."
+        : "This drop's held funds can no longer pay for production.", code: err.message });
+      return;
+    }
     req.log.error({ err, orderId: req.params.id }, "Failed to pay sample order from wallet");
     res.status(500).json({ error: "Failed to pay from wallet" });
   }

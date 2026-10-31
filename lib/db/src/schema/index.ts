@@ -791,6 +791,7 @@ export const orderItems = pgTable('order_items', {
   isPreorder: boolean('is_preorder').notNull().default(false),
   deliverBy: timestamp('deliver_by', { withTimezone: true }),
   shippedAt: timestamp('shipped_at', { withTimezone: true }),
+  transitExtensionAt: timestamp('transit_extension_at', { withTimezone: true }),
   deliveredAt: timestamp('delivered_at', { withTimezone: true }),
   trackingNumber: text('tracking_number'),
   carrier: text('carrier'),

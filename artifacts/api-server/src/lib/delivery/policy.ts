@@ -26,6 +26,8 @@
  */
 
 export const REGULAR_DELIVERY_DAYS = 15;
+/** One grace period for an overdue not-received claim while the carrier is moving the parcel. */
+export const TRANSIT_EXTENSION_DAYS = 5;
 export const PREORDER_DELIVERY_DAYS = 60;
 export const DEFAULT_PAYOUT_BUFFER_DAYS = 3;
 const DAY_MS = 86_400_000;

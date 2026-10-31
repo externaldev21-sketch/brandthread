@@ -22,7 +22,7 @@ import { orderStatusMachine } from "../money/stateMachines";
 import { logger } from "../logger";
 import { computeDeliverBy, computePayoutReleaseAt, computePreorderDeliverBy } from "./policy";
 import {
-  notifyBuyerDelivered, notifyBuyerOutForDelivery,
+  notifyBuyerDelivered, notifyBuyerOutForDelivery, notifyDeliveredAfterRefund,
 } from "./notifications";
 import { publishNotification } from "../../routes/notifications-feed";
 import { notifyOrderLiveActivity } from "../liveActivityPush";
@@ -143,13 +143,28 @@ export async function recordDelivery(input: {
   trackingNumber?: string | null;
 }): Promise<DeliveryResult> {
   const at = input.at ?? new Date();
+  let lateRefundDelivery: typeof orders.$inferSelect | null = null;
   const outcome = await db.transaction(async (tx) => {
     const [order] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).for("update");
     if (!order) return { result: { found: false, changed: false, allDelivered: false } as DeliveryResult, order: null };
+    const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, order.id));
+    if (order.autoRefundedAt && input.source === "carrier" && input.trackingNumber
+      && items.some((item) => item.refundedAt
+        && effectiveTrackingNumber(item, order, items) === input.trackingNumber)
+      && !(order.riskFlags ?? []).some((flag) => flag.code === "delivered_after_auto_refund")) {
+      await tx.update(orders).set({
+        riskFlags: [...(order.riskFlags ?? []), {
+          code: "delivered_after_auto_refund", severity: "high",
+          label: "Carrier confirmed delivery after an automatic refund — admin review required",
+        }],
+        riskReviewed: false,
+        updatedAt: new Date(),
+      }).where(eq(orders.id, order.id));
+      lateRefundDelivery = order;
+    }
     if (order.status === "cancelled" || order.status === "refund_pending") {
       return { result: { found: true, changed: false, allDelivered: false, blocked: "cancelled" } as DeliveryResult, order };
     }
-    const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, order.id));
     const live = items.filter((item) => !item.refundedAt);
     // The webhook/poll resolved this order itself (by label metadata or a
     // tracking-number match), so an order with no tracking number of its own
@@ -188,6 +203,11 @@ export async function recordDelivery(input: {
     };
   });
 
+  if (lateRefundDelivery) {
+    await notifyDeliveredAfterRefund(lateRefundDelivery);
+    logger.warn({ orderId: input.orderId, alert: "delivered_after_auto_refund" },
+      "Admin review required: automatically refunded parcel was delivered");
+  }
   if (outcome.order && outcome.result.changed) {
     await notifyBuyerDelivered(outcome.order, !outcome.result.allDelivered, input.source).catch(() => {});
     if (outcome.result.allDelivered && !outcome.order.deliveredAt) {
@@ -262,13 +282,12 @@ export async function applyCarrierTracking(input: {
       occurredAt: event.occurredAt,
     }))).onConflictDoNothing();
   }
-  if (before.status === "cancelled" || before.status === "refund_pending") return { applied: false };
-
   if (input.status === "delivered") {
     // Only the status the carrier reports for the newest scan can deliver.
     await recordDelivery({ orderId: input.orderId, source: "carrier", at, trackingNumber: input.trackingNumber });
     return { applied: true };
   }
+  if (before.status === "cancelled" || before.status === "refund_pending") return { applied: false };
 
   const isPrimary = !before.trackingNumber || before.trackingNumber === input.trackingNumber;
   const movedToShipped = ["accepted", "in_transit", "out_for_delivery"].includes(input.status);

@@ -60,6 +60,7 @@
 - [Referral reward boundary](referral-reward-boundary.md) — referral attribution rewards 500 points when the invitee joins; attribution and reward must commit atomically and remain retry-safe.
 - [Daily reward attestation](daily-reward-attestation.md) — daily Thread Cash requires native provider proof; timed pings and install IDs alone are not bot or permanent-device proof.
 - [Buyer cancellation boundary](buyer-cancellation-boundary.md) — the 60-minute buyer cancellation is a locked terminal transition that must beat fulfillment, refund idempotently, and restore reserved stock once.
+- [Moving-parcel refunds](delivery-transit-claim-policy.md) — not-received claims allow one five-day extension for moving parcels; delivery after refund requires review, not automatic recovery.
 - [Runtime infrastructure controls](runtime-infrastructure-controls.md) — current clients use API v1; legacy /api remains compatible, flags fail open to safe defaults, and offline caches are account-scoped.
 - [Trust and recovery boundaries](trust-recovery-boundaries.md) — product deletion has a five-minute server recovery window; IP status uses hashed capabilities; verified status is always derived.
 - [Expo platform modules in Vitest](expo-platform-modules-vitest.md) — Vitest does not resolve suffix-only Expo modules; renderer-tested imports need a neutral fallback.

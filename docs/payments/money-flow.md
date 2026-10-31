@@ -130,8 +130,39 @@ transfer (`settleTransferOrder`) nets it first: `seller_held`(order) −n, `sell
 smaller. The amount is decided once, before the first transfer attempt, and stored in
 `recovery_netted_cents` (orders / order_releases, migration 261), so a retry sends the same amount under the
 same idempotency key. `GET /api/finance/summary` counts it in `owed` and returns it as `recoveryOwedCents`.
-Drop shortfalls keep their own mechanism (later releases of the drop absorb them). Destination-charge
+While a drop is open, later releases of that drop absorb its production spend.
+When it reaches `failed`, any negative drop-level held balance is reclassified
+as a tracked `failed_drop` seller recovery. Future held releases and one-page
+checkout transfers net it, and cash-outs are paused while seller debt remains.
+This is idempotent, including a periodic reconciliation of historical failed
+drops and late-settling refunds/payments. Returned manufacturer funds reduce any
+still-outstanding recovery instead of being collected twice. Destination-charge
 payouts are not netted (the money goes straight to the seller).
+
+### 2.7 Failed-drop production safeguards and monitoring
+
+* `PREORDER_BULK_MAX_PCT` caps cumulative paid **and processing** wallet bulk
+  orders at a percentage of collected wallet funds, after fees (default **60%**).
+  The cap and open-drop state are rechecked under the drop lock when reserving
+  funds; concurrent cards cannot each consume the same allowance.
+* Wallet-funded factories must be verified and independent: same owning login
+  (including linked profiles), Stripe account, live bank fingerprint, email or
+  private company email domain is refused. Stripe bank-list failures or missing
+  fingerprints fail closed; last-four digits are never used as bank identity.
+* `GET /api/admin/drop-shortfalls?limit=50&offset=0` is admin-only and lists
+  unrecovered failed-drop debt, original amount, recovered/forgiven amounts and
+  seller/drop identifiers. Recovered rows disappear from this outstanding report.
+* `FAILED_DROP_SHORTFALL_ALERT_CENTS` sets the per-drop outstanding-debt alert
+  threshold (default **100000 cents / $1,000**). Above it, a structured error
+  alert is emitted and active admins receive an in-app money notification.
+  The seller receives a debt notice on conversion and a reduction notice when
+  factory funds return.
+* Migration `651_failed_drop_recoveries.sql` adds source/drop attribution to the
+  existing recovery records. It does not change or revoke provider payments.
+* Recovery is **not guaranteed cash collection**: no future seller earnings means
+  nothing can be netted. External collection or underwriting is still needed for
+  abandoned/insolvent sellers. Existing destination-charge payouts cannot be
+  intercepted by platform-side netting.
 
 ## 3. Fees and rounding
 
@@ -358,9 +389,10 @@ from Stripe documentation excerpts, search results, and card-network rules; each
    are enabled.
 8. **Disputes on held orders** land on the platform charge. Decide whether the disputed amount is deducted
    from the drop or the order's release (today: the withdrawal is taken from the order's held money in the ledger; a lost remainder and the dispute fee are netted from the seller's next payouts, §2.5–2.6).
-9. **Collecting what sellers owe** (a failed drop's shortfall, unrecovered labels). It is recorded and shown
-   to the seller, but not collected automatically. Decide the policy: deduct from future releases, account
-   debits, or invoices.
+9. **Collecting what sellers owe.** Failed-drop shortfalls, refund costs, lost
+   chargebacks and dispute fees are netted from future platform-managed releases
+   (§2.6–2.7); cash-outs remain paused while the debt is outstanding. Decide the
+   external collection policy for sellers who never earn again and unrecovered labels.
    Refund costs on one-page-checkout orders, lost chargebacks and dispute fees are now deducted from the
    seller's future releases (§2.6); a seller with no future sales still needs account debits or an invoice.
 10. **Who bears Stripe's fee on a refund.** Today the seller does (Stripe keeps it). Confirm that policy,
@@ -415,7 +447,7 @@ stranded; *Medium* = incorrect balances or missing safety; *Low* = hygiene.
 | Gap | Why / what is needed |
 |---|---|
 | A cart with one seller's preorder **and** in-stock items | The app groups checkout by seller. The server now refuses these with a clear `MIXED_PREORDER_CART` message. The app should split checkout groups by (seller, preorder drop). |
-| Collecting money sellers owe (drop shortfalls, unrecovered labels) | Recorded in the ledger and shown on the finance screen; collection policy is an owner decision (§8, item 9). |
+| Collecting money sellers owe | Failed-drop debt is netted from future held/transfer payouts; cash-outs paused. No guaranteed recovery without future earnings (§2.6–2.7, §8 item 9). |
 | Dispute fee | Charged to the seller when the dispute closes and netted from their next payout (§2.5, §2.6). |
 | A label voided **after** its order was released | The refund goes back into that order's held balance and needs a manual payout. Rare. |
 | Manual transfer reversals made in the Stripe dashboard on release transfers | Not reconciled automatically. |

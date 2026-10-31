@@ -6,7 +6,8 @@
  *   - never shipped: no tracking number, or no carrier scan at all (a label
  *     or a typed number the carrier never scanned is not a shipment);
  *   - the carrier says it failed: exception / returned to sender;
- *   - the buyer told us it never arrived (a "not received" return request).
+ *   - the buyer told us it never arrived (a "not received" return request);
+ *     moving parcels receive one five-day extension before this can refund.
  * A parcel the carrier scanned in transit that simply has no delivered scan
  * (unknown carrier, local delivery, guest buyer…) is NOT refunded by
  * default: the buyer has to say it didn't arrive.
@@ -32,10 +33,10 @@ import { logger } from "../logger";
 import { refundOrder, RefundError } from "../money/refunds";
 import { reversePurchasePointsOnce } from "../../routes/loyalty";
 import {
-  AUTO_REFUND_REASON, autoRefundEnabled, deliveryWindowDays, dueWarningLevel, undeliveredRefundCents, windowDaysBetween,
+  AUTO_REFUND_REASON, TRANSIT_EXTENSION_DAYS, autoRefundEnabled, deliveryWindowDays, dueWarningLevel, undeliveredRefundCents, windowDaysBetween,
 } from "./policy";
 import { finalizeIfAllDelivered, refreshOrderDeadline } from "./deliveryState";
-import { notifyAutoRefunded, notifySellerDeadlineWarning } from "./notifications";
+import { notifyAutoRefunded, notifySellerDeadlineWarning, notifyTransitExtension } from "./notifications";
 
 function rows<T>(result: unknown): T[] {
   return ((result as { rows?: T[] }).rows ?? []);
@@ -65,12 +66,17 @@ const inList = (values: readonly string[]) => sql.join(values.map((v) => sql`${v
  * without being asked. Its tracking is the item's own number, else the
  * order's when no item carries one (deliveryState.effectiveTrackingNumber).
  */
-export function autoRefundableItemSql(now: Date): SQL {
+export function autoRefundableItemSql(now: Date, includeExtensionCandidates = false): SQL {
   const tracking = sql`COALESCE(i.tracking_number, CASE WHEN NOT EXISTS (
     SELECT 1 FROM order_items j WHERE j.order_id = o.id AND j.tracking_number IS NOT NULL) THEN o.tracking_number END)`;
   const status = sql`CASE WHEN i.tracking_number IS NOT NULL THEN i.tracking_status ELSE o.tracking_status END`;
   return sql`(
-    i.delivered_at IS NULL AND i.refunded_at IS NULL AND i.deliver_by < ${now}
+    i.delivered_at IS NULL AND i.refunded_at IS NULL
+    AND (i.deliver_by < ${now} OR (
+      i.transit_extension_at IS NOT NULL AND ${status} IN (${inList(CARRIER_FAILURE_STATUSES)})
+      AND i.deliver_by - ${TRANSIT_EXTENSION_DAYS} * interval '1 day' < ${now}
+    ))
+    AND ${status} IS DISTINCT FROM 'delivered'
     AND (
       ${tracking} IS NULL
       OR ${status} IN (${inList(CARRIER_FAILURE_STATUSES)})
@@ -81,10 +87,13 @@ export function autoRefundableItemSql(now: Date): SQL {
           WHERE e.order_id = o.id AND e.tracking_number = ${tracking} AND e.status IN (${inList(CARRIER_SCAN_STATUSES)})
         )
       )
-      OR EXISTS (
+      OR ((${includeExtensionCandidates} OR i.transit_extension_at IS NOT NULL
+        OR (${status} IS DISTINCT FROM 'in_transit' AND ${status} IS DISTINCT FROM 'out_for_delivery'))
+      AND EXISTS (
         SELECT 1 FROM returns r
         WHERE r.order_id = o.id AND r.status IN ('pending', 'approved') AND ${notReceivedReasonSql(sql`r.reason`)}
-      )
+      ))
+      OR i.transit_extension_at IS NOT NULL
     )
   )`;
 }
@@ -135,7 +144,7 @@ export async function runAutoRefundSweep(deps: AutoRefundDeps = {}): Promise<Aut
       AND (o.auto_refund_next_attempt_at IS NULL OR o.auto_refund_next_attempt_at <= ${now})
       AND EXISTS (
         SELECT 1 FROM order_items i
-        WHERE i.order_id = o.id AND ${autoRefundableItemSql(now)}
+        WHERE i.order_id = o.id AND ${autoRefundableItemSql(now, true)}
       )
     ORDER BY o.deliver_by
     LIMIT ${deps.limit ?? 100}
@@ -162,6 +171,37 @@ async function refundOverdueItems(orderId: string, now: Date, deps: AutoRefundDe
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
   if (!order || order.disputePausedAt || ["cancelled", "delivered"].includes(order.status)) return "skipped";
 
+  // Serialize with refunds and delivery scans; only the first sweep may extend
+  // an item. Use the original deadline, not sweep time, to bound the grace.
+  const extended = await db.transaction(async (tx) => {
+    await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, orderId)).for("update");
+    const result = rows<{ id: string; deliver_by: Date; tracking_number: string; carrier: string | null }>(await tx.execute(sql`
+      UPDATE order_items i SET
+        transit_extension_at = ${now},
+        deliver_by = i.deliver_by + ${TRANSIT_EXTENSION_DAYS} * interval '1 day'
+      FROM orders o
+      WHERE o.id = i.order_id AND o.id = ${orderId}::uuid
+        AND o.status NOT IN ('cancelled', 'refund_pending', 'delivered')
+        AND o.dispute_paused_at IS NULL
+        AND i.transit_extension_at IS NULL
+        AND ${autoRefundableItemSql(now, true)}
+        AND (CASE WHEN i.tracking_number IS NOT NULL THEN i.tracking_status ELSE o.tracking_status END)
+          IN ('in_transit', 'out_for_delivery')
+        AND COALESCE(i.tracking_number, CASE WHEN NOT EXISTS (
+          SELECT 1 FROM order_items j WHERE j.order_id = o.id AND j.tracking_number IS NOT NULL
+        ) THEN o.tracking_number END) IS NOT NULL
+        AND EXISTS (SELECT 1 FROM returns r WHERE r.order_id = o.id
+          AND r.status IN ('pending', 'approved') AND ${notReceivedReasonSql(sql`r.reason`)})
+      RETURNING i.id, i.deliver_by,
+        COALESCE(i.tracking_number, o.tracking_number) AS tracking_number,
+        COALESCE(i.carrier, o.carrier) AS carrier
+    `));
+    if (result.length) await refreshOrderDeadline(tx, orderId);
+    return result;
+  });
+  for (const item of extended) {
+    await notifyTransitExtension(order, item);
+  }
   const items = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
   const eligible = new Set(rows<{ id: string }>(await db.execute(sql`
     SELECT i.id FROM order_items i JOIN orders o ON o.id = i.order_id
@@ -208,9 +248,10 @@ async function refundOverdueItems(orderId: string, now: Date, deps: AutoRefundDe
     precondition: async (_locked, tx) => {
       const [fresh] = await tx.select({ paused: orders.disputePausedAt, status: orders.status }).from(orders)
         .where(eq(orders.id, orderId)).limit(1);
-      const current = await tx.select({ id: orderItems.id, deliveredAt: orderItems.deliveredAt, refundedAt: orderItems.refundedAt })
-        .from(orderItems).where(eq(orderItems.orderId, orderId));
-      const stillOverdue = new Set(current.filter((i) => !i.deliveredAt && !i.refundedAt).map((i) => i.id));
+      const stillOverdue = new Set(rows<{ id: string }>(await tx.execute(sql`
+        SELECT i.id FROM order_items i JOIN orders o ON o.id = i.order_id
+        WHERE i.order_id = ${orderId}::uuid AND ${autoRefundableItemSql(now)}
+      `)).map((i) => i.id));
       if (fresh?.paused || overdueIds.some((id) => !stillOverdue.has(id))) {
         throw new RefundError("Auto-refund no longer needed", 409, "AUTO_REFUND_NOT_NEEDED");
       }

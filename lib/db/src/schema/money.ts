@@ -121,7 +121,9 @@ export const sellerRecoveries = pgTable('seller_recoveries', {
   id:                 uuid('id').primaryKey().defaultRandom(),
   sellerId:           text('seller_id').notNull(),
   disputeId:          uuid('dispute_id'),
-  stripeDisputeId:    text('stripe_dispute_id').notNull(),
+  stripeDisputeId:    text('stripe_dispute_id'),
+  source:            text('source').notNull().default('chargeback'),
+  dropId:            uuid('drop_id'),
   orderId:            uuid('order_id'),
   paymentIntentId:    text('payment_intent_id'),
   amountCents:        integer('amount_cents').notNull().default(0),
@@ -136,6 +138,7 @@ export const sellerRecoveries = pgTable('seller_recoveries', {
   updatedAt:          timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   disputeOrderUnique: uniqueIndex('seller_recoveries_dispute_order_unique').on(t.stripeDisputeId, t.orderId),
+  dropUnique:         uniqueIndex('seller_recoveries_drop_unique').on(t.dropId),
   sellerIdx:          index('seller_recoveries_seller_idx').on(t.sellerId, t.createdAt),
 }));
 

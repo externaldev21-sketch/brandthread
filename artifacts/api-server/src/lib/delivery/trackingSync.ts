@@ -141,7 +141,9 @@ export async function syncOrderTracking(orderId: string, fetchTrack: TrackFetche
   const items = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
   const numbers = new Map<string, string | null>();
   for (const item of items) {
-    if (item.deliveredAt || item.refundedAt) continue;
+    // Continue checking auto-refunded shipments so a later delivery can be
+    // flagged, including cancelled orders that no longer enter normal polling.
+    if (item.deliveredAt || (item.refundedAt && !order.autoRefundedAt)) continue;
     const number = effectiveTrackingNumber(item, order, items);
     if (number) numbers.set(number, item.carrier ?? order.carrier);
   }
@@ -162,8 +164,12 @@ export async function pollShippedOrders(options: { now?: Date; limit?: number; f
   const now = options.now ?? new Date();
   const due = await db.select({ id: orders.id }).from(orders).where(and(
     sql`${orders.deliverBy} IS NOT NULL`,
-    eq(orders.status, "shipped"),
-    isNull(orders.deliveredAt),
+    or(and(eq(orders.status, "shipped"), isNull(orders.deliveredAt)), and(
+      sql`${orders.autoRefundedAt} IS NOT NULL`,
+      sql`NOT COALESCE(${orders.riskFlags}, '[]'::jsonb) @> '[{"code":"delivered_after_auto_refund"}]'::jsonb`,
+      // Bound post-refund polling; webhooks remain accepted after this window.
+      sql`${orders.autoRefundedAt} > ${new Date(now.valueOf() - 30 * 86_400_000)}`,
+    )),
     or(isNull(orders.trackingPolledAt), lt(orders.trackingPolledAt, new Date(now.valueOf() - 3_600_000))),
   // Never-polled orders first: Postgres sorts NULL last in ASC, so a backlog
   // of re-polls would otherwise starve every newly shipped order.

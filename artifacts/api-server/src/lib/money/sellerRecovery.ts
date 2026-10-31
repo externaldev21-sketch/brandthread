@@ -149,6 +149,7 @@ async function applyToRecoveries(tx: DbExecutor, input: {
         account: "seller_recoverable" as const,
         partyId: input.sellerId,
         orderId: a.recovery.orderId,
+        dropId: a.recovery.dropId,
         amountCents: a.amountCents,
       })),
     ],
@@ -215,7 +216,7 @@ export async function netRecoveriesFromRelease(tx: DbExecutor, input: {
     source: "release_netting",
     ledgerKey: `recovery-netting/${input.ledgerKey}`,
     kind: "recovery_release_netted",
-    memo: "Kept from this order's payout to cover a lost chargeback",
+    memo: "Kept from this order's payout to cover outstanding seller debt",
     debit: { account: "seller_held", partyId: input.sellerId, orderId: input.orderId, dropId: input.dropId ?? null, amountCents: 0 },
     stripeRef: input.releaseRef ?? null,
     orderId: input.orderId,
@@ -293,7 +294,8 @@ export async function announceRecovered(sellerId: string, recovered: SellerRecov
     if (owed > 0) return;
     const last = recovered[recovered.length - 1];
     const total = recovered.reduce((sum, r) => sum + r.recoveredCents, 0);
-    await notifySellerRecoveriesCleared({ sellerId, recoveryId: last.id, recoveredCents: total });
+    await notifySellerRecoveriesCleared({ sellerId, recoveryId: last.id, recoveredCents: total,
+      includesDropDebt: recovered.some((r) => r.source === "failed_drop") });
   } catch (err) {
     logger.warn({ err, sellerId }, "Recovery-cleared notification failed");
   }
@@ -456,7 +458,7 @@ export async function recoverByTransferReversal(
     const already = rows(await tx.execute(sql`SELECT 1 FROM ledger_transactions WHERE idempotency_key = ${ledgerKey}`));
     if (already.length) return null;
     const [recovery] = await tx.select().from(sellerRecoveries).where(eq(sellerRecoveries.id, peek.id)).limit(1);
-    if (!recovery || recovery.status !== "open" || !recovery.orderId) return null;
+    if (!recovery || recovery.status !== "open" || !recovery.orderId || !recovery.stripeDisputeId) return null;
 
     const [order] = rows<LossOrder & { release_transfer_id: string | null }>(await tx.execute(sql`
       SELECT o.id, o.owner_id, o.stripe_transfer_id, o.stripe_thread_cash_transfer_id, o.thread_cash_applied_cents,
@@ -765,7 +767,9 @@ export async function listSellerRecoveries(sellerId: string, limit = 50) {
       orderId: r.order_id as string | null,
       orderNumber: (r.order_number as string | null) ?? null,
       disputeId: (r.dispute_row_id as string | null) ?? r.dispute_id ?? null,
-      stripeDisputeId: r.stripe_dispute_id as string,
+      stripeDisputeId: r.stripe_dispute_id as string | null,
+      source: r.source as "chargeback" | "failed_drop",
+      dropId: r.drop_id as string | null,
       disputeReason: (r.dispute_reason as string | null) ?? null,
       amountCents: r.amount_cents as number,
       feeCents: r.fee_cents as number,

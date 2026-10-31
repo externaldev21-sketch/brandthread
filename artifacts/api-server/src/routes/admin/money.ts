@@ -35,9 +35,23 @@ import {
   PayoutControlError, holdPayouts, isPayoutPartyType, payoutReviewList, releasePayouts,
 } from "../../lib/admin/payoutControls";
 import { riskQueue } from "../../lib/admin/risk";
-import { UUID_RE, bodyString, clampDays, queryString } from "./util";
+import { UUID_RE, bodyString, clampDays, queryString, pageParams } from "./util";
+import { failedDropShortfallReport, failedDropAlertThresholdCents } from "../../lib/money/dropShortfall";
 
 const router = Router();
+
+// Mounted behind the admin gate in admin/index.ts.
+router.get("/drop-shortfalls", async (req, res) => {
+  try {
+    const { limit, offset } = pageParams(req);
+    const items = await failedDropShortfallReport(limit + 1, offset);
+    return res.json({ items: items.slice(0, limit), hasMore: items.length > limit,
+      alertThresholdCents: failedDropAlertThresholdCents() });
+  } catch (err) {
+    req.log.error({ err }, "Failed-drop shortfall report failed");
+    return res.status(500).json({ error: "Could not load drop shortfalls." });
+  }
+});
 
 // ─── Subscriptions ───────────────────────────────────────────────────────────
 

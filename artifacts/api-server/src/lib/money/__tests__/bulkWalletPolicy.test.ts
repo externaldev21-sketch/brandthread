@@ -49,6 +49,7 @@ describe("bulkWalletRefusal (BT-065)", () => {
   it.each([
     ["same user id", { manufacturer: { clerkId: "user_seller" } }],
     ["same Stripe account", { manufacturer: { stripeAccountId: "acct_seller" } }],
+    ["same bank fingerprint", { manufacturer: { bankFingerprints: ["fp_shared"] }, seller: { bankFingerprints: ["fp_shared"] } }],
     ["same email (case-insensitive)", { seller: { email: "Owner@Gmail.com" } }],
     ["same company email domain", { seller: { email: "someone@factory.pt" } }],
   ])("refuses a manufacturer linked to the seller: %s", (_label, overrides) => {

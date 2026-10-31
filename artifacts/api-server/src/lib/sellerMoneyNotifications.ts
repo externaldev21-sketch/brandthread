@@ -155,15 +155,17 @@ export async function notifySellerRecoveriesCleared(input: {
   sellerId: string;
   recoveryId: string;
   recoveredCents: number;
+  includesDropDebt?: boolean;
 }): Promise<void> {
   await send({
     userId: input.sellerId,
     category: "money",
-    type: "chargeback_recovered",
-    title: "Chargeback recovered — payouts resumed",
+    type: input.includesDropDebt ? "seller_debt_recovered" : "chargeback_recovered",
+    title: input.includesDropDebt ? "Seller debt recovered — payouts resumed" : "Chargeback recovered — payouts resumed",
     body: input.recoveredCents > 0
       ? `${formatOrderCents(input.recoveredCents)} was recovered from your payouts. You can cash out again.`
-      : "Nothing is owed on your chargebacks any more. You can cash out again.",
+      : input.includesDropDebt ? "Your seller debt is cleared. You can cash out again."
+        : "Nothing is owed on your chargebacks any more. You can cash out again.",
     targetId: input.recoveryId,
     targetType: "recovery",
     pushChannelId: "payout",

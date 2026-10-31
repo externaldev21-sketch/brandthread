@@ -109,6 +109,7 @@ import { fetchChargeDetails, type ChargeDetails } from "../lib/money/stripeMoney
 import {
   lockDrop, recordBulkPaidFromHeld, recordBulkReversalToHeld, recordOrderPaid,
 } from "../lib/money/escrow";
+import { announceFailedDropShortfall, moveFailedDropShortfall } from "../lib/money/dropShortfall";
 import { postLedgerTransaction } from "../lib/money/ledger";
 import { recordExternalRefunds, recordRefundFailedLater, refundOrder } from "../lib/money/refunds";
 import { forwardOrderToShopifyIfLinked } from "../lib/shopify/orderForwarding";
@@ -2741,7 +2742,8 @@ async function handleManufacturerTransferReversed(transfer: any, providerEventId
   const orderId = transfer.metadata?.sampleOrderId;
   if (!orderId) return;
   const notification = await db.transaction(async (tx): Promise<{
-    clerkId: string; title: string; orderType: string; reviewState: string;
+    clerkId: string | null | undefined; title: string; orderType: string; reviewState: string;
+    dropDebt: Awaited<ReturnType<typeof moveFailedDropShortfall>>;
   } | null> => {
     // Serialize distinct partial-reversal events for one order before deriving
     // the delta from Stripe's cumulative amount_reversed.
@@ -2804,6 +2806,7 @@ async function handleManufacturerTransferReversed(transfer: any, providerEventId
     });
     const [reversalWallet] = await tx.select({ dropId: dropWallets.dropId })
       .from(dropWallets).where(eq(dropWallets.id, order.walletId)).limit(1);
+    let dropDebt: Awaited<ReturnType<typeof moveFailedDropShortfall>> = null;
     if (reversalWallet) {
       await recordBulkReversalToHeld(tx, {
         providerEventId,
@@ -2814,15 +2817,14 @@ async function handleManufacturerTransferReversed(transfer: any, providerEventId
         amountCents: reversedCents,
         transferId: transfer.id,
       });
+      dropDebt = await moveFailedDropShortfall(tx, reversalWallet.dropId);
     }
     const [manufacturer] = await tx.select({ clerkId: manufacturers.clerkId })
       .from(manufacturers).where(eq(manufacturers.id, order.manufacturerId)).limit(1);
-    if (manufacturer?.clerkId) {
-      return { clerkId: manufacturer.clerkId, title: order.title, orderType: order.orderType, reviewState };
-    }
-    return null;
+    return { clerkId: manufacturer?.clerkId, title: order.title, orderType: order.orderType, reviewState, dropDebt };
   });
-  if (notification) {
+  await announceFailedDropShortfall(notification?.dropDebt ?? null);
+  if (notification?.clerkId) {
     await publishNotification({
       userId: notification.clerkId,
       category: "production",

@@ -7,6 +7,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { db, orderItems, orderTrackingEvents, orders } from "@workspace/db";
 import { AUTO_REFUND_LABEL, buildTimeline, type TimelineStep } from "./policy";
 import { effectiveTrackingNumber } from "./deliveryState";
+import { carrierTrackingUrl } from "./trackingUrl";
+export { carrierTrackingUrl } from "./trackingUrl";
 
 export type DeliveryOrderRow = {
   status: string;
@@ -44,16 +46,6 @@ export type DeliveryEventRow = {
   location: string | null;
   occurredAt: Date;
 };
-
-export function carrierTrackingUrl(carrier: string | null, trackingNumber: string): string {
-  const key = (carrier ?? "").toLowerCase();
-  const encoded = encodeURIComponent(trackingNumber);
-  if (key.includes("usps")) return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encoded}`;
-  if (key.includes("ups")) return `https://www.ups.com/track?tracknum=${encoded}`;
-  if (key.includes("fedex")) return `https://www.fedex.com/fedextrack/?trknbr=${encoded}`;
-  if (key.includes("dhl")) return `https://www.dhl.com/en/express/tracking.html?AWB=${encoded}`;
-  return `https://www.google.com/search?q=${encoded}+tracking`;
-}
 
 export type BuyerDelivery = {
   deliverBy: string | null;

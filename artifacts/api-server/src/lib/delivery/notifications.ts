@@ -12,6 +12,7 @@ import { withOrderImage } from "../orderItemImages";
 import { buyerEmailOf, formatOrderCents } from "../orderNotifications";
 import { sendOrderDeliveredEmail } from "../brandthreadEmail";
 import { formatDeadline, warningLabel } from "./policy";
+import { carrierTrackingUrl } from "./trackingUrl";
 
 type Notify = Parameters<typeof publishNotification>[0];
 
@@ -32,6 +33,31 @@ async function timeZoneOf(userId: string | null): Promise<string | null> {
 }
 
 type OrderRef = { id: string; orderNumber: string; buyerId: string | null; ownerId: string };
+
+export async function notifyTransitExtension(
+  order: OrderRef,
+  item: { deliver_by: Date; tracking_number: string; carrier: string | null },
+): Promise<void> {
+  const deadline = formatDeadline(new Date(item.deliver_by), null);
+  const tracking = carrierTrackingUrl(item.carrier, item.tracking_number);
+  for (const userId of [order.buyerId, order.ownerId].filter((id): id is string => !!id)) {
+    await send({
+      userId, category: "orders", pushCategory: "order",
+      type: "order_delivery_extended", title: "Your package is still moving",
+      body: `Order #${order.orderNumber} is still on its way. The delivery deadline has been extended once to ${deadline}. If it hasn't arrived by then, it will be refunded automatically. Track it: ${tracking}`,
+      targetId: order.id, targetType: userId === order.ownerId ? "order" : "buyer_order",
+    });
+  }
+}
+
+export async function notifyDeliveredAfterRefund(order: OrderRef): Promise<void> {
+  await send({
+    userId: order.ownerId, category: "orders", pushCategory: "order",
+    type: "order_delivered_after_refund", title: "Refunded order delivered — review needed",
+    body: `The carrier reports delivery of order #${order.orderNumber} after an automatic refund. It has been flagged for admin review. Contact the buyer to arrange next steps.`,
+    targetId: order.id, targetType: "order",
+  });
+}
 
 export async function notifyBuyerPreparing(order: OrderRef): Promise<void> {
   if (!order.buyerId) return;
