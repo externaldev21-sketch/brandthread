@@ -8,6 +8,8 @@ export const MARKETING_EMAIL_TYPES = ["cart", "seller_winback", "review_request"
 export type MarketingEmailType = typeof MARKETING_EMAIL_TYPES[number];
 const PREFIX = "brandthread-email:";
 export function marketingMailingAddress(): string | null {
+  // TODO(operator): set BRANDTHREAD_MAILING_ADDRESS to the real public postal
+  // address before enabling marketing delivery. Never use a placeholder.
   return process.env.BRANDTHREAD_MAILING_ADDRESS?.trim() || null;
 }
 export function marketingEmailEnabled(preferences: unknown, type: MarketingEmailType): boolean {

@@ -3,11 +3,11 @@ name: Mandatory mystery-box odds
 description: Buyer probability disclosure is mandatory, not a seller preference.
 ---
 
-Mystery-box buyers must always be able to see each available outcome's odds, including on listings created before this requirement. Sellers may choose reveal timing, not whether odds are disclosed.
+New mystery-box listings disclose each available outcome's odds and the item-value range. Sellers may choose reveal timing, not hide probabilities on new pools. Do not rewrite existing pools' stored visibility choices without further approval.
 
 **Why:** The owner explicitly requires buyer-visible odds rather than an opt-in disclosure.
 
-**How to apply:** Preserve mandatory disclosure across listing editors, public summaries and compatibility with older clients. Do not restore a seller hide-odds option.
+**How to apply:** Preserve disclosure in new-listing editors and public summaries; do not restore the new-listing hide-odds option. The latest request explicitly leaves existing boxes unchanged, so a default change must not backfill stored choices.
 
 Tell the owner before any further visibility rollout affecting existing mystery-box listings.
 

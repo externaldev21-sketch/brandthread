@@ -5,8 +5,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { db, notificationsFeed, threadCashConfig, threadCashEntries, threadCashExpiryWarnings, users } from "@workspace/db";
-import { runThreadCashExpiry, getExpirySummary } from "../expiry";
+import { db, notificationsFeed, threadCashConfig, threadCashEntries, threadCashExpiryWarnings, threadCashExpirySchedule, users } from "@workspace/db";
+import { runThreadCashExpiry, getExpirySummary, candidateBuyers, refreshExpirySchedules } from "../expiry";
 import { getBalanceCents, redeemThreadCash } from "../wallet";
 
 const DAY = 86_400_000;
@@ -44,6 +44,60 @@ afterEach(async () => {
 });
 
 describe("thread cash expiry job", () => {
+  it("does not select spent reward lots even with paid funds remaining", async () => {
+    await setConfig(30);
+    const buyer = await makeBuyer();
+    await credit(buyer, 100, 40);
+    await credit(buyer, 500, 39, "topup", "paid");
+    await db.insert(threadCashEntries).values({
+      buyerId: buyer, amountCents: -100, source: "redemption",
+      createdAt: new Date(Date.now() - 35 * DAY),
+    });
+    const candidates = await candidateBuyers(null, new Date(Date.now() - 30 * DAY));
+    expect(candidates).not.toContain(buyer);
+    const [schedule] = await db.select().from(threadCashExpirySchedule).where(eq(threadCashExpirySchedule.buyerId, buyer));
+    expect(schedule).toMatchObject({ dirty: false, nextExpiryAt: null });
+    await runThreadCashExpiry();
+    expect(await getBalanceCents(db, buyer)).toBe(500);
+  });
+
+  it("clears completed expiry work and wakes only when the ledger changes", async () => {
+    await setConfig(30);
+    const buyer = await makeBuyer();
+    await credit(buyer, 100, 40);
+    await runThreadCashExpiry();
+    expect(await candidateBuyers(null, new Date())).not.toContain(buyer);
+    const [clean] = await db.select().from(threadCashExpirySchedule).where(eq(threadCashExpirySchedule.buyerId, buyer));
+    await refreshExpirySchedules();
+    expect(await db.select().from(threadCashExpirySchedule).where(eq(threadCashExpirySchedule.buyerId, buyer))).toEqual([clean]);
+    await credit(buyer, 25, 40);
+    expect(await candidateBuyers(null, new Date())).toContain(buyer);
+    await runThreadCashExpiry();
+    expect(await getBalanceCents(db, buyer)).toBe(0);
+  });
+
+  it("recomputes the schedule when expiry policy changes", async () => {
+    await setConfig(30);
+    const buyer = await makeBuyer();
+    await credit(buyer, 100, 20);
+    expect(await candidateBuyers(null, new Date(Date.now() - 30 * DAY))).not.toContain(buyer);
+    await setConfig(10);
+    expect(await candidateBuyers(null, new Date(Date.now() - 10 * DAY))).toContain(buyer);
+    await runThreadCashExpiry();
+    expect(await getBalanceCents(db, buyer)).toBe(0);
+  });
+
+  it("invalidates on ledger correction and removes schedules on full erasure", async () => {
+    await setConfig(30);
+    const buyer = await makeBuyer();
+    await credit(buyer, 100, 40);
+    await refreshExpirySchedules();
+    await db.update(threadCashEntries).set({ funding: "paid" }).where(eq(threadCashEntries.buyerId, buyer));
+    expect(await candidateBuyers(null, new Date())).not.toContain(buyer);
+    await db.delete(threadCashEntries).where(eq(threadCashEntries.buyerId, buyer));
+    expect(await db.select().from(threadCashExpirySchedule).where(eq(threadCashExpirySchedule.buyerId, buyer))).toEqual([]);
+  });
+
   it("with expiry_days unset, reward credit still expires after the policy's 90 days", async () => {
     const buyer = await makeBuyer();
     await credit(buyer, 100, 400); // lapsed under the 90-day policy

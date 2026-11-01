@@ -155,6 +155,7 @@ export type WeeklySummary = {
 };
 
 export function weeklySummaryEmail(summary: WeeklySummary, weekLabel: string, unsubscribeUrl: string | null): RenderedEmail {
+  if (!unsubscribeUrl) throw new Error("An unsubscribe URL is required for weekly summary emails");
   if (summary.orderCount === 0) {
     const tips = [
       summary.activeProducts < 5 ? "Add a few more products. Stores with 5 or more sell more often." : null,
@@ -165,6 +166,7 @@ export function weeklySummaryEmail(summary: WeeklySummary, weekLabel: string, un
     return {
       subject: `Your week on Brandthread: 3 things to try`,
       html: renderBrandthreadEmail({
+        marketing: { unsubscribeUrl },
         preheader: `${summary.visits} store visit${summary.visits === 1 ? "" : "s"} this week. Here's how to get your next sale.`,
         eyebrow: weekLabel,
         title: "No sales this week",
@@ -183,6 +185,7 @@ export function weeklySummaryEmail(summary: WeeklySummary, weekLabel: string, un
   return {
     subject: `Your week on Brandthread: ${money(summary.salesCents)} in sales`,
     html: renderBrandthreadEmail({
+      marketing: { unsubscribeUrl },
       preheader: `${summary.orderCount} order${summary.orderCount === 1 ? "" : "s"} and ${money(summary.salesCents)} in sales this week.`,
       eyebrow: weekLabel,
       title: `${money(summary.salesCents)} in sales`,

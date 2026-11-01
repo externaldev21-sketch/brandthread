@@ -13,6 +13,7 @@ import { claimLifecycleMessage, markLifecycleDelivered } from "../lib/sellerLife
 import { buildWeeklySummary, isoWeekKey, isWeeklySummaryHour, weekLabel } from "../lib/sellerLifecycle/weekly";
 import { money, weeklySummaryEmail } from "../lib/sellerLifecycle/emails";
 import { sellerTipsEnabled, sellerTipsUnsubscribeUrl } from "../lib/sellerLifecycle/unsubscribe";
+import { marketingMailingAddress } from "../lib/marketingEmail";
 
 const INTERVAL_MS = 60 * 60 * 1000;
 export const WEEKLY_SUMMARY_KIND = "weekly_summary";
@@ -35,7 +36,7 @@ export async function runSellerWeeklySummary(now = new Date()): Promise<{ sent: 
     for (const seller of sellers) {
       if (!isWeeklySummaryHour(now, seller.timeZone)) continue;
       const unsubscribeUrl = sellerTipsUnsubscribeUrl(seller.clerkId);
-      const wantsEmail = !!seller.email && !!unsubscribeUrl && sellerTipsEnabled(seller.preferences, "email");
+      const wantsEmail = !!seller.email && !!unsubscribeUrl && !!marketingMailingAddress() && sellerTipsEnabled(seller.preferences, "email");
       const wantsPush = sellerTipsEnabled(seller.preferences, "push");
       if (!wantsEmail && !wantsPush) continue;
       const week = isoWeekKey(now, seller.timeZone);
@@ -44,7 +45,7 @@ export async function runSellerWeeklySummary(now = new Date()): Promise<{ sent: 
       let emailed = false;
       if (wantsEmail) {
         const email = weeklySummaryEmail(summary, weekLabel(now), unsubscribeUrl);
-        emailed = await sendBrandthreadEmail({ to: seller.email!, subject: email.subject, html: email.html, idempotencyKey: `${WEEKLY_SUMMARY_KIND}/${seller.clerkId}/${week}` });
+        emailed = await sendBrandthreadEmail({ to: seller.email!, subject: email.subject, html: email.html, unsubscribeUrl: unsubscribeUrl!, idempotencyKey: `${WEEKLY_SUMMARY_KIND}/${seller.clerkId}/${week}` });
       }
       let pushed = false;
       if (wantsPush) {

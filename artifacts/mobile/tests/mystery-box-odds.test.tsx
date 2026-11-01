@@ -48,6 +48,7 @@ describe('buyer mystery-box odds', () => {
     expect(screen).toContain('Logo Tee (M) 50%');
     expect(screen).toContain('Studio Hoodie (M) 30%');
     expect(screen).toContain('Everyday Cap 20%');
+    expect(screen).toContain('Possible item value: $40–$90');
     expect(fetch).not.toHaveBeenCalled();
   });
   it('does not populate a fresh preview without demo=1', async () => {
@@ -77,6 +78,7 @@ describe('buyer mystery-box odds', () => {
       ok: true,
       json: async () => ({
         isMysteryBox: true, itemCount: 2, reveal: 'at_purchase',
+        priceRange: { minCents: 2500, maxCents: 7500 },
         odds: [
           { name: 'Tee', variantLabel: 'L', chanceBps: 2500 },
           { name: 'Cap', variantLabel: null, chanceBps: 7500 },
@@ -88,5 +90,6 @@ describe('buyer mystery-box odds', () => {
     const screen = JSON.stringify(root!.toJSON());
     expect(screen).toContain('Tee (L) 25%');
     expect(screen).toContain('Cap 75%');
+    expect(screen).toContain('Possible item value: $25–$75');
   });
 });

@@ -10,8 +10,8 @@ export const mysteryBoxPools = pgTable('mystery_box_pools', {
   productId: uuid('product_id').primaryKey().references(() => products.id, { onDelete: 'cascade' }),
   /** 'at_purchase' (buyer sees the item on the order) | 'on_delivery' (kept hidden) */
   reveal: text('reveal').notNull().default('at_purchase'),
-  /** Seller opt-in: show each item's chance on the product page. */
-  showOdds: boolean('show_odds').notNull().default(false),
+  /** New pools disclose odds; changing this default does not rewrite old pools. */
+  showOdds: boolean('show_odds').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

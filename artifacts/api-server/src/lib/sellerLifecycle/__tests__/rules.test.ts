@@ -84,14 +84,25 @@ describe("seller email copy", () => {
     expect(() => nudgeEmail("no_product", null)).toThrow("An unsubscribe URL is required");
   });
   it("a week without sales suggests three things", () => {
-    const email = weeklySummaryEmail({ salesCents: 0, orderCount: 0, toShipCount: 0, visits: 12, topProduct: null, activeProducts: 2 }, "Oct 5 – Oct 11", null);
+    const email = weeklySummaryEmail({ salesCents: 0, orderCount: 0, toShipCount: 0, visits: 12, topProduct: null, activeProducts: 2 }, "Oct 5 – Oct 11", "https://example.test/unsubscribe");
     expect(email.subject).toBe("Your week on Brandthread: 3 things to try");
     expect((email.html.match(/<li /g) ?? []).length).toBe(3);
   });
   it("a week with sales shows the numbers", () => {
-    const email = weeklySummaryEmail({ salesCents: 31_000, orderCount: 4, toShipCount: 1, visits: 90, topProduct: { name: "Tee", units: 3 }, activeProducts: 8 }, "Oct 5 – Oct 11", null);
+    const email = weeklySummaryEmail({ salesCents: 31_000, orderCount: 4, toShipCount: 1, visits: 90, topProduct: { name: "Tee", units: 3 }, activeProducts: 8 }, "Oct 5 – Oct 11", "https://example.test/unsubscribe");
     expect(email.subject).toBe("Your week on Brandthread: $310.00 in sales");
     expect(email.html).toContain("Tee (3 sold)");
     expect(email.html).toContain("Orders to ship");
+  });
+  it.each([0, 4])("weekly summaries with %i orders use a marketing footer", (orderCount) => {
+    const summary = { salesCents: 31000, orderCount, toShipCount: 0, visits: 12, topProduct: null, activeProducts: 2 };
+    const { html } = weeklySummaryEmail(summary, "This week", "https://example.test/unsubscribe");
+    expect(html).toContain("Promotional email from Brandthread");
+    expect(html).toContain("100 Test Street, Test City, TX 75001");
+    expect(html).toContain("https://example.test/unsubscribe");
+    expect(html).not.toContain("This is a transactional message");
+    expect(() => weeklySummaryEmail(summary, "This week", null)).toThrow("unsubscribe URL");
+    vi.stubEnv("BRANDTHREAD_MAILING_ADDRESS", "");
+    expect(() => weeklySummaryEmail(summary, "This week", "https://example.test/unsubscribe")).toThrow("BRANDTHREAD_MAILING_ADDRESS");
   });
 });

@@ -14,6 +14,7 @@ import { API_BASE_URL, type MysteryBoxSummary } from '@/lib/api';
 import { getDevWebPreviewRole, isPreviewDemoMode } from '@/lib/devPreview';
 import { isPreviewProductId } from '@/lib/previewProducts';
 import { FONT, FS, SP } from '@/lib/theme';
+import { formatMoney } from '@/lib/format';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -63,6 +64,11 @@ export function MysteryBoxLabel({ productId }: { productId?: string | null }) {
   return (
     <View style={styles.wrap} accessible accessibilityLabel={text}>
       <Text style={[styles.text, { color: colors.foreground }]}>{text}</Text>
+      {summary?.priceRange ? (
+        <Text style={[styles.odds, { color: colors.mutedForeground }]}>
+          {`Possible item value: ${formatMoney(summary.priceRange.minCents)}–${formatMoney(summary.priceRange.maxCents)}`}
+        </Text>
+      ) : null}
       {summary?.odds?.length ? (
         <Text style={[styles.odds, { color: colors.mutedForeground }]}>
           {summary.odds.map((o) => `${o.name}${o.variantLabel ? ` (${o.variantLabel})` : ''} ${(o.chanceBps / 100).toFixed(o.chanceBps % 100 ? 1 : 0)}%`).join(' · ')}

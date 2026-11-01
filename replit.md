@@ -72,6 +72,8 @@ Brandthread is a fashion-commerce platform with role-specific buyer and seller e
 
 ### Brandthread promotional email footer
 
-Set the non-secret `BRANDTHREAD_MAILING_ADDRESS` to the company's real public mailing address before enabling cart reminders, seller win-back, review requests, or activation emails. These promotional emails are suppressed without it; never use a placeholder address. Transactional emails remain unaffected.
+Set the non-secret `BRANDTHREAD_MAILING_ADDRESS` to the company's real public mailing address before enabling cart reminders, seller win-back, review requests, activation emails, or weekly seller summaries. TODO(operator): supply the real public address; these promotional emails are suppressed without it, never sent with a placeholder address. Transactional emails remain unaffected.
 
 Promotional messages use signed `/api/public/emails/unsubscribe/:token` links and RFC 8058 one-click headers. GET confirms without mutating preferences; POST disables only `email:cart`, `email:seller_winback`, `email:review_request`, or `email:seller_activation`. Legacy seller-tips opt-outs remain respected and existing links remain valid.
+
+Email classification: cart recovery, seller win-back, review requests, seller activation/setup tips, and weekly seller summaries are promotional. Weekly summaries keep the signed seller-tips unsubscribe path and one-click headers. Seller-authored campaigns use their separate campaign footer, sender postal address and subscriber unsubscribe system. Receipts, shipping/delivery/returns/refunds, payouts, disputes, billing/trial notices, security/password/verification messages, team invitations, account welcome/confirmation, manufacturer workflow notices, IP moderation and admin operational reports are transactional; they do not use the promotional footer.

@@ -7,8 +7,8 @@
  * thread_cash_entries(idempotency_key) allows exactly once, so the job, the
  * lazy check at redemption, and a crashed/retried run can overlap freely.
  */
-import { and, asc, eq, gt, lte, ne, sql, type SQL } from "drizzle-orm";
-import { db, threadCashEntries, threadCashExpiryWarnings } from "@workspace/db";
+import { and, asc, eq, gt, lte, sql, type SQL } from "drizzle-orm";
+import { db, threadCashEntries, threadCashExpiryWarnings, threadCashExpirySchedule } from "@workspace/db";
 import { logger } from "../logger";
 import {
   dueExpiries, expiringSoon, expiryReferenceFor, replayLots, spendableCents,
@@ -99,28 +99,57 @@ export async function getExpirySummary(buyerId: string, now = new Date()): Promi
 const DAY_MS = 86_400_000;
 const BATCH = 500;
 
-/**
- * Every buyer holding a non-paid credit earned in (from, to], read in pages
- * of BATCH by buyer id. A buyer whose old credit is already spent or expired
- * still matches, so a single LIMIT without paging would return the same
- * first BATCH buyers on every run and never reach anyone after them.
+/** Replay only changed ledgers, never every historical reward holder.
+ * The revision compare-and-set prevents a concurrent ledger write from
+ * being marked clean using an older snapshot. No fund balances change here.
+ */
+export async function refreshExpirySchedules(batch = BATCH): Promise<void> {
+  if (!Number.isInteger(batch) || batch < 1) throw new Error("Expiry batch must be a positive integer");
+  let after: string | null = null;
+  for (;;) {
+    const rows = await db.select().from(threadCashExpirySchedule)
+      .where(and(eq(threadCashExpirySchedule.dirty, true),
+        ...(after !== null ? [gt(threadCashExpirySchedule.buyerId, after)] : [])))
+      .orderBy(asc(threadCashExpirySchedule.buyerId)).limit(batch);
+    // Read the policy after the revisions: any later policy change dirties
+    // these rows and invalidates the compare-and-set below.
+    const expiryDays = activeExpiryDays(await getThreadCashConfig());
+    for (const row of rows) {
+      const lots = await loadLots(db, row.buyerId, expiryDays);
+      const next = lots.reduce<number | null>((earliest, lot) => lot.expiresAt
+        ? Math.min(earliest ?? Infinity, lot.expiresAt.getTime()) : earliest, null);
+      await db.update(threadCashExpirySchedule).set({
+        dirty: false,
+        nextExpiryAt: next === null ? null : new Date(next),
+      }).where(and(eq(threadCashExpirySchedule.buyerId, row.buyerId),
+        eq(threadCashExpirySchedule.revision, row.revision)));
+    }
+    if (rows.length < batch) return;
+    after = rows[rows.length - 1].buyerId;
+  }
+}
+
+/** Buyers whose next remaining reward lot was earned in (from, to].
+ * Uses an indexed schedule; paid-only, fully spent and fully expired ledgers
+ * have a null next expiry and never enter the hourly work list again.
  */
 export async function candidateBuyers(from: Date | null, to: Date, batch = BATCH): Promise<string[]> {
+  const days = activeExpiryDays(await getThreadCashConfig());
+  if (days == null) return [];
+  await refreshExpirySchedules(batch);
   const out: string[] = [];
   let after: string | null = null;
   for (;;) {
     const conditions: SQL[] = [
-      gt(threadCashEntries.amountCents, 0),
-      // Paid funds never expire; every promo credit (incl. a promo Live gift) does.
-      ne(threadCashEntries.funding, "paid"),
-      lte(threadCashEntries.createdAt, to),
-      ...(from ? [gt(threadCashEntries.createdAt, from)] : []),
-      ...(after !== null ? [gt(threadCashEntries.buyerId, after)] : []),
+      eq(threadCashExpirySchedule.dirty, false),
+      lte(threadCashExpirySchedule.nextExpiryAt, new Date(to.getTime() + days * DAY_MS)),
+      ...(from ? [gt(threadCashExpirySchedule.nextExpiryAt, new Date(from.getTime() + days * DAY_MS))] : []),
+      ...(after !== null ? [gt(threadCashExpirySchedule.buyerId, after)] : []),
     ];
-    const rows: Array<{ buyerId: string }> = await db.selectDistinct({ buyerId: threadCashEntries.buyerId })
-      .from(threadCashEntries)
+    const rows: Array<{ buyerId: string }> = await db.select({ buyerId: threadCashExpirySchedule.buyerId })
+      .from(threadCashExpirySchedule)
       .where(and(...conditions))
-      .orderBy(asc(threadCashEntries.buyerId))
+      .orderBy(asc(threadCashExpirySchedule.buyerId))
       .limit(batch);
     out.push(...rows.map((r) => r.buyerId));
     if (rows.length < batch) return out;
