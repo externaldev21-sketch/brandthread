@@ -38,7 +38,8 @@ const state = vi.hoisted(() => ({
 const alertMock = vi.hoisted(() => vi.fn());
 const removeMock = vi.hoisted(() => vi.fn());
 
-vi.mock("react-native", () => {
+vi.mock("react-native", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react-native")>();
   const React = require("react") as typeof import("react");
   const nativeComponent = (name: string) => {
     function MockNativeComponent(props: Record<string, unknown>) {
@@ -49,9 +50,17 @@ vi.mock("react-native", () => {
   };
 
   return {
+    ...actual,
     ActivityIndicator: nativeComponent("ActivityIndicator"),
     Alert: { alert: alertMock },
+    Animated: {
+      ...actual.Animated,
+      sequence: () => ({ start: vi.fn(), stop: vi.fn() }),
+      loop: () => ({ start: vi.fn(), stop: vi.fn() }),
+    },
     Modal: nativeComponent("Modal"),
+    Pressable: ({ children, ...props }: { children?: React.ReactNode | ((state: { pressed: boolean }) => React.ReactNode) }) =>
+      React.createElement("Pressable", props, typeof children === "function" ? children({ pressed: false }) : children),
     RefreshControl: nativeComponent("RefreshControl"),
     ScrollView: nativeComponent("ScrollView"),
     Share: { share: vi.fn() },
@@ -105,15 +114,16 @@ vi.mock("@/components/Badge", () => ({
   Badge: ({ label }: { label: string }) => React.createElement("Badge", { label }),
 }));
 
-vi.mock("@/lib/api", () => ({
-  useApi: () => ({
+vi.mock("@/lib/api", () => {
+  const client = {
     team: {
       members: vi.fn(async () => state.members),
       activity: vi.fn(async () => ({ logs: [], hasMore: false })),
       remove: removeMock,
     },
-  }),
-}));
+  };
+  return { useApi: () => client };
+});
 
 vi.mock("@/hooks/useTeamRole", () => ({
   useTeamRole: () => ({ currentRole: state.currentRole }),

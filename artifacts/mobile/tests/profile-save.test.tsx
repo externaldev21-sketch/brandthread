@@ -33,6 +33,10 @@ const {
 vi.mock("@/components/profile/ProfileCover", async () =>
   (await import("./helpers/profileCoverMock")).profileCoverMockModule);
 
+vi.mock("expo-document-picker", () => ({
+  getDocumentAsync: vi.fn(async () => ({ canceled: true, assets: null })),
+}));
+
 vi.mock("react-native", async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-native')>();
   const React = require("react") as any;
@@ -197,7 +201,8 @@ vi.mock("@/hooks/useColors", () => ({
   }),
 }));
 
-vi.mock("@/contexts/AppThemeContext", () => ({
+vi.mock("@/contexts/AppThemeContext", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/contexts/AppThemeContext")>()),
   useAppTheme: () => ({
     theme: {
       background: "#09090B",

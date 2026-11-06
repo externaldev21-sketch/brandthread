@@ -26,7 +26,8 @@ vi.mock('@/contexts/AppThemeContext', () => ({
   useAppTheme: () => ({ theme: { background: '#000', card: '#111', border: '#333', text: '#fff', muted: '#aaa', subtle: '#777', success: '#0f0', warning: '#f90', error: '#f00', accent: '#ccc', secondary: '#ccc', accentLight: '#fff', accentDim: '#333', secondaryDim: '#333' } }),
 }));
 vi.mock('@/lib/money', () => ({ formatCents: (c: number) => `$${(c / 100).toFixed(2)}`, integerPercent: () => 0 }));
-vi.mock('@/lib/theme', () => ({
+vi.mock('@/lib/theme', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/theme')>()),
   FONT: { regular: 'S', medium: 'S', semibold: 'S', bold: 'S' }, FS: { xs: 11, sm: 13 },
   SP: { xs: 4, sm: 8, md: 16 }, RADIUS: { xs: 6, md: 14, pill: 999 }, ICON: { sm: 16, md: 20 },
 }));

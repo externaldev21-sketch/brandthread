@@ -19,7 +19,10 @@ vi.mock('@/lib/haptics', () => ({ haptics: {}, hapticFollow: vi.fn() }));
 vi.mock('@/contexts/AppThemeContext', () => ({
   useAppTheme: () => ({ theme: { text: '#fff', muted: '#888', background: '#000' } }),
 }));
-vi.mock('@/lib/theme', () => ({ FILL_ELEVATED: '#111', FONT: {}, TEXT: { subhead: {}, headline: {}, footnote: {} } }));
+vi.mock('@/lib/theme', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/theme')>()),
+  FILL_ELEVATED: '#111', FONT: {}, TEXT: { subhead: {}, headline: {}, footnote: {} },
+}));
 vi.mock('@/components/CachedImage', () => ({ CachedImage: () => null }));
 vi.mock('@/components/ui', () => ({ Icon: () => null }));
 vi.mock('@/components/ui/VerifiedBadge', () => ({ VerifiedBadge: () => null }));

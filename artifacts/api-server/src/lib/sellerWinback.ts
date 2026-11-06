@@ -37,8 +37,7 @@ export function winbackEmail(input: { brandName: string | null; productCount: nu
       preheader: "Pick a plan to keep selling. Everything is where you left it.",
       title: `${store} is ready when you are`,
       subtitle: products,
-      bodyHtml: `<p style="margin:0;color:#666666;">Pick a plan and your store is back on, with nothing to set up again.</p>`
-        + `<p style="margin:24px 0 0;color:#888888;font-size:12px;"><a href="${input.unsubscribeUrl.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}" style="color:#666666;">Stop these emails</a></p>`,
+      bodyHtml: `<p style="margin:0;color:#666666;">Pick a plan and your store is back on, with nothing to set up again.</p>`,
       cta: { label: "Pick a plan", url: `${getWebOrigin()}/plans` },
     }),
   };

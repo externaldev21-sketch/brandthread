@@ -78,7 +78,10 @@ vi.mock('expo-blur', () => ({ BlurView: () => null }));
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 vi.mock('@/components/ui/Glass', () => ({ Glass: () => null }));
 vi.mock('@/components/buyer-nav/BuyerNavIcon', () => ({ BuyerNavIcon: () => null }));
-vi.mock('@/lib/theme', () => ({ FONT: {} }));
+vi.mock('@/lib/theme', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/theme')>()),
+  FONT: {},
+}));
 
 import { useTabBarActiveIndex } from '@/components/tab-bar/TabBarParts';
 

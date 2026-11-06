@@ -42,7 +42,11 @@ describe("seller win-back job", () => {
     expect(to).not.toContain(`${ids[2]}@test.local`);
     expect(push).toHaveBeenCalledWith(ids[0], expect.objectContaining({ kind: "promotional", data: expect.objectContaining({ route: "/subscription" }) }), "subscription");
     const html = sendEmail.mock.calls.find(([a]) => a.to === `${ids[0]}@test.local`)![0].html as string;
-    const unsubscribe = html.match(/href="([^"]+\/api\/public\/emails\/unsubscribe\/[^"]+)"/)![1];
+    const unsubscribeLinks = [...html.matchAll(/href="([^"]+\/api\/public\/emails\/unsubscribe\/[^"]+)"/g)];
+    expect(unsubscribeLinks).toHaveLength(1);
+    expect(html).toContain("Unsubscribe from these emails");
+    expect(html).not.toContain("Stop these emails");
+    const unsubscribe = unsubscribeLinks[0][1];
     expect(marketingSubscriptionFromToken(decodeURIComponent(new URL(unsubscribe).pathname.split("/").pop()!))).toEqual({ userId: ids[0], type: "seller_winback" });
 
     sendEmail.mockClear();

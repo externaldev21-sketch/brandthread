@@ -43,7 +43,8 @@ const { apiMock, routerMock } = vi.hoisted(() => {
   return { apiMock, routerMock };
 });
 
-vi.mock('react-native', () => {
+vi.mock('react-native', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-native')>();
   const nativeComponent = (name: string) => {
     function MockNativeComponent(props: Record<string, unknown>) {
       return React.createElement(name, props, props.children as React.ReactNode);
@@ -68,6 +69,7 @@ vi.mock('react-native', () => {
   };
 
   return {
+    ...actual,
     ActivityIndicator: nativeComponent('ActivityIndicator'),
     Animated: MockAnimated,
     Platform: { OS: 'ios', select: (obj: any) => obj.ios },
@@ -87,7 +89,8 @@ vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-vi.mock('@expo/vector-icons', () => ({
+vi.mock('@expo/vector-icons', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@expo/vector-icons')>()),
   Feather: ({ name }: { name: string }) => React.createElement('Feather', { name }),
 }));
 
