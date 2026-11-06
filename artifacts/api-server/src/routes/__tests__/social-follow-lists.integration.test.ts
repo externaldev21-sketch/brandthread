@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { inArray, or } from "drizzle-orm";
-import { blocks, db, follows, users } from "@workspace/db";
+import { blocks, db, followRequests, follows, users } from "@workspace/db";
 
 vi.mock("../../middlewares/requireAuth", () => ({
   requireAuth: (req: any, _res: any, next: () => void) => {
@@ -35,7 +35,19 @@ const searchPeople = [
   { clerkId: `fl-null-${suffix}`, name: `PrivateNull${suffix}`, displayName: null, username: `publicnull${suffix}` },
   { clerkId: `fl-named-${suffix}`, name: `PrivateNamed${suffix}`, displayName: `Public Label ${suffix}`, username: `publicnamed${suffix}` },
 ];
-const userIds = [seller, fanA, fanB, viewer, blocked, searchOwner, ...searchPeople.map((person) => person.clerkId)];
+const privateOwner = `fl-private-owner-${suffix}`;
+const approvedViewer = `fl-approved-${suffix}`;
+const blockSearchOwner = `fl-block-search-owner-${suffix}`;
+const blockSearchPeople = [
+  { clerkId: `fl-visible-${suffix}`, username: `boundary${suffix}visible` },
+  { clerkId: `fl-blocked-by-viewer-${suffix}`, username: `boundary${suffix}outbound` },
+  { clerkId: `fl-blocking-viewer-${suffix}`, username: `boundary${suffix}inbound` },
+];
+const userIds = [
+  seller, fanA, fanB, viewer, blocked, searchOwner, privateOwner, approvedViewer, blockSearchOwner,
+  ...searchPeople.map((person) => person.clerkId),
+  ...blockSearchPeople.map((person) => person.clerkId),
+];
 let sellerUuid = "";
 let server: Server;
 let base = "";
@@ -52,6 +64,10 @@ beforeAll(async () => {
     { clerkId: viewer, email: `${viewer}@test.local`, name: "Viewer", displayName: "Viewer", role: "buyer", accountType: "buyer" },
     { clerkId: blocked, email: `${blocked}@test.local`, name: "Blocked", displayName: "Blocked", role: "buyer", accountType: "buyer" },
     { clerkId: searchOwner, email: `${searchOwner}@test.local`, name: "Search Owner", role: "buyer", accountType: "buyer" },
+    { clerkId: privateOwner, email: `${privateOwner}@test.local`, name: "Private Owner", role: "buyer", accountType: "buyer", isPrivate: true },
+    { clerkId: approvedViewer, email: `${approvedViewer}@test.local`, name: "Approved Viewer", role: "buyer", accountType: "buyer" },
+    { clerkId: blockSearchOwner, email: `${blockSearchOwner}@test.local`, name: "Block Search Owner", role: "buyer", accountType: "buyer" },
+    ...blockSearchPeople.map((person) => ({ ...person, email: `${person.clerkId}@test.local`, name: "Boundary Person", role: "buyer", accountType: "buyer" })),
     ...searchPeople.map((person) => ({ ...person, email: `${person.clerkId}@test.local`, role: "buyer", accountType: "buyer" })),
   ]).returning({ id: users.id, clerkId: users.clerkId });
   sellerUuid = rows.find((row) => row.clerkId === seller)!.id;
@@ -61,12 +77,24 @@ beforeAll(async () => {
     { followerId: fanB, followingId: seller },
     { followerId: seller, followingId: fanA },
     { followerId: viewer, followingId: fanA },
+    { followerId: approvedViewer, followingId: privateOwner },
+    { followerId: searchPeople[0].clerkId, followingId: privateOwner },
+    { followerId: privateOwner, followingId: searchPeople[0].clerkId },
+    ...blockSearchPeople.flatMap((person) => [
+      { followerId: person.clerkId, followingId: blockSearchOwner },
+      { followerId: blockSearchOwner, followingId: person.clerkId },
+    ]),
     ...searchPeople.flatMap((person) => [
       { followerId: person.clerkId, followingId: searchOwner },
       { followerId: searchOwner, followingId: person.clerkId },
     ]),
   ]);
-  await db.insert(blocks).values({ blockerId: seller, blockedId: blocked });
+  await db.insert(followRequests).values({ requesterId: viewer, targetId: privateOwner });
+  await db.insert(blocks).values([
+    { blockerId: seller, blockedId: blocked },
+    { blockerId: viewer, blockedId: blockSearchPeople[1].clerkId },
+    { blockerId: blockSearchPeople[2].clerkId, blockedId: viewer },
+  ]);
 
   const { default: socialRouter } = await import("../social");
   const app = express();
@@ -119,7 +147,51 @@ describe.each(["followers", "following"])("%s public-identity search", (list) =>
   });
 });
 
+describe.each(["followers", "following"])("%s search access boundaries", (list) => {
+  async function search(owner: string, term: string, as: string) {
+    const params = new URLSearchParams({ userId: owner, q: term });
+    const response = await get(`/api/social/${list}?${params}`, as);
+    expect(response.status).toBe(200);
+    return response.json() as Promise<any[]>;
+  }
+
+  it.each([
+    { label: "a non-follower", as: blocked },
+    { label: "a pending follower", as: viewer },
+  ])("hides matching private-profile list members from $label", async ({ as }) => {
+    expect(await search(privateOwner, searchPeople[0].username, as)).toEqual([]);
+  });
+
+  it("preserves matching private-profile results for an approved follower", async () => {
+    const rows = await search(privateOwner, searchPeople[0].username, approvedViewer);
+    expect(rows.map((row) => row.userId)).toEqual([searchPeople[0].clerkId]);
+    expect(rows[0].username).toBe(searchPeople[0].username);
+  });
+
+  it.each([
+    { label: "blocked by the viewer", person: blockSearchPeople[1] },
+    { label: "blocking the viewer", person: blockSearchPeople[2] },
+  ])("excludes a listed person $label even with an exact public-handle match", async ({ person }) => {
+    expect(await search(blockSearchOwner, person.username, viewer)).toEqual([]);
+    // The matching relationship really exists; an unrelated viewer can find it.
+    const permitted = await search(blockSearchOwner, person.username, approvedViewer);
+    expect(permitted.map((row) => row.userId)).toEqual([person.clerkId]);
+  });
+
+  it("keeps permitted public matches while filtering both block directions", async () => {
+    const rows = await search(blockSearchOwner, `boundary${suffix}`, viewer);
+    expect(rows.map((row) => row.userId)).toEqual([blockSearchPeople[0].clerkId]);
+    expect(rows[0].username).toBe(blockSearchPeople[0].username);
+  });
+
+  it("does not let a search bypass a block by the list owner", async () => {
+    const params = new URLSearchParams({ userId: seller, q: "Fan A" });
+    expect((await get(`/api/social/${list}?${params}`, blocked)).status).toBe(404);
+  });
+});
+
 afterAll(async () => {
+  await db.delete(followRequests).where(or(inArray(followRequests.requesterId, userIds), inArray(followRequests.targetId, userIds)));
   await db.delete(follows).where(or(inArray(follows.followerId, userIds), inArray(follows.followingId, userIds)));
   await db.delete(blocks).where(inArray(blocks.blockerId, userIds));
   await db.delete(users).where(inArray(users.clerkId, userIds));
