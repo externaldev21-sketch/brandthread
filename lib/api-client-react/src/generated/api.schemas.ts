@@ -471,6 +471,8 @@ export interface OrderCardSnapshot {
   trackingNumber?: string | null;
   paymentReviewState?: string;
   manufacturerPayoutReady?: boolean;
+  /** @nullable */
+  walletId?: string | null;
   revision: number;
   updatedAt: string;
 }
@@ -797,6 +799,7 @@ export type BulkPaymentOptionsWalletsItem = {
   id: string;
   dropId: string;
   availableCents: number;
+  bulkRemainingCents?: number;
   eligible: boolean;
 };
 

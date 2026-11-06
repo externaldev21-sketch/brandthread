@@ -2513,7 +2513,7 @@ async function handleManufacturerCheckoutPaid(session: any, providerEventId?: st
       category: "payment",
       type: "payment_received",
       amountCents: row.order.priceCents,
-      providerEventId: providerEventId ?? `checkout:${session.id}`,
+      providerEventId: `checkout:${session.id}`,
       metadata: { source: "stripe_checkout", sessionId: session.id, orderType: row.order.orderType },
     }).onConflictDoNothing({ target: manufacturerActivityEvents.providerEventId });
   }

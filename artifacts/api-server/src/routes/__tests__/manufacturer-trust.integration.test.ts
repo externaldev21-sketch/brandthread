@@ -77,6 +77,11 @@ vi.mock("../../lib/stripe", () => ({
 
 let server: Server;
 let base = "";
+// Trust/contact tests exercise their own authorization, not plan entitlements.
+vi.mock("../../middlewares/featureGate", () => ({
+  featureGate: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+
 const prefix = `mtrust-${crypto.randomBytes(6).toString("hex")}`;
 const seller = `${prefix}-seller`;
 const stranger = `${prefix}-stranger`;

@@ -79,8 +79,9 @@ const returnUrl = (id: string) => `brandthread://sample-detail?id=${id}&paymentR
 
 async function seedFactory() {
   const clerkId = uid("b2b-factory");
-  await db.insert(users).values({ clerkId, email: `${clerkId}@money-tests.invalid`, name: "Factory owner", role: "seller" });
+  await db.insert(users).values({ clerkId, email: `${clerkId}@factory-tests.invalid`, name: "Factory owner", role: "seller" });
   const [mfr] = await db.insert(manufacturers).values({ verificationStatus: "verified",
+    verifiedAt: new Date(),
     clerkId,
     businessName: `Factory ${clerkId}`,
     country: "PT",
@@ -402,7 +403,14 @@ describe("BT-460 refunds and cancel requests", () => {
     const factory = await seedFactory();
     const bulk = await seedBulkOrder(seller, factory.id, 6_000);
     const wallet = await walletFor(drop.id);
-    expect((await call(app.base, "POST", `/api/sample-orders/${bulk.id}/pay-from-wallet`, seller, { walletId: wallet.id })).status).toBe(200);
+    const recipient = Object.assign(await fake.stripe.accounts.retrieve(factory.stripeAccountId!), {
+      charges_enabled: false, capabilities: { transfers: "active" },
+      tos_acceptance: { service_agreement: "recipient" },
+    });
+    const account = vi.spyOn(fake.stripe.accounts, "retrieve").mockResolvedValueOnce(recipient);
+    const paidFromWallet = await call(app.base, "POST", `/api/sample-orders/${bulk.id}/pay-from-wallet`, seller, { walletId: wallet.id });
+    expect(paidFromWallet).toMatchObject({ status: 200 });
+    account.mockRestore();
     expect(fake.state.transfers.at(-1)).toMatchObject({ amount: 5_700 });
     expect(await reload(bulk.id)).toMatchObject({ manufacturerNetCents: 5_700, platformFeeCents: 300, paymentMethodType: "drop_wallet" });
     expect(await ledgerFor(bulk.id)).toMatchObject({ seller_held: -6_000, manufacturer_paid: 5_700, platform_revenue: 300 });

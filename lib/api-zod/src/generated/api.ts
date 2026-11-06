@@ -769,6 +769,7 @@ export const SendManufacturerOrderCardResponse = zod.object({
   "trackingNumber": zod.string().nullish(),
   "paymentReviewState": zod.string().optional(),
   "manufacturerPayoutReady": zod.boolean().optional(),
+  "walletId": zod.string().nullish(),
   "revision": zod.number(),
   "updatedAt": zod.coerce.date()
 }),zod.null()]).optional().describe('Live state of the order a sample\/bulk card refers to.'),
@@ -800,6 +801,7 @@ export const GetManufacturerOrderTimelineResponse = zod.object({
   "trackingNumber": zod.string().nullish(),
   "paymentReviewState": zod.string().optional(),
   "manufacturerPayoutReady": zod.boolean().optional(),
+  "walletId": zod.string().nullish(),
   "revision": zod.number(),
   "updatedAt": zod.coerce.date()
 }),
@@ -1138,6 +1140,7 @@ export const GetSellerManufacturerThreadMessagesResponseItem = zod.object({
   "trackingNumber": zod.string().nullish(),
   "paymentReviewState": zod.string().optional(),
   "manufacturerPayoutReady": zod.boolean().optional(),
+  "walletId": zod.string().nullish(),
   "revision": zod.number(),
   "updatedAt": zod.coerce.date()
 }),zod.null()]).optional().describe('Live state of the order a sample\/bulk card refers to.'),
@@ -1185,6 +1188,7 @@ export const SendSellerManufacturerThreadMessageResponse = zod.object({
   "trackingNumber": zod.string().nullish(),
   "paymentReviewState": zod.string().optional(),
   "manufacturerPayoutReady": zod.boolean().optional(),
+  "walletId": zod.string().nullish(),
   "revision": zod.number(),
   "updatedAt": zod.coerce.date()
 }),zod.null()]).optional().describe('Live state of the order a sample\/bulk card refers to.'),
@@ -1420,6 +1424,7 @@ export const GetThreadMessagesResponseItem = zod.object({
   "trackingNumber": zod.string().nullish(),
   "paymentReviewState": zod.string().optional(),
   "manufacturerPayoutReady": zod.boolean().optional(),
+  "walletId": zod.string().nullish(),
   "revision": zod.number(),
   "updatedAt": zod.coerce.date()
 }),zod.null()]).optional().describe('Live state of the order a sample\/bulk card refers to.'),
@@ -1470,6 +1475,7 @@ export const SendThreadMessageResponse = zod.object({
   "trackingNumber": zod.string().nullish(),
   "paymentReviewState": zod.string().optional(),
   "manufacturerPayoutReady": zod.boolean().optional(),
+  "walletId": zod.string().nullish(),
   "revision": zod.number(),
   "updatedAt": zod.coerce.date()
 }),zod.null()]).optional().describe('Live state of the order a sample\/bulk card refers to.'),
@@ -1809,6 +1815,7 @@ export const GetBulkOrderPaymentOptionsResponse = zod.object({
   "id": zod.string(),
   "dropId": zod.string(),
   "availableCents": zod.number(),
+  "bulkRemainingCents": zod.number().optional(),
   "eligible": zod.boolean()
 }))
 })

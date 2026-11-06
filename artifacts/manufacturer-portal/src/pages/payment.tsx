@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { ApiRequestError, errorMessage, useApiRequest } from "@/lib/api";
 import { CONNECT_STATUS_KEY, useConnectStatus } from "@/hooks/use-connect-status";
 import { QueryError } from "@/components/query-state";
-import { cn } from "@/lib/utils";
+import { cn, receivedPaymentsTotal } from "@/lib/utils";
 
 type PaymentActivity = {
   id: string;
+  sampleOrderId?: string | null;
   type: string;
   amountCents: number | null;
   orderTitle: string | null;
@@ -21,6 +22,8 @@ type PaymentActivity = {
 
 const ACTIVITY_LABEL: Record<string, string> = {
   payment_received: "Payment received",
+  payment_processing: "Bank payment started",
+  payment_failed: "Bank payment failed",
   transfer_paid: "Transfer paid",
   payment_reversed: "Payment reversed",
   payouts_ready: "Payout account verified",
@@ -112,11 +115,7 @@ export default function Payment() {
   const s = status.data;
   const country = COUNTRIES.find((item) => item.code === s.country);
   const events = activity.data ?? [];
-  const totalReceived = events.reduce((sum, item) => {
-    if (item.type === "payment_received" || item.type === "transfer_paid") return sum + (item.amountCents ?? 0);
-    if (item.type === "payment_reversed") return sum - (item.amountCents ?? 0);
-    return sum;
-  }, 0);
+  const totalReceived = receivedPaymentsTotal(events);
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 pb-12 animate-in fade-in duration-500">
@@ -215,7 +214,7 @@ export default function Payment() {
                     <div className={cn("rounded-full p-2", reversal ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary")}><Icon className="h-4 w-4" /></div>
                     <div className="min-w-0">
                       <p className="truncate font-medium" title={item.orderTitle ?? ACTIVITY_LABEL[item.type] ?? item.type.replaceAll("_", " ")}>{item.orderTitle ?? ACTIVITY_LABEL[item.type] ?? item.type.replaceAll("_", " ")}</p>
-                      <p className="text-xs text-muted-foreground">{item.orderTitle ? `${ACTIVITY_LABEL[item.type] ?? item.type} · ` : ""}{item.orderType === "bulk" ? "Bulk order · " : item.orderType === "sample" ? "Sample · " : ""}{formatTimestamp(item.createdAt)}</p>
+                      <p className="text-xs text-muted-foreground">{item.orderTitle ? `${ACTIVITY_LABEL[item.type] ?? item.type.replaceAll("_", " ")} · ` : ""}{item.orderType === "bulk" ? "Bulk order · " : item.orderType === "sample" ? "Sample · " : ""}{formatTimestamp(item.createdAt)}</p>
                     </div>
                   </div>
                   <span className={cn("ml-auto shrink-0 font-mono font-semibold", reversal && "text-destructive")}>{item.amountCents == null ? "—" : `${reversal ? "−" : ""}${formatMoney(item.amountCents)}`}</span>

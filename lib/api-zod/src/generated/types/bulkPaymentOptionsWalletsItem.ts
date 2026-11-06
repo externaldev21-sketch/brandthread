@@ -10,5 +10,6 @@ export type BulkPaymentOptionsWalletsItem = {
   id: string;
   dropId: string;
   availableCents: number;
+  bulkRemainingCents?: number;
   eligible: boolean;
 };

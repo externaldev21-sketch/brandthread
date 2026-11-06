@@ -233,6 +233,8 @@ export default function ProductionDetailScreen() {
                     style={[styles.wallet, selectedWalletId === wallet.id && { borderColor: FG }, !wallet.eligible && { opacity: 0.45 }]}>
                     <Text style={styles.walletLabel}>{dropNames[wallet.dropId] ?? 'Drop'} wallet</Text>
                     <Text style={styles.walletLabel}>{formatCents(wallet.availableCents)} available</Text>
+                    {!wallet.eligible && <Text style={styles.muted}>{wallet.availableCents < order.priceCents
+                      ? 'Not enough available' : 'Over this drop’s production limit'}</Text>}
                   </TouchableOpacity>
                 ))}
                 {walletError ? <Text style={styles.warn}>{walletError}</Text> : null}
@@ -252,7 +254,7 @@ export default function ProductionDetailScreen() {
         {(order.refundedCents ?? 0) > 0 && (
           <View style={styles.card} testID="tracker-refunded">
             <Text style={styles.section}>{order.status === 'refunded' ? 'Refunded' : 'Partially refunded'}</Text>
-            <Text style={styles.muted}>{formatMoney(order.refundedCents ?? 0, order.currency)} was refunded to your original payment method.</Text>
+            <Text style={styles.muted}>{formatMoney(order.refundedCents ?? 0, order.currency)} was refunded {order.walletId ? 'back to the drop wallet' : 'to your original payment method'}.</Text>
           </View>
         )}
         {order.cancelRequestState === 'requested' && order.status !== 'refunded' && (

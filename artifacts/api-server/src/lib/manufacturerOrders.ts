@@ -163,6 +163,7 @@ export type OrderCardSnapshot = {
   trackingNumber: string | null;
   paymentReviewState: string;
   manufacturerPayoutReady: boolean;
+  walletId?: string | null;
   revision: number;
   updatedAt: string;
   /** Paid-card refunds and seller cancel requests (BT-460). */
@@ -186,6 +187,7 @@ export function toCardSnapshot(order: SampleOrderRow, manufacturerPayoutReady: b
     trackingNumber: order.trackingNumber,
     paymentReviewState: order.paymentReviewState,
     manufacturerPayoutReady,
+    walletId: order.walletId,
     revision: order.revision,
     updatedAt: order.updatedAt.toISOString(),
     refundedCents: order.refundedCents,

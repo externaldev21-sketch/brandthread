@@ -34,7 +34,10 @@ describe("Manufacturer Terms document", () => {
     expect(text).toContain("0.8% capped at US$5");
     expect(text).toContain("no listing or subscription fee");
     expect(text).toContain("Stripe Connect");
-    expect(text).toContain("Orders paid outside Brandthread aren't protected");
+    expect(text).toContain("Brandthread cannot provide payment review, dispute help or order tracking for orders paid outside Brandthread.");
+    expect(text).toContain("your Stripe balance when the seller's payment succeeds");
+    expect(text).toContain("Stripe payout schedule");
+    expect(text).not.toContain("Payout timing follows the order's production stages");
     expect(text).toContain("For 12 months after a seller is introduced to you through Brandthread");
   });
 

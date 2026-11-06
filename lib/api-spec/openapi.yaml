@@ -1826,6 +1826,7 @@ components:
         trackingNumber: { type: ["string", "null"] }
         paymentReviewState: { type: string }
         manufacturerPayoutReady: { type: boolean }
+        walletId: { type: ["string", "null"] }
         revision: { type: integer }
         updatedAt: { type: string, format: date-time }
 
@@ -2116,6 +2117,7 @@ components:
               id: { type: string }
               dropId: { type: string }
               availableCents: { type: integer }
+              bulkRemainingCents: { type: integer }
               eligible: { type: boolean }
 
     # ── Payment ───────────────────────────────────────────────────────────────────

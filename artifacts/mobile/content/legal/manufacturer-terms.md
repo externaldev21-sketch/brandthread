@@ -19,7 +19,7 @@ These Manufacturer Terms apply when you create a manufacturer profile on Brandth
 ## Payouts
 
 - Payouts are made through Stripe Connect to the bank account you add during payout setup. Stripe may ask for more information and may delay, hold or reverse payouts under its own terms.
-- You receive the card total minus the platform fee and processing. Payout timing follows the order's production stages as shown in the order tracker.
+- You receive the order total minus the platform fee and processing. For card or bank payments (destination charges) and drop-wallet payments (transfers), your share reaches your Stripe balance when the seller's payment succeeds, then goes to your bank on your Stripe payout schedule. New accounts may have a short first delay. Production stages do not release payment.
 - You authorize Brandthread and Stripe to deduct refunds, chargebacks, disputes and fees you owe from your balance or future payouts.
 - You are responsible for taxes that apply to your income and sales.
 [LAWYER REVIEW] Confirm payout timing statements, reserve and set-off rights, and the treatment of negative balances for cross-border recipient accounts.

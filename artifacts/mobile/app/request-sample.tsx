@@ -2,7 +2,6 @@ import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState } from 'react';
 import { goBackOr } from '@/lib/navigation/goBackOr';
 
-import { validEmailOrPhone } from '@/lib/contactInput';
 
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Platform } from 'react-native';
 
@@ -48,7 +47,6 @@ export default function RequestSampleScreen() {
   // "Other" swaps the size chips' value for a typed one (e.g. 3XL, 32x30, One size).
   const [customSize, setCustomSize] = useState(false);
   const [notes, setNotes] = useState('');
-  const [contact, setContact] = useState('');
   const [sending, setSending] = useState(false);
   // A failed request is not the same as a delisted manufacturer: show a
   // retry instead of "no longer listed".
@@ -76,15 +74,6 @@ export default function RequestSampleScreen() {
 
   async function submit() {
     if (!manufacturerId || !manufacturer) return;
-    if (!contact.trim()) {
-      Alert.alert('Missing info', 'Enter your email or WhatsApp number.');
-      return;
-    }
-    const replyContact = validEmailOrPhone(contact);
-    if (!replyContact) {
-      Alert.alert('Check your contact', 'Enter a valid email address or WhatsApp number so the manufacturer can reply.');
-      return;
-    }
     setSending(true);
     try {
       const draft = await saveQuoteRequestDraft({
@@ -97,7 +86,7 @@ export default function RequestSampleScreen() {
         colorways: colorway.trim() ? [colorway.trim()] : [],
         sizes: size.trim() ? [size.trim()] : [],
         // The submit payload has no sizes field, so the size travels in the notes.
-        notes: [notes.trim(), size.trim() ? `Size: ${size.trim()}` : '', `Reply contact: ${replyContact}`].filter(Boolean).join('\n'),
+        notes: [notes.trim(), size.trim() ? `Size: ${size.trim()}` : ''].filter(Boolean).join('\n'),
         currentStep: 5,
       });
       draftIdRef.current = draft.id;
@@ -115,7 +104,7 @@ export default function RequestSampleScreen() {
     return (
       <View style={styles.root}>
         <ScreenHeader
-          title="Request Sample"
+          title="Request sample"
           onBack={() => { goBackOr(router); }}
         />
         <View style={styles.content} accessibilityLabel="Loading sample request form" testID="request-sample-loading">
@@ -142,7 +131,7 @@ export default function RequestSampleScreen() {
     return (
       <View style={styles.root}>
         <ScreenHeader
-          title="Request Sample"
+          title="Request sample"
           onBack={() => { goBackOr(router); }}
         />
         <EmptyState
@@ -159,7 +148,7 @@ export default function RequestSampleScreen() {
     return (
       <View style={styles.root}>
         <ScreenHeader
-          title="Request Sample"
+          title="Request sample"
           onBack={() => { goBackOr(router); }}
         />
         <EmptyState
@@ -177,7 +166,7 @@ export default function RequestSampleScreen() {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Request Sample"
+        title="Request sample"
         onBack={() => { goBackOr(router); }}
       />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -203,7 +192,6 @@ export default function RequestSampleScreen() {
             <TextInput returnKeyType="done" accessibilityLabel="Custom size" accessibilityHint="Enter the requested sample size" value={size} onChangeText={setSize} placeholder="e.g. 3XL, 32x30 or One size" placeholderTextColor={colors.mutedForeground} style={styles.input} autoFocus />
           )}
         </Field>
-        <Field label="Reply contact"><TextInput returnKeyType="done" accessibilityLabel="Reply contact" accessibilityHint="Enter an email address or WhatsApp number" value={contact} onChangeText={setContact} placeholder="Email or WhatsApp" placeholderTextColor={colors.mutedForeground} style={styles.input} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" /></Field>
         <Field label="Notes"><TextInput accessibilityLabel="Sample notes" accessibilityHint="Enter optional materials, construction, or deadline details" value={notes} onChangeText={setNotes} placeholder="Materials, construction, or deadlines" placeholderTextColor={colors.mutedForeground} style={[styles.input, styles.notes]} multiline /></Field>
       </ScrollView>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 12 }]}>

@@ -7,7 +7,7 @@
  * GET  /:id           get order detail
  * POST /:id/pay       confirm Stripe payment and activate order
  * PATCH/:id/advance   manufacturer advances production stage
- * PATCH/:id/tracking  add tracking number (triggers payout release to manufacturer)
+ * PATCH/:id/tracking  add carrier and tracking number
  * POST /:id/pay-from-wallet  seller pays bulk order from drop wallet
  * POST /:id/refund           manufacturer refunds a paid card (full or partial)
  * POST /:id/cancel-request   seller asks to cancel a paid card before production
@@ -39,7 +39,8 @@ import { connectReadiness } from "./manufacturer-connect";
 import { afterStageChange, postThreadSystemMessage, recordOrderEvent } from "../lib/manufacturerOrders";
 import { normalizeUploadedImage } from "../lib/productImageResize";
 import { acceptUploadSession } from "../lib/uploadSessions";
-import { emailManufacturerOrderPaid, inBackground } from "../lib/manufacturerNotifications";
+import { emailManufacturerOrderPaid, inBackground, sellerNameFor } from "../lib/manufacturerNotifications";
+import { visibleToSellerCondition } from "../lib/manufacturerTrust";
 import { achEligible, b2bFees, manufacturerNetCents } from "@workspace/manufacturer-flow";
 import { B2bRefundError, refundSampleOrder } from "../lib/b2b/refunds";
 import { isUuid } from "../lib/uuid";
@@ -192,7 +193,7 @@ router.post("/", async (req, res) => {
         businessName: manufacturers.businessName,
       })
       .from(manufacturers)
-      .where(eq(manufacturers.id, manufacturerId))
+      .where(and(eq(manufacturers.id, manufacturerId), visibleToSellerCondition(sellerId)))
       .limit(1);
 
     if (!mfr) { res.status(404).json({ error: "Manufacturer not found" }); return; }
@@ -245,7 +246,7 @@ router.post("/", async (req, res) => {
         type: "manufacturer_sample_request",
         title: `New ${orderType} request`,
         body: title,
-        actorName: (req as any).clerkUserName ?? "Seller",
+        actorName: await sellerNameFor(sellerId),
         targetId: order.id,
         targetType: notificationContext.targetType,
         cta: notificationContext.manufacturerCta,
@@ -715,8 +716,8 @@ router.patch("/:id/tracking", async (req, res) => {
     if (typeof trackingNumber !== "string" || !trackingNumber.trim()) {
       res.status(400).json({ error: "trackingNumber required" }); return;
     }
-    if (carrier !== undefined && carrier !== null && typeof carrier !== "string") {
-      res.status(400).json({ error: "carrier must be text" }); return;
+    if (typeof carrier !== "string" || !carrier.trim()) {
+      res.status(400).json({ error: "carrier is required" }); return;
     }
 
     const [row] = await db
@@ -741,8 +742,8 @@ router.patch("/:id/tracking", async (req, res) => {
     const [updated] = await db
       .update(sampleOrders)
       .set({
-        trackingNumber,
-        carrier:         carrier ?? null,
+        trackingNumber: trackingNumber.trim(),
+        carrier:         carrier.trim(),
         status:          "shipped",
         shippedAt:       now,
         updatedAt:       now,
@@ -903,8 +904,7 @@ router.post("/:id/pay-from-wallet", async (req, res) => {
       }
     }
     const connectedAccount = await stripe.accounts.retrieve(row.mfrStripeId);
-    if (connectedAccount.deleted || !connectedAccount.charges_enabled
-      || !connectedAccount.payouts_enabled || !connectedAccount.details_submitted) {
+    if (connectedAccount.deleted || !connectReadiness(connectedAccount).ready) {
       res.status(409).json({
         error: "Manufacturer payouts are not ready",
         code: "MANUFACTURER_PAYOUTS_INCOMPLETE",
@@ -1346,7 +1346,7 @@ router.post("/:id/images/upload", acceptUploadSession<{ id: string }>({ allowedT
     }
   } catch (err) {
     req.log.error({ err, orderId: req.params.id }, "Sample order image upload failed");
-    res.status(500).json({ error: "Failed to generate upload URL" });
+    res.status(500).json({ error: "The photo couldn't be uploaded. Try again." });
   }
 });
 

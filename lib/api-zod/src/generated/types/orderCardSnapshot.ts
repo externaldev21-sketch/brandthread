@@ -24,6 +24,8 @@ export interface OrderCardSnapshot {
   trackingNumber?: string | null;
   paymentReviewState?: string;
   manufacturerPayoutReady?: boolean;
+  /** @nullable */
+  walletId?: string | null;
   revision: number;
   updatedAt: Date;
 }

@@ -623,7 +623,7 @@ export async function createSample(data: {
 }
 
 export interface SampleCheckoutSession { sessionId: string; url: string | null; paymentStatus: string }
-export interface BulkWalletOption { id: string; dropId: string; availableCents: number; eligible: boolean }
+export interface BulkWalletOption { id: string; dropId: string; availableCents: number; bulkRemainingCents: number; eligible: boolean }
 
 export async function createSampleCheckoutSession(id: string, returnUrl: string): Promise<SampleCheckoutSession> {
   return serviceRequest(`/api/sample-orders/${encodeURIComponent(id)}/checkout-session`, {

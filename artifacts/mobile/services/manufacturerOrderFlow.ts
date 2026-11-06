@@ -23,6 +23,7 @@ export type OrderCardSnapshot = {
   trackingNumber: string | null;
   paymentReviewState: string;
   manufacturerPayoutReady: boolean;
+  walletId?: string | null;
   revision: number;
   updatedAt: string;
   /** Paid-card refunds and seller cancel requests (older servers omit these). */

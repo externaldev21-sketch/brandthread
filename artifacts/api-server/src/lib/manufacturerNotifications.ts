@@ -14,6 +14,7 @@ import { escapeHtml, formatCents, renderBrandthreadEmail, sendBrandthreadEmail }
 import { getWebOrigin } from "./webOrigin";
 import { logger } from "./logger";
 import { publishNotification } from "../routes/notifications-feed";
+import { sellerNameSql } from "./sellerName";
 
 /** At most one "new message" email per thread in this window. */
 export const MESSAGE_EMAIL_THROTTLE_MS = 30 * 60 * 1000;
@@ -49,9 +50,9 @@ async function recipientEmail(mfr: ManufacturerRecipient): Promise<string | null
 
 /** Same display name the manufacturer sees in their inbox. */
 export async function sellerNameFor(sellerId: string): Promise<string> {
-  const [seller] = await db.select({ brandName: users.brandName, displayName: users.displayName, name: users.name })
+  const [seller] = await db.select({ name: sellerNameSql })
     .from(users).where(eq(users.clerkId, sellerId)).limit(1);
-  return seller?.brandName?.trim() || seller?.displayName?.trim() || "A Brandthread seller";
+  return seller?.name?.trim() || "A Brandthread seller";
 }
 
 /** Run a notification without blocking or failing the request that triggered it. */
@@ -173,7 +174,7 @@ export async function emailManufacturerOrderPaid(orderId: string): Promise<{ ema
     eyebrow: "Payment received",
     title: `${label} paid`,
     subtitle: `${order.title} · ${order.quantity.toLocaleString("en-US")} pcs · ${formatCents(order.priceCents)}`,
-    bodyHtml: "<p>The seller paid this order card. Start production and post each stage in Brandthread so the payout is released on time.</p>",
+    bodyHtml: "<p>The seller paid this order card. Your share reaches your Stripe balance when the payment succeeds, then goes to your bank on your Stripe payout schedule. New accounts may have a short first delay. Start production and post each stage in Brandthread to keep the seller updated.</p>",
     cta: { label: "Open the order", url: portalUrl(`/orders/${order.id}`) },
   });
   const emailed = await sendBrandthreadEmail({

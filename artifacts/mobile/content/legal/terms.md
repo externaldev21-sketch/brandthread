@@ -83,7 +83,7 @@ Some products are sold as preorders or limited drops before they are made or shi
 
 - Sellers can find manufacturers and freelancers, request quotes and samples, message, share files and pay for work through Brandthread.
 - Agreements for samples, production runs or creative work are between the seller and the manufacturer or freelancer. Review specifications, samples and milestones carefully before approving production or releasing payment.
-- Manufacturer and freelancer payments are processed by Stripe and may be held and released at milestones. Brandthread may charge a service fee shown before you pay.
+- Manufacturer payments are processed by Stripe as destination charges for card or bank payments, or transfers for drop-wallet payments. The manufacturer's share reaches their Stripe balance when the seller's payment succeeds, then goes to their bank on their Stripe payout schedule. New accounts may have a short first delay. Freelancer payments are held until the job is completed, including completion after the review window ends. Brandthread may charge a service fee shown before you pay.
 [LAWYER REVIEW] Confirm the manufacturer and freelancer service fee.
 - Manufacturers and freelancers must describe their capabilities, minimums, pricing and turnaround truthfully, protect the designs and information they receive, and deliver what they agree to.
 

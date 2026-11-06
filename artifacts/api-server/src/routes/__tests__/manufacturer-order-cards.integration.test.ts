@@ -12,9 +12,10 @@ import type { Server } from "node:http";
 import crypto from "node:crypto";
 import { eq, inArray, like } from "drizzle-orm";
 import { MANUFACTURER_TERMS_VERSION } from "../../lib/manufacturerTrust";
+import { publishNotification } from "../notifications-feed";
 import {
   db, manufacturerActivityEvents, manufacturerInviteTokens, manufacturerMessages, manufacturerOrderEvents,
-  manufacturerRelationships, manufacturerThreads, manufacturers, sampleOrders, users,
+  manufacturerRelationships, manufacturerThreads, manufacturers, manufacturerReviews, sampleOrders, users,
 } from "@workspace/db";
 
 const auth = vi.hoisted(() => ({ userId: "" }));
@@ -48,7 +49,7 @@ vi.mock("../../middlewares/featureGate", () => ({
 vi.mock("../../middlewares/requireRole", () => ({
   teamContext: () => (_req: any, _res: any, next: () => void) => next(),
 }));
-vi.mock("../../routes/notifications-feed", () => ({ publishNotification: async () => undefined }));
+vi.mock("../../routes/notifications-feed", () => ({ publishNotification: vi.fn(async () => undefined) }));
 vi.mock("../../lib/brandthreadEmail", () => ({ sendManufacturerSignupEmail: async () => undefined }));
 const objectOwners = vi.hoisted(() => new Map<string, string>());
 vi.mock("../../lib/objectStorage", () => ({
@@ -105,11 +106,11 @@ const factoryUser = `${prefix}-factory`;
 const outsider = `${prefix}-outsider`;
 const manufacturerIds: string[] = [];
 
-async function call(path: string, method = "GET", body?: unknown, as?: string) {
+async function call(path: string, method = "GET", body?: unknown, as?: string, headers: Record<string, string> = {}) {
   auth.userId = as ?? "";
   const response = await fetch(`${base}${path}`, {
     method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
@@ -145,6 +146,7 @@ beforeAll(async () => {
     import("../manufacturer-flow"), import("../manufacturers"), import("../manufacturer-public"), import("../sample-orders"),
   ]);
   const app = express();
+  app.set("trust proxy", 1);
   app.use((req, _res, next) => { (req as any).log = { error: (...args: unknown[]) => process.env.DEBUG_TEST_LOGS && console.error(...args), warn: () => undefined }; next(); });
   app.use(express.json());
   app.use("/api/manufacturers/public", publicRouter.default);
@@ -170,12 +172,80 @@ afterAll(async () => {
   await db.delete(manufacturerInviteTokens).where(like(manufacturerInviteTokens.sellerId, `${prefix}%`));
   const byClerk = await db.select({ id: manufacturers.id }).from(manufacturers).where(like(manufacturers.clerkId, `${prefix}%`));
   const ids = [...new Set([...manufacturerIds, ...byClerk.map((row) => row.id)])];
-  if (ids.length) await db.delete(manufacturers).where(inArray(manufacturers.id, ids));
+  if (ids.length) {
+    await db.delete(manufacturerReviews).where(inArray(manufacturerReviews.manufacturerId, ids));
+    await db.delete(manufacturers).where(inArray(manufacturers.id, ids));
+  }
   await db.delete(users).where(inArray(users.clerkId, [seller, otherSeller]));
   await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
 });
 
 describe("manufacturer order card → payment → tracker", () => {
+  it("only creates requests for visible active factories and names the seller's store", async () => {
+    const body = (manufacturerId: string) => ({
+      clientRequestId: crypto.randomUUID(), manufacturerId, orderType: "sample",
+      title: "New sample", quantity: 1, priceCents: 2500,
+    });
+    const publicFactory = await seedFactory();
+    const created = await call("/api/sample-orders", "POST", body(publicFactory.id), seller);
+    expect(created.status).toBe(201);
+    expect(publishNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: publicFactory.clerkId, actorName: "Northside Studio",
+    }));
+    const hidden = await seedFactory({ isPublicDirectory: false });
+    expect((await call("/api/sample-orders", "POST", body(hidden.id), seller)).status).toBe(404);
+    await seedThread(hidden.id);
+    expect((await call("/api/sample-orders", "POST", body(hidden.id), seller)).status).toBe(201);
+    const inactive = await seedFactory({ status: "suspended" });
+    await seedThread(inactive.id);
+    expect((await call("/api/sample-orders", "POST", body(inactive.id), seller)).status).toBe(404);
+    const pending = await seedFactory({ verificationStatus: "pending_verification" });
+    expect((await call("/api/sample-orders", "POST", body(pending.id), seller)).status).toBe(404);
+  });
+
+  it("requires a non-empty carrier as well as tracking before shipping", async () => {
+    const factory = await seedFactory();
+    const [order] = await db.insert(sampleOrders).values({
+      manufacturerId: factory.id, sellerId: seller, orderType: "sample",
+      title: "Packing sample", quantity: 1, priceCents: 2500, status: "packing",
+    }).returning();
+    const path = `/api/sample-orders/${order.id}/tracking`;
+    expect((await call(path, "PATCH", { trackingNumber: "123" }, factory.clerkId!)).status).toBe(400);
+    expect((await call(path, "PATCH", { trackingNumber: "123", carrier: "  " }, factory.clerkId!)).status).toBe(400);
+    const shipped = await call(path, "PATCH", { trackingNumber: " 123 ", carrier: " DHL " }, factory.clerkId!);
+    expect(shipped.status).toBe(200);
+    expect(shipped.body).toMatchObject({ status: "shipped", carrier: "DHL", trackingNumber: "123" });
+  });
+
+  it("uses the public store name in reviews and hides unverified factory reviews", async () => {
+    const factory = await seedFactory();
+    const [order] = await db.insert(sampleOrders).values({
+      manufacturerId: factory.id, sellerId: seller, orderType: "sample",
+      title: "Delivered sample", quantity: 1, priceCents: 2500, status: "delivered",
+    }).returning();
+    const response = await call(`/api/manufacturers/public/${factory.id}/reviews`, "POST", {
+      sampleOrderId: order.id, rating: 5, qualityRating: 5, communicationRating: 5,
+      deliveryRating: 5, comment: "Excellent quality",
+    }, seller);
+    expect(response.status).toBe(201);
+    expect(response.body.sellerName).toBe("Northside Studio");
+    const listed = await call(`/api/manufacturers/public/${factory.id}/reviews`);
+    expect(listed.status).toBe(200);
+    expect(listed.body[0].sellerName).toBe("Northside Studio");
+    await db.update(manufacturers).set({ verificationStatus: "pending_verification" }).where(eq(manufacturers.id, factory.id));
+    expect((await call(`/api/manufacturers/public/${factory.id}/reviews`)).status).toBe(404);
+  });
+
+  it("rate-limits anonymous manufacturer applications before processing them", async () => {
+    let status = 0;
+    for (let i = 0; i < 21; i++) {
+      status = (await call("/api/manufacturers/public/apply", "POST", {}, undefined, { "x-forwarded-for": "203.0.113.94" })).status;
+      if (status === 429) break;
+      expect(status).toBe(400);
+    }
+    expect(status).toBe(429);
+  });
+
   it("runs the full sample lifecycle with timestamps and thread history", async () => {
     const factory = await seedFactory({ clerkId: factoryUser });
     const thread = await seedThread(factory.id);

@@ -20,6 +20,8 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { setPublicCacheHeaders } from "../lib/httpCache";
 import { parsePagination, setPaginationHeaders } from "../lib/pagination";
 import { contactFieldsForViewer } from "../lib/manufacturerTrust";
+import { sellerNameSql } from "../lib/sellerName";
+import { rateLimit } from "../middlewares/rateLimit";
 import { MANUFACTURER_CATEGORIES, categorizeManufacturer, manufacturerCategoryPattern } from "@workspace/manufacturer-flow";
 
 const router = Router();
@@ -97,7 +99,7 @@ async function listManufacturerReviews(manufacturerId: string) {
   const rows = await db.select({
     id: manufacturerReviews.id,
     sellerId: manufacturerReviews.sellerId,
-    sellerName: users.displayName,
+    sellerName: sellerNameSql,
     rating: manufacturerReviews.rating,
     qualityRating: manufacturerReviews.qualityRating,
     communicationRating: manufacturerReviews.communicationRating,
@@ -284,6 +286,7 @@ router.get("/:id/reviews", async (req, res) => {
     eq(manufacturers.id, manufacturerId),
     eq(manufacturers.status, "active"),
     eq(manufacturers.isPublicDirectory, true),
+    eq(manufacturers.verificationStatus, "verified"),
   )).limit(1);
   if (!manufacturer) { res.status(404).json({ error: "Not found" }); return; }
   res.json(await listManufacturerReviews(manufacturer.id));
@@ -343,11 +346,11 @@ router.post("/:id/reviews", requireAuth, async (req, res) => {
       }).where(eq(manufacturers.id, manufacturerId));
       return review;
     });
-    const [seller] = await db.select({ displayName: users.displayName }).from(users)
+    const [seller] = await db.select({ publicName: sellerNameSql }).from(users)
       .where(eq(users.clerkId, userId)).limit(1);
     res.status(201).json(serializeManufacturerReview({
       ...created,
-      sellerName: seller?.displayName ?? null,
+      sellerName: seller?.publicName ?? null,
     }));
   } catch (error: any) {
     if (error?.code === "23505") {
@@ -362,7 +365,7 @@ router.post("/:id/reviews", requireAuth, async (req, res) => {
 // No Clerk auth — public application form submission. Applications remain
 // private and pending until an authenticated review/claim flow approves them.
 
-router.post("/apply", async (req, res) => {
+router.post("/apply", rateLimit("email-subscribe"), async (req, res) => {
   try {
     const parsed = ApplyAsManufacturerBody.safeParse(req.body);
     if (!parsed.success) {
