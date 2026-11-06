@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import crypto from "node:crypto";
 import { db, follows, posts, products, productVariants, users } from "@workspace/db";
-import { inArray, or } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 
 // A random nonsense stem keeps these rows isolated from anything else in the
 // shared test database: every query below only matches fixtures from this file.
@@ -102,6 +102,35 @@ describe("GET /api/public/search/all", () => {
     const { body } = await get(`q=${W}&type=people`);
     const ids = body.sections.people.items.map((p: any) => p.userId);
     expect(ids).toEqual([buyerPrefix, buyerContains]);
+  });
+
+  it("keeps people tiers, scores and ordering unchanged when only private names change", async () => {
+    const ranking = async () => {
+      const { status, body } = await get(`q=${W}&type=people`);
+      expect(status).toBe(200);
+      return body.sections.people.items.map(({ userId, tier, score }: any) => ({ userId, tier, score }));
+    };
+    const before = await ranking();
+    expect(before).toEqual([
+      { userId: buyerPrefix, tier: 1, score: expect.any(Number) },
+      { userId: buyerContains, tier: 3, score: expect.any(Number) },
+    ]);
+    try {
+      // The weaker public contains match must not jump ahead of the public
+      // prefix match merely because its private account name is an exact match.
+      await db.update(users).set({ name: W }).where(eq(users.clerkId, buyerContains));
+      await db.update(users).set({ name: "Unrelated private identity" }).where(eq(users.clerkId, buyerPrefix));
+      expect(await ranking()).toEqual(before);
+
+      // Move the private exact match to the other account without changing any
+      // public identity, popularity or verification inputs.
+      await db.update(users).set({ name: "Another private identity" }).where(eq(users.clerkId, buyerContains));
+      await db.update(users).set({ name: W }).where(eq(users.clerkId, buyerPrefix));
+      expect(await ranking()).toEqual(before);
+    } finally {
+      await db.update(users).set({ name: "C" }).where(eq(users.clerkId, buyerContains));
+      await db.update(users).set({ name: `${W}lover` }).where(eq(users.clerkId, buyerPrefix));
+    }
   });
 
   it("matches post captions of every media type, caption-start first", async () => {

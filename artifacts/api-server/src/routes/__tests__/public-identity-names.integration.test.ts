@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import {
   affiliateClicks, affiliateCreators, affiliatePayouts, affiliatePrograms,
-  buyerAddresses, db, feedNotInterested, giveaways, posts, users,
+  buyerAddresses, db, feedNotInterested, follows, giveaways, posts, users,
 } from "@workspace/db";
 
 vi.mock("../../middlewares/requireAuth", async (original) => ({
@@ -39,7 +39,11 @@ const viewer = `identity-viewer-${suffix}`;
 const admin = `identity-admin-${suffix}`;
 const seller = `identity-seller-${suffix}`;
 const creator = `identity-creator-${suffix}`;
-const ids = [viewer, seller, creator, admin];
+const rankPrefix = `identity-rank-prefix-${suffix}`;
+const rankContains = `identity-rank-contains-${suffix}`;
+const rankHandle = `identity-rank-handle-${suffix}`;
+const rankQuery = `rank${suffix}`;
+const ids = [viewer, seller, creator, admin, rankPrefix, rankContains, rankHandle];
 const sellerHandle = `publicseller${suffix}`;
 const creatorHandle = `publiccreator${suffix}`;
 const code = `ID${suffix.toUpperCase()}`;
@@ -64,7 +68,11 @@ beforeAll(async () => {
     { clerkId: admin, email: `${admin}@example.test`, name: "Admin", role: "admin" },
     { clerkId: seller, email: `${seller}@example.test`, name: PRIVATE, accountType: "seller", role: "seller", ageBand: "18_plus", contactEmail: `${seller}@example.test` },
     { clerkId: creator, email: `${creator}@example.test`, name: PRIVATE, accountType: "buyer", ageBand: "18_plus" },
+    { clerkId: rankPrefix, email: `${rankPrefix}@example.test`, name: "Private prefix identity", displayName: `${rankQuery}fan`, accountType: "buyer" },
+    { clerkId: rankContains, email: `${rankContains}@example.test`, name: "Private contains identity", displayName: `mega${rankQuery}fan`, accountType: "buyer" },
+    { clerkId: rankHandle, email: `${rankHandle}@example.test`, name: "Private handle identity", username: `mega${rankQuery}handle`, accountType: "buyer" },
   ]);
+  await db.insert(follows).values({ followerId: viewer, followingId: rankPrefix });
   await db.insert(affiliatePrograms).values({ sellerId: seller, enabled: true });
   await db.insert(affiliateCreators).values({ sellerId: seller, creatorId: creator, code, status: "active", origin: "invite" });
   await db.insert(affiliatePayouts).values({ sellerId: seller, creatorId: creator, amountCents: 1234, state: "paid" });
@@ -130,7 +138,53 @@ afterAll(async () => {
   await db.delete(feedNotInterested).where(eq(feedNotInterested.userId, viewer));
   await db.delete(posts).where(eq(posts.userId, seller));
   await db.delete(buyerAddresses).where(eq(buyerAddresses.buyerId, creator));
+  await db.delete(follows).where(eq(follows.followerId, viewer));
   await db.delete(users).where(inArray(users.clerkId, ids));
+});
+
+describe.each([
+  { label: "null", displayName: null },
+  { label: "empty", displayName: "" },
+])("people ranking with a $label handle-only display name", ({ displayName }) => {
+  it("ignores private exact matches in tiers, scores and ordering, signed in or out", async () => {
+    await db.update(users).set({ displayName }).where(eq(users.clerkId, rankHandle));
+    const ranking = async (as?: string) => {
+      const { json } = await request(`/api/public/search/all?q=${rankQuery}&type=people`, as);
+      const items = json.sections.people.items;
+      expect(items).toHaveLength(3);
+      // Prove these are genuinely different viewer contexts, not two anonymous
+      // requests: following state is personalized, but ranking must not be.
+      expect(items.find((row: any) => row.userId === rankPrefix).isFollowing).toBe(!!as);
+      return items.map(({ userId, tier, score }: any) => ({ userId, tier, score }));
+    };
+    const before = await ranking();
+    expect(before[0]).toEqual({ userId: rankPrefix, tier: 1, score: expect.any(Number) });
+    expect(before.slice(1).map(({ userId, tier }: any) => ({ userId, tier }))
+      .sort((a: any, b: any) => a.userId.localeCompare(b.userId))).toEqual([
+      { userId: rankContains, tier: 3 },
+      { userId: rankHandle, tier: 3 },
+    ]);
+    for (const row of before) expect(Number.isFinite(row.score)).toBe(true);
+    expect(await ranking(viewer)).toEqual(before);
+
+    try {
+      // Both accounts already match publicly. A private exact match must not
+      // promote either above the public prefix match, or alter similarity
+      // scores when a handle-only account has no display name.
+      for (const target of [rankContains, rankHandle, rankPrefix]) {
+        await db.update(users).set({ name: rankQuery }).where(eq(users.clerkId, target));
+        expect(await ranking()).toEqual(before);
+        expect(await ranking(viewer)).toEqual(before);
+        await db.update(users).set({ name: "Unrelated private identity" }).where(eq(users.clerkId, target));
+        expect(await ranking()).toEqual(before);
+        expect(await ranking(viewer)).toEqual(before);
+      }
+    } finally {
+      await db.update(users).set({ name: "Private prefix identity" }).where(eq(users.clerkId, rankPrefix));
+      await db.update(users).set({ name: "Private contains identity" }).where(eq(users.clerkId, rankContains));
+      await db.update(users).set({ name: "Private handle identity" }).where(eq(users.clerkId, rankHandle));
+    }
+  });
 });
 
 // Null and empty are separate regression cases. Null is a valid "no identity"
