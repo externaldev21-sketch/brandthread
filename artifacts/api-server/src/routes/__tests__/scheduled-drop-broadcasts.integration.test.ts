@@ -3,13 +3,23 @@ import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import crypto from "node:crypto";
-import { db, dropBroadcasts, drops } from "@workspace/db";
+import { db, dropAlertSubscriptions, dropBroadcasts, drops, users } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { publishNotification } from "../notifications-feed";
 
 const TEST_OWNER = `test-scheduled-drop-${crypto.randomBytes(4).toString("hex")}`;
 const launchAt = new Date(Date.now() + 10 * 60 * 1000);
 const testDropIds: string[] = [];
 let dropId = "";
+const subscriberId = `${TEST_OWNER}-subscriber`;
+const vacation = vi.hoisted(() => ({ active: false }));
+vi.mock("../../lib/sellerAvailability", () => ({
+  getSellerVacationStatus: vi.fn(async () => ({ active: vacation.active, message: "", until: null })),
+}));
+vi.mock("../notifications-feed", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../notifications-feed")>(),
+  publishNotification: vi.fn(async () => undefined),
+}));
 
 vi.mock("../../middlewares/requireAuth", () => ({
   requireAuth: (req: any, _res: any, next: any) => {
@@ -62,13 +72,40 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const id of testDropIds) {
+    await db.delete(dropAlertSubscriptions).where(eq(dropAlertSubscriptions.dropId, id));
     await db.delete(dropBroadcasts).where(eq(dropBroadcasts.dropId, id));
     await db.delete(drops).where(eq(drops.id, id));
   }
+  await db.delete(users).where(eq(users.clerkId, subscriberId));
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
 describe("scheduled drop broadcasts", () => {
+  it("keeps launch subscriptions pending on vacation and uses the broadcast copy after return", async () => {
+    await db.insert(users).values({
+      clerkId: subscriberId, email: `${subscriberId}@test.local`, name: "Subscriber", ageBand: "18_plus",
+    });
+    const [drop] = await db.insert(drops).values({
+      ownerId: TEST_OWNER, name: "Launch alert", type: "pre-order", status: "active",
+      releaseAt: new Date(Date.now() - 1000),
+    }).returning({ id: drops.id });
+    testDropIds.push(drop.id);
+    await db.insert(dropAlertSubscriptions).values({ dropId: drop.id, userId: subscriberId });
+    const { deliverDropLaunchAlerts } = await import("../../lib/dropBroadcast");
+    vacation.active = true;
+    try {
+      expect(await deliverDropLaunchAlerts()).toBe(0);
+      const [pending] = await db.select().from(dropAlertSubscriptions).where(eq(dropAlertSubscriptions.dropId, drop.id));
+      expect(pending.notifiedAt).toBeNull();
+    } finally {
+      vacation.active = false;
+    }
+    vi.mocked(publishNotification).mockClear();
+    expect(await deliverDropLaunchAlerts()).toBeGreaterThanOrEqual(1);
+    expect(publishNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: subscriberId, title: "Drop is live", body: "Launch alert is out now.",
+    }));
+  });
   it("refuses manual announcements before release without consuming the broadcast claim", async () => {
     const response = await fetch(`${base}/api/drops/${dropId}/broadcast`, { method: "POST" });
     expect(response.status).toBe(400);
@@ -113,6 +150,25 @@ describe("scheduled drop broadcasts", () => {
       scheduledBroadcastAt: drops.scheduledBroadcastAt,
     }).from(drops).where(eq(drops.id, dropId)).limit(1);
     expect(deliveredDrop.scheduledBroadcastAt).toBeNull();
+  });
+
+  it("does not consume a broadcast while its seller is on vacation", async () => {
+    const [drop] = await db.insert(drops).values({
+      ownerId: TEST_OWNER, name: "Vacation Broadcast", type: "pre-order", status: "active",
+      releaseAt: new Date(Date.now() - 1000), scheduledBroadcastAt: new Date(Date.now() - 1000),
+    }).returning({ id: drops.id });
+    testDropIds.push(drop.id);
+    const { deliverDropBroadcast } = await import("../../lib/dropBroadcast");
+    vacation.active = true;
+    try {
+      expect(await deliverDropBroadcast(drop.id, TEST_OWNER, { scheduledNow: new Date() })).toBeNull();
+      expect(await db.select().from(dropBroadcasts).where(eq(dropBroadcasts.dropId, drop.id))).toHaveLength(0);
+      const [pending] = await db.select().from(drops).where(eq(drops.id, drop.id));
+      expect(pending.scheduledBroadcastAt).not.toBeNull();
+    } finally {
+      vacation.active = false;
+    }
+    expect(await deliverDropBroadcast(drop.id, TEST_OWNER, { scheduledNow: new Date() })).not.toBeNull();
   });
 
   it("rechecks active status at the claim boundary", async () => {

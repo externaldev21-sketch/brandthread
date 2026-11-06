@@ -41,7 +41,8 @@ describe('legal documents (single source)', () => {
     const terms = text('terms');
     expect(terms).toMatch(/5% of item prices after discounts plus shipping, never tax/);
     expect(terms).toContain("Stripe's standard processing fee (2.9% + 30¢ for US cards)");
-    expect(terms).toMatch(/released to the seller one order at a time, when the seller adds shipment tracking/);
+    expect(terms).toMatch(/3 days after carrier-confirmed or buyer-confirmed delivery/);
+    expect(terms).toContain('Adding tracking alone does not release payment');
     expect(terms).toMatch(/If a drop is cancelled, fails to reach production.*full refund/);
     expect(terms).toMatch(/Manufacturers and freelancers/);
     expect(terms).toMatch(/zero tolerance for objectionable content/);

@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, dropAlertSubscriptions, dropBroadcasts, drops, follows } from "@workspace/db";
 import { publishNotification } from "../routes/notifications-feed";
+import { getSellerVacationStatus } from "./sellerAvailability";
 
 export interface DropBroadcastResult {
   sent: number;
@@ -20,6 +21,7 @@ export async function deliverDropBroadcast(
   sellerId: string,
   options?: { scheduledNow?: Date },
 ): Promise<DropBroadcastResult | null> {
+  if ((await getSellerVacationStatus(sellerId, options?.scheduledNow)).active) return null;
   const claimedDrop = await db.transaction(async (tx) => {
     const [drop] = await tx
       .select({
@@ -125,6 +127,18 @@ const LAUNCH_ALERT_LOOKBACK_HOURS = 24;
  * overlapping workers never double-send.
  */
 export async function deliverDropLaunchAlerts(now = new Date()): Promise<number> {
+  const pendingSellers = await db.execute(sql`
+    SELECT DISTINCT d.owner_id
+    FROM drops d JOIN drop_alert_subscriptions s ON s.drop_id = d.id
+    WHERE s.notified_at IS NULL AND d.status = 'active'
+      AND d.release_at <= ${now}
+      AND d.release_at > ${new Date(now.getTime() - LAUNCH_ALERT_LOOKBACK_HOURS * 60 * 60 * 1000)}
+      AND (d.ends_at IS NULL OR d.ends_at > ${now})
+  `);
+  const pausedSellerIds: string[] = [];
+  for (const seller of pendingSellers.rows as Array<{ owner_id: string }>) {
+    if ((await getSellerVacationStatus(seller.owner_id, now)).active) pausedSellerIds.push(seller.owner_id);
+  }
   const claimed = await db.execute(sql`
     UPDATE drop_alert_subscriptions s
     SET notified_at = ${now}
@@ -136,6 +150,7 @@ export async function deliverDropLaunchAlerts(now = new Date()): Promise<number>
       AND d.release_at <= ${now}
       AND d.release_at > ${new Date(now.getTime() - LAUNCH_ALERT_LOOKBACK_HOURS * 60 * 60 * 1000)}
       AND (d.ends_at IS NULL OR d.ends_at > ${now})
+      AND d.owner_id != ALL(${sql.param(pausedSellerIds)}::text[])
     RETURNING s.user_id, d.id AS drop_id, d.name AS drop_name, d.owner_id
   `);
   const rows = ((claimed as unknown as { rows?: Array<{ user_id: string; drop_id: string; drop_name: string; owner_id: string }> }).rows ?? []);
@@ -144,8 +159,8 @@ export async function deliverDropLaunchAlerts(now = new Date()): Promise<number>
       userId: row.user_id,
       category: "drops",
       type: "drop_live",
-      title: "Drop is live!",
-      body: `${row.drop_name} is available now — limited stock. Tap to shop.`,
+      title: "Drop is live",
+      body: `${row.drop_name} is out now.`,
       targetId: row.drop_id,
       targetType: "drop",
       cta: "Shop the drop",

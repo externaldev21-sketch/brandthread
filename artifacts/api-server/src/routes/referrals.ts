@@ -221,7 +221,7 @@ router.get("/stats", async (req, res) => {
 // ─── POST /api/referrals/apply ────────────────────────────────────────────────
 // Record the referral relationship. Safe to call at any point after signup;
 // idempotent — returns 409 if this user was already attributed.
-router.post("/apply", validateBody(applyReferralBody), async (req, res) => {
+router.post("/apply", rateLimit("access-code"), validateBody(applyReferralBody), async (req, res) => {
   const myId = (req as any).clerkUserId as string;
   const { code, expectedClerkId } = req.body as { code?: string; expectedClerkId?: string };
 
@@ -258,8 +258,7 @@ router.post("/apply", validateBody(applyReferralBody), async (req, res) => {
     });
     if (outcome === "ok") { res.json({ ok: true, inviterId: null }); return; }
     if (outcome === "already_used") { res.status(409).json({ error: "Referral already recorded.", code: "ALREADY_APPLIED" }); return; }
-    if (outcome === "invalid") { res.status(404).json({ error: "Invite code not found.", code: "INVALID_CODE" }); return; }
-    res.status(410).json({ error: outcome === "expired" ? "This invite code has expired." : "This invite code has been fully used.", code: "INVALID_CODE" });
+    res.status(404).json({ error: "This code isn't valid", code: "INVALID_CODE" });
     return;
   }
   if (!result.ok) {

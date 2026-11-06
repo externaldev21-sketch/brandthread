@@ -184,6 +184,6 @@ describe('deliveryPromiseLine', () => {
   it('describes checkout and preorder holding without a money-back guarantee', async () => {
     const { deliveryPromiseLine } = await import('./deliveryGuarantee');
     expect(deliveryPromiseLine(false)).toBe('Pay securely through Brandthread');
-    expect(deliveryPromiseLine(true)).toBe('Preorder payment held until shipping');
+    expect(deliveryPromiseLine(true)).toBe('Preorder payment held until after delivery');
   });
 });

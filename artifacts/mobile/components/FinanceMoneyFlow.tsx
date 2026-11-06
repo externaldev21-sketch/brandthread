@@ -193,7 +193,7 @@ export function FinanceMoneyFlow({ summary, loading, error, onRetry }: Props) {
       <Text style={[styles.footnote, { color: colors.mutedForeground }]}>
         Brandthread keeps 5% of item prices after discounts plus shipping, never tax. Stripe's standard processing fee
         (2.9% + 30¢ for US cards) is also deducted from your payout. Order money is held until each order
-        is delivered, then paid out for that order.
+        is delivered, then paid out 3 days later as long as there is no open return or chargeback.
       </Text>
     </View>
   );

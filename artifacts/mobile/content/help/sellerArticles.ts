@@ -122,7 +122,7 @@ export const SELLER_ARTICLES: SellerArticle[] = [
       'Pick the launch date and time in the time zone you choose. Buyers see a countdown in their own time, and checkout opens at launch.',
       'Add an end time to show buyers when the drop closes.',
       'Turn on early access to let your followers buy a set number of minutes before everyone else.',
-      'In a pre-order drop buyers pay at checkout and Brandthread holds the money until you ship. Pre-orders are checked out separately from in-stock items.',
+      'In a pre-order drop buyers pay at checkout. With held payouts, Brandthread holds the money until 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment. Pre-orders are checked out separately from in-stock items.',
       'If a pre-order drop\'s shipping deadline passes with orders still unshipped, or you cancel the drop, every buyer whose order has not shipped is refunded in full automatically.',
     ],
   },

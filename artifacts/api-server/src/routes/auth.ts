@@ -1211,7 +1211,7 @@ router.get("/username/check", requireAuth, async (req, res) => {
 // so the person sees "An account with this email already exists. Log in
 // instead." before burning a Clerk signup attempt, rather than only after.
 // This never reveals which account owns the email, only that one does.
-router.get("/email/check", requireAuth, async (req, res) => {
+router.get("/email/check", requireAuth, rateLimit("authentication"), async (req, res) => {
   const raw = queryText(req.query.email).trim().toLowerCase();
   const parsed = requestPrimitives.email.safeParse(raw);
   if (!parsed.success) {
@@ -1248,7 +1248,7 @@ router.get("/account-types", requireAuth, async (req, res) => {
     return;
   }
   const rows = await db
-    .select({ clerkId: users.clerkId, accountType: users.accountType, username: users.username, avatarUrl: users.avatarUrl, displayName: users.displayName, name: users.name })
+    .select({ clerkId: users.clerkId, accountType: users.accountType, username: users.username, avatarUrl: users.avatarUrl, displayName: users.displayName })
     .from(users)
     .where(inArray(users.clerkId, raw.slice(0, 8)));
 
@@ -1259,7 +1259,7 @@ router.get("/account-types", requireAuth, async (req, res) => {
       username: row.username,
       avatarUrl: row.avatarUrl,
       displayName: row.displayName,
-      name: row.name,
+      name: row.displayName?.trim() || (row.username ? `@${row.username}` : ""),
     };
   }
   res.json({ accountTypes });

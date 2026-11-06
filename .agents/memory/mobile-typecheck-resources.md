@@ -18,3 +18,15 @@ small commands. Stopping one heavy validator restored progress.
 
 **How to apply:** Finish the export before starting the complete typecheck (or
 vice versa). Keep the user's servers running and retain exit-code evidence.
+
+When generated client types exist in source but the mobile compiler reports
+missing exports, check the referenced project's built declarations first.
+
+**Why:** Mobile's project reference can read stale declaration output even
+though the source barrel exports the correct generated types. Rebuilding the
+referenced declarations resolved false missing Thread Cash exports without
+changing their contracts.
+
+**How to apply:** Refresh referenced client declarations before a mobile
+typecheck; do not duplicate types or change API behavior to work around stale
+build output.

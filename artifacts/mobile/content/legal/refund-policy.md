@@ -20,7 +20,7 @@ This policy explains how cancellations, returns and refunds work when you buy on
 
 - Every checkout on Brandthread is paid through Brandthread. Keep your conversation and payment on Brandthread so we can help if something goes wrong.
 - If an order doesn’t arrive, isn’t as described, or a seller can’t ship it, contact the seller first from your order. If you can’t resolve it, contact Brandthread support and we’ll review it.
-- Funds for preorders and drops are held by Brandthread until the seller ships your order, which is what lets us refund you if the drop doesn’t happen.
+- With held payouts, Brandthread holds payments for regular orders, preorders and drops until 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment.
 - The app shows the refund choices available for your return: original payment method, Thread Cash or store credit, as applicable. Any part paid with Thread Cash returns to Thread Cash.
 
 ## Delivery deadlines and carrier delays
@@ -54,7 +54,7 @@ This is not a general guarantee of every purchase and does not limit your statut
 ## Preorders and drops
 
 - You see an estimated ship date before you pay for a preorder or drop. Estimates can change, and sellers must keep you updated about delays.
-- Your payment is held by Brandthread and released to the seller one order at a time when the seller adds shipment tracking.
+- With held payouts, your payment is held by Brandthread and released to the seller 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment.
 - If a drop is cancelled, or it isn’t fulfilled by its fulfillment deadline, every unshipped order is refunded in full automatically. You don’t need to ask. The deadline is set by the seller from the estimated ship date and can be no more than 180 days away.
 [LAWYER REVIEW] Confirm the maximum preorder hold period and regional preorder rules such as the FTC Mail Order Rule, and whether buyers must be offered the option to cancel after a delay.
 - Once your preorder ships, it follows the return process above.

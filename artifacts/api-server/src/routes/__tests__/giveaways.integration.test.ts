@@ -106,6 +106,8 @@ beforeAll(async () => {
   app.use(express.json());
   app.use("/api/seller/giveaways", sellerGiveawaysRouter);
   app.use("/api/giveaways", publicGiveawaysRouter);
+  const { giveawayLanding } = await import("../giveawayLanding");
+  app.get("/g/:code", giveawayLanding);
   await new Promise<void>((resolve) => { server = app.listen(0, "127.0.0.1", () => resolve()); });
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -127,6 +129,27 @@ afterAll(async () => {
 });
 
 describe("giveaway creation", () => {
+  it.each(["suspendedAt", "deletedAt", "deletionRequestedAt"] as const)(
+    "hides the public landing when its seller has %s",
+    async (field) => {
+      const code = generateShareCode();
+      const [giveaway] = await db.insert(giveaways).values({
+        sellerId: O, title: "Unavailable seller", prizeText: "A jacket",
+        rulesText: "NO PURCHASE NECESSARY", startsAt: new Date(), endsAt: new Date(Date.now() + 3600000),
+        shareCode: code,
+      }).returning({ id: giveaways.id });
+      try {
+        expect((await fetch(`${base}/g/${code}`)).status).toBe(200);
+        await db.update(users).set({ [field]: new Date() }).where(eq(users.clerkId, O));
+        const response = await fetch(`${base}/g/${code}`);
+        expect(response.status).toBe(404);
+        expect(await response.text()).toBe("Giveaway not found");
+      } finally {
+        await db.update(users).set({ [field]: null }).where(eq(users.clerkId, O));
+        await db.delete(giveaways).where(eq(giveaways.id, giveaway.id));
+      }
+    },
+  );
   it("rejects invalid input and someone else's post", async () => {
     const base_ = { title: "Jacket giveaway", prizeText: "The black jacket", rulesText: "NO PURCHASE NECESSARY", startsAt: iso(-86_400_000), endsAt: iso(3_600_000), winnerCount: 1, postId };
     expect((await api("POST", "/", S, { ...base_, winnerCount: 0 })).status).toBe(400);

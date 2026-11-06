@@ -901,3 +901,17 @@ mtime_ms = 1793955740570
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/a71979ef-86fd-4a70-bb73-59e10a09e113/7e3f4ed8-ca2d-46b5-bc59-53be53c93555"
 storage_version_token = "1793955789925306"
 content_type = "text/html"
+
+[[outputs]]
+id = "OQ79oNtWIZZKnBUUZZo-0"
+uri = "file://.local/validation/batch-d-results.html"
+type = "html"
+title = "Batch D — results and files by item"
+description = "Complete 12-item status, every changed file by item, final typecheck evidence, full-suite counts and unresolved test failures."
+logical_id = "913f3cb4-93b2-4390-bed8-f5ec1ef355b2"
+content_hash = "sha256:ed8319d09cc988ff6c3079a4359ff1f3934d4063778f23f3cffb5496b3fc1b1e"
+size = 100392
+mtime_ms = 1793960403060
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/913f3cb4-93b2-4390-bed8-f5ec1ef355b2/8fcacc04-2edf-49da-8445-e06ea30ef14e"
+storage_version_token = "1793960404018355"
+content_type = "text/html"

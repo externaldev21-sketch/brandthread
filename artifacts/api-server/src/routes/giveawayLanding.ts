@@ -1,6 +1,6 @@
 import { sellerNameSql } from "../lib/sellerName";
 import type { Request, Response } from "express";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, isNull } from "drizzle-orm";
 import { db, giveaways, products, users } from "@workspace/db";
 import { giveawayPhase, SHARE_BASE_URL } from "../lib/giveaways";
 import { isHttpsUrl, publicProductCoverUrl } from "../lib/publicMedia";
@@ -27,7 +27,13 @@ export async function giveawayLanding(req: Request, res: Response): Promise<void
     const [seller] = await db.select({
       publicName: sellerNameSql, username: users.username,
       avatarUrl: users.avatarUrl, profileImageUrl: users.profileImageUrl,
-    }).from(users).where(eq(users.clerkId, g.sellerId)).limit(1);
+    }).from(users).where(and(
+      eq(users.clerkId, g.sellerId),
+      isNull(users.suspendedAt),
+      isNull(users.deletedAt),
+      isNull(users.deletionRequestedAt),
+    )).limit(1);
+    if (!seller) { res.status(404).send("Giveaway not found"); return; }
     // og:image (BT-319): the prize product's photo, else the brand's avatar.
     let image: string | null = null;
     if (g.productId) {

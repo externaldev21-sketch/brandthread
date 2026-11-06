@@ -313,5 +313,5 @@ export const GUARANTEE_DAYS = { regular: 15, preorder: 60 } as const;
 
 /** Product page payment information; do not promise a general refund guarantee. */
 export function deliveryPromiseLine(isPreOrder: boolean): string {
-  return isPreOrder ? 'Preorder payment held until shipping' : 'Pay securely through Brandthread';
+  return isPreOrder ? 'Preorder payment held until after delivery' : 'Pay securely through Brandthread';
 }

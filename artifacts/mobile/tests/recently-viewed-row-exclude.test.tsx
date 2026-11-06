@@ -22,7 +22,10 @@ vi.mock('react-native', () => {
 vi.mock('@expo/vector-icons', () => ({ Feather: () => null }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@clerk/expo', () => ({ useAuth: () => ({ isSignedIn: mocks.signedIn }) }));
-vi.mock('@/hooks/useApi', () => ({ useApi: () => ({ buyer: { recentlyViewed: { list: mocks.list } } }) }));
+vi.mock('@/hooks/useApi', () => {
+  const api = { buyer: { recentlyViewed: { list: mocks.list } } };
+  return { useApi: () => api };
+});
 vi.mock('@/contexts/AppThemeContext', () => ({
   useAppTheme: () => ({ theme: { muted: 'muted', text: 'text', cardElevated: 'card' } }),
 }));

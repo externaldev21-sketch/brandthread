@@ -20,3 +20,12 @@ Cold-loading screen tests must isolate both screen-specific persistence and shar
 **Why:** Export-action tests that populated a shared list snapshot made later loading-state assertions render cached rows instead of skeletons, even with the screen-specific disk cache mocked.
 
 **How to apply:** For API-state-only renderer suites, disable both snapshot layers or clear their account scope between cases; do not change screen loading behavior to satisfy contaminated tests.
+
+API-hook mocks used by renderer tests must return a stable client object.
+
+**Why:** Allocating a new client on every render retriggered a loading effect
+indefinitely, exhausting the test worker's heap before its assertions could
+finish. Increasing the heap only delayed the same failure.
+
+**How to apply:** Create the client once in the mock factory and return it from
+the hook. Reset its spies between cases without replacing the client identity.

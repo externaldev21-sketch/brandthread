@@ -1,8 +1,9 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import crypto from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { db, sellerWinbackMessages, users } from "@workspace/db";
-import { sellerFromUnsubscribeToken, turnOffSellerTipsEmail } from "../../lib/sellerLifecycle/unsubscribe";
+import { turnOffSellerTipsEmail } from "../../lib/sellerLifecycle/unsubscribe";
+import { marketingSubscriptionFromToken } from "../../lib/marketingEmail";
 
 const sendEmail = vi.fn().mockResolvedValue(true);
 const push = vi.fn().mockResolvedValue(true);
@@ -15,6 +16,12 @@ const suffix = crypto.randomBytes(5).toString("hex");
 const now = new Date("2026-10-10T12:00:00Z");
 const DAY = 86_400_000;
 const ids = [`wb-due-${suffix}`, `wb-early-${suffix}`, `wb-active-${suffix}`, `wb-unsub-${suffix}`, `wb-no-link-${suffix}`];
+
+beforeEach(() => {
+  vi.stubEnv("EMAIL_TOKEN_SECRET", "winback-test-only-signing-key");
+  vi.stubEnv("BRANDTHREAD_MAILING_ADDRESS", "123 Test Street, New York, NY 10001");
+});
+afterEach(() => vi.unstubAllEnvs());
 
 afterAll(async () => {
   await db.delete(sellerWinbackMessages).where(inArray(sellerWinbackMessages.sellerId, ids));
@@ -35,8 +42,8 @@ describe("seller win-back job", () => {
     expect(to).not.toContain(`${ids[2]}@test.local`);
     expect(push).toHaveBeenCalledWith(ids[0], expect.objectContaining({ kind: "promotional", data: expect.objectContaining({ route: "/subscription" }) }), "subscription");
     const html = sendEmail.mock.calls.find(([a]) => a.to === `${ids[0]}@test.local`)![0].html as string;
-    const unsubscribe = html.match(/href="([^"]+\/api\/public\/seller-emails\/unsubscribe\/[^"]+)"/)![1];
-    expect(sellerFromUnsubscribeToken(decodeURIComponent(new URL(unsubscribe).pathname.split("/").pop()!))).toBe(ids[0]);
+    const unsubscribe = html.match(/href="([^"]+\/api\/public\/emails\/unsubscribe\/[^"]+)"/)![1];
+    expect(marketingSubscriptionFromToken(decodeURIComponent(new URL(unsubscribe).pathname.split("/").pop()!))).toEqual({ userId: ids[0], type: "seller_winback" });
 
     sendEmail.mockClear();
     await runSellerWinback(new Date(now.getTime() + DAY));

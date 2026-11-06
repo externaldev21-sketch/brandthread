@@ -325,8 +325,11 @@ describe("invite codes", () => {
     expect(first.status).toBe(200);
     expect(await first.json()).toMatchObject({ ok: true, inviterId: null });
     expect((await post(BUYER, "/referrals/apply", { code: codes[1] })).status).toBe(409); // one per user
-    expect((await post(FAN, "/referrals/apply", { code: codes[0] })).status).toBe(410);   // single-use, used up
-    expect((await post(FAN, "/referrals/apply", { code: "ZZZZZZZZ" })).status).toBe(404);
+    const exhausted = await post(FAN, "/referrals/apply", { code: codes[0] });
+    const unknown = await post(FAN, "/referrals/apply", { code: "ZZZZZZZZ" });
+    expect(exhausted.status).toBe(404);
+    expect(unknown.status).toBe(404);
+    expect(await exhausted.json()).toEqual(await unknown.json());
 
     const list = await (await get(ADMIN, "/admin/invites")).json();
     expect(list.items.find((c: any) => c.code === codes[0])).toMatchObject({ uses: 1, status: "used up" });
@@ -341,7 +344,9 @@ describe("invite codes", () => {
     await db.update(adminInviteCodes).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(adminInviteCodes.code, codes[1]));
     await db.delete(adminInviteCodeUses).where(eq(adminInviteCodeUses.userId, FAN));
     await db.update(users).set({ referredByCode: null }).where(eq(users.clerkId, FAN));
-    expect((await post(FAN, "/referrals/apply", { code: codes[1] })).status).toBe(410);
+    const expired = await post(FAN, "/referrals/apply", { code: codes[1] });
+    expect(expired.status).toBe(404);
+    expect(await expired.json()).toMatchObject({ error: "This code isn't valid", code: "INVALID_CODE" });
   });
 
   it("never lets concurrent redemptions exceed max uses", async () => {

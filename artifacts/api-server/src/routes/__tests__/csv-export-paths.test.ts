@@ -81,7 +81,7 @@ beforeAll(async () => {
   app.use("/seller/export", sellerExportRouter);
   app.use("/marketing/email", emailRouter);
   app.use("/analytics/insights", analyticsRouter);
-  await new Promise<void>(resolve => { server = app.listen(0, "127.0.0.1", resolve); });
+  await new Promise<void>(resolve => { server = app.listen(0, "127.0.0.1", () => resolve()); });
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(() => new Promise<void>(resolve => server.close(() => resolve())));

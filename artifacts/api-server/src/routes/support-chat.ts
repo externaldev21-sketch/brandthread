@@ -32,7 +32,7 @@ router.use(requireAuth);
 function orderPayoutLabel(fundsState: string | null | undefined): string {
   switch (fundsState) {
     case "settled_direct": return "paid to seller's Stripe balance";
-    case "held": return "held until the order ships";
+    case "held": return "held until after delivery and the payout buffer";
     case "release_pending": return "being released to seller's Stripe balance";
     case "released": return "released to seller's Stripe balance";
     case "refunded": return "refunded to buyer";
@@ -233,11 +233,12 @@ function buildSupportPrompt(role: string, accountSummary: string): string {
     "",
     "## Payout & Drop Wallet system (important knowledge)",
     "Brandthread uses a per-order payout release model:",
-    "- When a buyer places an order for a drop, we hold their payment until their order ships.",
-    "- Funds are released from 'held' to 'available balance' ONLY when each individual order ships.",
+    "- With held payouts, payments for regular orders, preorders and drops are held until 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback.",
+    "- Adding tracking or marking an order shipped does not release its payment.",
     "- Sellers can request a payout of their available balance to their connected bank account.",
-    "- If a payout is on hold, it means orders for that drop have not yet shipped.",
-    "- The held amount shown is the sum of all unshipped orders' values across all drops.",
+    "- If a payout is on hold, it may be awaiting confirmed delivery, the payout buffer, or resolution of an open return or chargeback.",
+    "- Older orders without a delivery deadline and orders under immediate-payout settings keep their original payout timing.",
+    "- The held amount shown is the money still awaiting release, including shipped orders.",
     "",
     "## Live Shopping",
     "- Sellers go live via the Studio → Go Live flow using Agora RTC.",
@@ -253,7 +254,7 @@ function buildSupportPrompt(role: string, accountSummary: string): string {
     "## Drops",
     "- Drops are limited-time product releases with a scheduled go-live date.",
     "- Buyers are notified when a drop they follow goes live.",
-    "- Pre-orders are charged immediately; funds are held until the order ships.",
+    "- Pre-orders are charged immediately; held payouts follow the same delivery and payout-buffer rules as regular orders.",
     "",
     "## PII Rules — CRITICAL",
     "- NEVER reveal full bank account numbers, full routing numbers, full card numbers, or SSNs.",

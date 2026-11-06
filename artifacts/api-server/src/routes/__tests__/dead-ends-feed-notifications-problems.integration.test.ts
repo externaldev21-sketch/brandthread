@@ -224,7 +224,7 @@ describe("notifications (90–92)", () => {
 describe("order problem reports (74)", () => {
   it("persists the report, mirrors it to support and notifies the seller", async () => {
     const created = await call("POST", "/api/order-problems", me, {
-      orderId, type: "damaged_product", description: "Arrived torn", contactedSeller: true, email: "me@t.local", name: "Me",
+      orderId, type: "damaged_product", description: "Arrived torn", contactedSeller: true, email: "spoofed@t.local", name: "Me",
     });
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({ orderId, orderNumber: `DE-${suffix}`, type: "damaged_product", status: "open", contactedSeller: true });
@@ -232,8 +232,9 @@ describe("order problem reports (74)", () => {
     const [row] = await db.select().from(orderProblemReports).where(eq(orderProblemReports.id, created.body.id));
     expect(row).toMatchObject({ buyerId: me, sellerId: seller, description: "Arrived torn" });
 
-    const tickets = await db.execute(sql`SELECT subject FROM support_tickets WHERE clerk_id = ${me}`);
+    const tickets = await db.execute(sql`SELECT subject, email FROM support_tickets WHERE clerk_id = ${me}`);
     expect((tickets as any).rows.map((r: any) => r.subject)).toContain(`Order problem: Damaged item (#DE-${suffix})`);
+    expect((tickets as any).rows.find((r: any) => r.subject === `Order problem: Damaged item (#DE-${suffix})`).email).toBe(`${me}@t.local`);
 
     await vi.waitFor(async () => {
       const notes = await db.select().from(notificationsFeed)

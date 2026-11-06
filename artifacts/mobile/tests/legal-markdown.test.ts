@@ -162,7 +162,8 @@ describe('legal documents from markdown', () => {
   it('states the fee and held-funds rules consistently with the Terms', () => {
     const seller = LEGAL_DOCUMENTS['seller-agreement'].sections.flatMap((s) => s.bullets ?? []).join('\n');
     expect(seller).toMatch(/5% of item prices after discounts plus shipping, excluding sales tax/);
-    expect(seller).toMatch(/one order at a time when you add shipment tracking/);
+    expect(seller).toMatch(/3 days after carrier-confirmed or buyer-confirmed delivery/);
+    expect(seller).toContain('Adding tracking alone does not release payment');
     const refunds = LEGAL_DOCUMENTS['refund-policy'].sections.flatMap((s) => s.bullets ?? []).join('\n');
     expect(refunds).toMatch(/refunded in full automatically/);
   });

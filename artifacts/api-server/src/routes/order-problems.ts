@@ -11,9 +11,10 @@
  * paths under the buyer's own evidence prefix can be attached.
  */
 import { Router } from "express";
-import { db, orders, orderProblemReports } from "@workspace/db";
+import { db, orders, orderProblemReports, users } from "@workspace/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
+import { rateLimit } from "../middlewares/rateLimit";
 import { logger } from "../lib/logger";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { publishNotification } from "./notifications-feed";
@@ -71,7 +72,7 @@ function actorId(req: unknown): string {
   return (r.actorClerkId as string | undefined) ?? (r.clerkUserId as string);
 }
 
-router.post("/", async (req, res) => {
+router.post("/", rateLimit("report"), async (req, res) => {
   const buyerId = actorId(req);
   const body = (req.body ?? {}) as {
     orderId?: unknown; type?: unknown; description?: unknown; evidenceUrls?: unknown; contactedSeller?: unknown;
@@ -127,7 +128,8 @@ router.post("/", async (req, res) => {
   // support chat escalation write to. Best effort — the report row is the
   // source of truth and already saved.
   try {
-    const email = typeof body.email === "string" && body.email.trim() ? body.email.trim() : "unknown";
+    const [account] = await db.select({ email: users.email }).from(users).where(eq(users.clerkId, buyerId)).limit(1);
+    const email = account?.email?.trim() || (typeof body.email === "string" && body.email.trim() ? body.email.trim() : "unknown");
     const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : "Buyer";
     const subject = order ? `Order problem: ${label} (#${order.orderNumber})` : `Problem report: ${label}`;
     const ticketBody = [

@@ -118,7 +118,7 @@ export async function getDeletionBlockers(clerkUserId: string): Promise<Deletion
     blockers.push({
       code: "seller_held_funds",
       title: `${money(n(heldFunds.cents))} held for preorders and drops`,
-      detail: "Buyer money for your drops is released per order when tracking is added, or refunded if a drop is cancelled. Settle each drop first.",
+      detail: "With held payouts, buyer money is released per order 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback, or refunded if a drop is cancelled. Adding tracking alone does not release payment. Settle each drop first.",
       count: n(heldFunds.n),
       amountCents: n(heldFunds.cents),
       actionRoute: "/finance",
