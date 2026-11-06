@@ -3,6 +3,15 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Product, ProductFilter } from '@/services/productTypes';
+import { File } from 'expo-file-system';
+import { shareAsync } from 'expo-sharing';
+import { openPullDownMenu } from '@/lib/contextMenu';
+
+vi.mock('expo-sharing', () => ({
+  isAvailableAsync: async () => true,
+  shareAsync: vi.fn(async (_uri: string, _options?: unknown) => {}),
+}));
+vi.mock('@/lib/contextMenu', () => ({ openPullDownMenu: vi.fn() }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -373,6 +382,8 @@ describe('seller products tab — "The Rack"', () => {
     routerMock.push.mockReset();
     showUndoMock.mockReset();
     alertMock.mockReset();
+    vi.mocked(shareAsync).mockClear();
+    vi.mocked(openPullDownMenu).mockClear();
   });
 
   afterEach(async () => {
@@ -380,6 +391,42 @@ describe('seller products tab — "The Rack"', () => {
       await act(async () => { renderer?.unmount(); });
       renderer = undefined;
     }
+  });
+
+  it.each(['=', '+', '-', '@', '\t', '\r'])('exports safe product cells from the header action with prefix %j', async prefix => {
+    getProductsMock.mockResolvedValue([
+      makeProduct({
+        name: `${prefix}Shirt, "limited"\nnext\rline`,
+        status: 'draft',
+        variants: [{ id: 'v1' }, { id: 'v2' }] as Product['variants'],
+        pricing: { priceCents: 1250, currency: 'USD' },
+        inventory: { ...makeProduct().inventory, totalStock: 7 },
+      }),
+      makeProduct({ id: 'p2', name: 'Plain Tee', pricing: { priceCents: 0, currency: 'USD' } }),
+    ]);
+    renderer = await renderScreen();
+
+    await act(async () => {
+      findByLabel(renderer!, 'More product actions').props.onPress();
+    });
+    const options = vi.mocked(openPullDownMenu).mock.calls.at(-1)![1];
+    const exportAction = options.find(option => option.label === 'Export products');
+    expect(exportAction).toBeDefined();
+    await act(async () => {
+      exportAction!.onPress!();
+      // The menu callback intentionally returns void; wait for actual delivery.
+      await vi.waitFor(() => expect(shareAsync).toHaveBeenCalledTimes(1));
+    });
+
+    const [uri, optionsShared] = vi.mocked(shareAsync).mock.calls[0];
+    expect(uri).toMatch(/\/products-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(optionsShared).toEqual({ mimeType: 'text/csv', dialogTitle: 'Export products' });
+    expect(await new File(uri).text()).toBe(
+      '\uFEFFProduct,Status,Variants,Price,Inventory\r\n' +
+      `"'${prefix}Shirt, ""limited""\nnext\rline",draft,2,$12.50,7\r\n` +
+      'Plain Tee,active,0,$0.00,20\r\n',
+    );
+    expect(alertMock).not.toHaveBeenCalled();
   });
 
   it('switching a status pill re-queries and re-renders only the matching products', async () => {

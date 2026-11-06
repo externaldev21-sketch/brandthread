@@ -1,6 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const written: { name?: string; content?: unknown; shared?: { uri: string; opts: any } } = {};
+beforeEach(() => {
+  delete written.name;
+  delete written.content;
+  delete written.shared;
+});
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-file-system', () => ({
   Paths: { cache: '/cache' },
@@ -69,6 +74,40 @@ const order = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 
 describe('orders export + bulk actions (items 29, 57)', () => {
+  it.each(['=', '+', '-', '@', '\t', '\r'])('delivers selected bulk orders with safe names, email and tracking for prefix %j', async prefix => {
+    const value = `${prefix}payload,"quoted"\nnext\rline`;
+    const encoded = `"'${prefix}payload,""quoted""\nnext\rline"`;
+    const all = [
+      order('excluded', { orderNumber: 'DO-NOT-EXPORT' }),
+      order('selected', {
+        createdAt: '2026-01-15T12:00:00Z',
+        customer: { name: value, email: value },
+        payment: { totalCents: 123456 },
+        listItemCount: 3,
+        shipments: [{ carrier: 'UPS', trackingNumber: value }],
+      }),
+      order('fallback', {
+        createdAt: '2026-01-15T12:00:00Z',
+        customer: { name: '', email: value },
+      }),
+    ];
+    const csv = ordersToCsv(
+      ordersForExport(all, ['fallback', 'selected', 'missing']),
+      cents => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    );
+    expect(await exportCsvFile('orders', csv, 'Export orders')).toBe(true);
+    expect(written.content).toBe(
+      '\uFEFFOrder #,Customer,Email,Date,Status,Payment,Fulfillment,Items,Total,Carrier,Tracking\r\n' +
+      `#selected,${encoded},${encoded},1/15/2026,pending,paid,unfulfilled,3,"$1,234.56",UPS,${encoded}\r\n` +
+      `#fallback,${encoded},${encoded},1/15/2026,pending,paid,unfulfilled,1,$12.50,,\r\n`,
+    );
+    expect(written.name).toMatch(/^orders-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(written.shared).toEqual({
+      uri: `file:///cache/${written.name}`,
+      opts: { mimeType: 'text/csv', dialogTitle: 'Export orders' },
+    });
+  });
+
   it('exports only the selected orders when there is a selection', () => {
     const all = [order('1'), order('2'), order('3')];
     expect(ordersForExport(all, []).map(o => o.id)).toEqual(['1', '2', '3']);

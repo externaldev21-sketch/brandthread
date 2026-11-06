@@ -7,6 +7,26 @@ import React from 'react';
 vi.mock('@/components/first-run-tips/FirstRunTip', () => ({ FirstRunTip: () => null }));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { File } from 'expo-file-system';
+import { shareAsync } from 'expo-sharing';
+import { openPullDownMenu } from '@/lib/contextMenu';
+
+vi.mock('expo-sharing', () => ({
+  isAvailableAsync: async () => true,
+  shareAsync: vi.fn(async (_uri: string, _options?: unknown) => {}),
+}));
+vi.mock('@/lib/contextMenu', () => ({ openPullDownMenu: vi.fn() }));
+// These cases exercise API-backed state, not persisted snapshots. Keep one
+// export's successful list from changing a later test's cold-loading state.
+vi.mock('@/lib/sellerOrdersCache', () => ({
+  readSellerOrdersCache: async () => undefined,
+  saveSellerOrdersCache: vi.fn(),
+}));
+vi.mock('@/lib/tabDataCache', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/tabDataCache')>(),
+  getCachedTabData: () => undefined,
+  setCachedTabData: vi.fn(),
+}));
 
 function nativeComponent(name: string) {
     function MockNativeComponent(props: Record<string, unknown>) {
@@ -251,13 +271,89 @@ describe('seller Orders screen states', () => {
     mockPreviewMode = false;
   });
 
+  it.each(['=', '+', '-', '@', '\t', '\r'])('exports only selected orders as safe CSV through the bulk bar with prefix %j', async prefix => {
+    vi.mocked(shareAsync).mockClear();
+    mockOrdersList = async () => [
+      apiOrderRow({ id: 'excluded', orderNumber: 'DO-NOT-EXPORT', customerName: 'Unselected buyer' }),
+      apiOrderRow({
+        id: 'selected', orderNumber: 'BT-SELECTED',
+        customerName: `${prefix}Buyer, "name"\nnext\rline`,
+        customerEmail: `${prefix}email,"quoted"\nnext\rline`,
+        trackingNumber: `${prefix}tracking,"quoted"\nnext\rline`,
+        carrier: 'UPS', totalCents: 1250,
+        createdAt: '2026-01-15T12:00:00Z',
+      }),
+    ];
+    let renderer!: ReactTestRenderer;
+    try {
+      await act(async () => { renderer = create(renderOrdersScreen()); });
+      await flush();
+      const selectedRow = renderer.root.findAll(node =>
+        typeof node.type === 'string' &&
+        node.props.accessibilityLabel?.startsWith('Order BT-SELECTED,') &&
+        typeof node.props.onLongPress === 'function',
+      )[0];
+      expect(selectedRow).toBeDefined();
+      await act(async () => { selectedRow.props.onLongPress(); });
+      const exportButton = renderer.root.findAll(node =>
+        typeof node.type === 'string' && node.props.accessibilityLabel === 'Export selected orders',
+      )[0];
+      expect(exportButton).toBeDefined();
+      await act(async () => { await exportButton.props.onPress(); });
+
+      expect(shareAsync).toHaveBeenCalledTimes(1);
+      const [uri, options] = vi.mocked(shareAsync).mock.calls[0];
+      expect(uri).toMatch(/\/orders-\d{4}-\d{2}-\d{2}\.csv$/);
+      expect(options).toEqual({ mimeType: 'text/csv', dialogTitle: 'Export orders' });
+      expect(await new File(uri).text()).toBe(
+        '\uFEFFOrder #,Customer,Email,Date,Status,Payment,Fulfillment,Items,Total,Carrier,Tracking\r\n' +
+        `BT-SELECTED,"'${prefix}Buyer, ""name""\nnext\rline","'${prefix}email,""quoted""\nnext\rline",` +
+        `1/15/2026,new,pending,unfulfilled,2,$12.50,UPS,"'${prefix}tracking,""quoted""\nnext\rline"\r\n`,
+      );
+    } finally {
+      if (renderer) await act(async () => { renderer.unmount(); });
+    }
+  });
+
+  it('exports every order from the header menu when nothing is selected', async () => {
+    vi.mocked(shareAsync).mockClear();
+    vi.mocked(openPullDownMenu).mockClear();
+    mockOrdersList = async () => [
+      apiOrderRow({ id: 'one', orderNumber: 'BT-ONE', createdAt: '2026-01-15T12:00:00Z' }),
+      apiOrderRow({ id: 'two', orderNumber: 'BT-TWO', createdAt: '2026-01-15T12:00:00Z' }),
+    ];
+    let renderer!: ReactTestRenderer;
+    try {
+      await act(async () => { renderer = create(renderOrdersScreen()); });
+      await flush();
+      const more = renderer.root.findAll(node =>
+        typeof node.type === 'string' && node.props.accessibilityLabel === 'More order actions',
+      )[0];
+      await act(async () => { more.props.onPress(); });
+      const options = vi.mocked(openPullDownMenu).mock.calls.at(-1)![1];
+      const exportAction = options.find(option => option.label === 'Export CSV');
+      expect(exportAction).toBeDefined();
+      await act(async () => { await exportAction!.onPress!(); });
+      expect(shareAsync).toHaveBeenCalledTimes(1);
+      const [uri] = vi.mocked(shareAsync).mock.calls[0];
+      expect(await new File(uri).text()).toBe(
+        '\uFEFFOrder #,Customer,Email,Date,Status,Payment,Fulfillment,Items,Total,Carrier,Tracking\r\n' +
+        'BT-ONE,Buyer Name,buyer@example.com,1/15/2026,new,pending,unfulfilled,2,$49.99,,\r\n' +
+        'BT-TWO,Buyer Name,buyer@example.com,1/15/2026,new,pending,unfulfilled,2,$49.99,,\r\n',
+      );
+    } finally {
+      if (renderer) await act(async () => { renderer.unmount(); });
+    }
+  });
+
   it('shows skeleton rows while the initial request is in flight', async () => {
     let resolveList!: (rows: any[]) => void;
     mockOrdersList = () => new Promise(resolve => { resolveList = resolve; });
 
     let renderer!: ReactTestRenderer;
-    act(() => {
+    await act(async () => {
       renderer = create(renderOrdersScreen());
+      await flush();
     });
 
     const skeletons = renderer.root.findAll((node: any) => node.type === 'SkeletonBlock');
