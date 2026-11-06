@@ -6,7 +6,8 @@
 export type CsvCell = string | number | null | undefined;
 
 export function escapeCsvCell(value: CsvCell): string {
-  const s = value == null ? '' : String(value);
+  let s = value == null ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

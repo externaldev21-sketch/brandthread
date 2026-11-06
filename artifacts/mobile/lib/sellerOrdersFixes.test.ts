@@ -37,6 +37,11 @@ describe('CSV export (item 30)', () => {
   it('names the file by date', () => {
     expect(csvFilename('orders', new Date(2026, 9, 7))).toBe('orders-2026-10-07.csv');
   });
+  it.each(['=1+1', '+SUM(A1)', '-2+3', '@SUM(A1)', '\t=1', '\r=1'])('neutralizes spreadsheet formulas before CSV quoting: %j', value => {
+    const escaped = escapeCsvCell(value);
+    const decoded = escaped.startsWith('"') ? escaped.slice(1, -1).replace(/""/g, '"') : escaped;
+    expect(decoded).toBe(`'${value}`);
+  });
   it('writes a real .csv file and opens the share sheet with it', async () => {
     const ok = await exportCsvFile('orders', 'A\r\n1\r\n', 'Export orders');
     expect(ok).toBe(true);

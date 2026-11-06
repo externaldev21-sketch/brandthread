@@ -14,6 +14,7 @@ import { mapSecurityError } from '@/lib/accountSecurityErrors';
 import { FONT } from '@/lib/theme';
 import { RADII } from '@/constants/radii';
 import { SPACING } from '@/constants/spacing';
+import { showAlert } from '@/lib/actionSheet';
 
 export default function BackupCodes() {
   const colors = useColors();
@@ -37,6 +38,18 @@ export default function BackupCodes() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function handleGenerate() {
+    if (!user || busy) return;
+    if (codes?.length || user.backupCodeEnabled) {
+      showAlert('Generate new codes?', 'Your current backup codes will stop working.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Generate new codes', style: 'destructive', onPress: () => { void generate(); } },
+      ]);
+      return;
+    }
+    void generate();
   }
 
   return (
@@ -89,7 +102,7 @@ export default function BackupCodes() {
           testID="generate-backup-codes"
           label={codes ? 'Generate new codes' : 'Generate backup codes'}
           variant={codes ? 'tertiary' : 'primary'}
-          onPress={generate}
+          onPress={handleGenerate}
           loading={busy}
           fullWidth
           style={{ marginTop: SPACING.md }}

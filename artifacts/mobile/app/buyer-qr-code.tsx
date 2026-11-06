@@ -47,11 +47,10 @@ export default function BuyerQRCode() {
   // local profile, then the account's Clerk username, then — only in the
   // signed-out dev preview, where the header reads @ava — the preview buyer.
   const preview = previewBuyerIdentity() ?? (isBuyerDevPreview() && !user?.id ? PREVIEW_BUYER_IDENTITY : null);
-  const clerkName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
   const username = profile?.username || user?.username || preview?.username || '';
-  const displayName = profile?.name || clerkName || preview?.name || '';
   const canonicalUrl = buildCanonicalProfileUrl(username);
   const handle = canonicalUrl ? `@${username.replace(/^@/, '')}` : null;
+  const displayName = profile?.name || handle || '';
   // Legacy alias — used by existing Share call below; keep for compatibility.
   const qrValue = canonicalUrl ?? BRANDTHREAD_ORIGIN;
 
@@ -86,10 +85,9 @@ export default function BuyerQRCode() {
                 <QRCode
                   value={canonicalUrl}
                   size={200}
-                  backgroundColor="transparent"
-                  color={ON_DARK}
-                  enableLinearGradient
-                  linearGradient={[...GRAD_PRIMARY]}
+                  backgroundColor="#ffffff"
+                  color="#000000"
+                  quietZone={16}
                 />
               </View>
             </View>
@@ -129,7 +127,7 @@ export default function BuyerQRCode() {
         >
           <LinearGradient colors={GRAD_PRIMARY} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.shareBtn}>
             <Icon name="share-2" size={18} color={theme.onAccent} />
-            <Text style={[s.shareBtnText, { color: theme.onAccent }, getOnAccentTextStyle(theme)]}>Share QR code</Text>
+            <Text style={[s.shareBtnText, { color: theme.onAccent }, getOnAccentTextStyle(theme)]}>Share profile link</Text>
           </LinearGradient>
         </TouchableOpacity>
 
@@ -169,7 +167,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>['theme']) => StyleShee
   cardBrand: { fontFamily: FONT.bold, fontSize: FS.md, color: ON_DARK },
 
   qrWrap: { alignItems: 'center', paddingVertical: SP.xl },
-  qrBg: { padding: 20, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: RADIUS.lg, borderWidth: 1, borderColor: theme.accent },
+  qrBg: { padding: 20, backgroundColor: '#ffffff', borderRadius: RADIUS.lg, borderWidth: 1, borderColor: theme.accent },
 
   handleRow: { alignItems: 'center', marginBottom: SP.md },
   handleBadge: { paddingHorizontal: SP.lg, paddingVertical: SP.sm, borderRadius: RADIUS.pill },

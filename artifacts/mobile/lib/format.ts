@@ -48,8 +48,10 @@ export function fmtCurrencyInt(dollars: number): string {
  * Convert cents to a formatted dollar string.
  * @example fmtCents(1250) → "$12.50"
  */
-export function fmtCents(cents: number): string {
-  if (!Number.isSafeInteger(cents)) throw new Error('Money amount must be a safe integer number of cents.');
+export function fmtCents(cents?: number | null): string {
+  if (typeof cents !== 'number' || !Number.isFinite(cents)) return '—';
+  cents = Math.round(cents);
+  if (!Number.isSafeInteger(cents)) return '—';
   const sign = cents < 0 ? '-' : '';
   const absolute = Math.abs(cents);
   const whole = Math.floor(absolute / 100).toLocaleString('en-US');

@@ -33,7 +33,7 @@ export function formatCentsCompact(cents: number): string {
   const sign = cents < 0 ? '-' : '';
   const dollars = Math.abs(cents) / 100;
   if (dollars < 1000) return formatMoney(cents);
-  return `${sign}$${scaleWithSuffix(dollars)}`;
+  return `${sign}$${scaleWithSuffix(dollars).replace(/\.0(?=[KMB]$)/, '')}`;
 }
 
 /**

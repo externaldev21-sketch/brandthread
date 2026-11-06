@@ -297,14 +297,14 @@ describe("giveaway prize claims", () => {
     await notifyWinners({ ...g1, prizeText }, [winner.id]);
     const punctuation = /[.!?]$/.test(prizeText) ? "" : ".";
     expect(vi.mocked(sendBrandthreadEmail).mock.calls.at(-1)?.[0]).toMatchObject({
-      subject: `You won a giveaway from ${S}`,
+      subject: `You won ${S}'s giveaway`,
       html: expect.stringContaining(`${prizeText}${punctuation} Claim your prize`),
     });
   });
   it("emails the selected winner with the claim deadline and prize link", async () => {
     await vi.waitFor(() => expect(sendBrandthreadEmail).toHaveBeenCalledWith(expect.objectContaining({
       to: `${g1Winner}@test.local`,
-      subject: `You won a giveaway from ${S}`,
+      subject: `You won ${S}'s giveaway`,
       html: expect.stringContaining("Claim your prize and add your shipping address by"),
     })));
   });

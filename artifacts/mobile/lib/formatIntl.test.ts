@@ -12,6 +12,16 @@ import {
 } from './format';
 
 describe('formatMoney (minor units)', () => {
+  it('rounds fractional cents without throwing', () => {
+    expect(fmtCents(1250.6)).toBe('$12.51');
+    expect(fmtCents(-1250.6)).toBe('-$12.51');
+    expect(fmtCents(-0.1)).toBe('$0.00');
+  });
+
+  it.each([null, undefined, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1])('renders a placeholder for invalid cents: %s', value => {
+    expect(fmtCents(value)).toBe('—');
+  });
+
   it('matches the existing en-US output', () => {
     for (const cents of [0, 5, 1250, 123456, -995]) {
       expect(formatMoney(cents, 'USD', 'en-US')).toBe(fmtCents(cents));

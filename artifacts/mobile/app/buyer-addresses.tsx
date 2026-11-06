@@ -181,7 +181,7 @@ export default function BuyerAddressesScreen() {
     setCity('');
     setState('');
     setPostalCode('');
-    setCountry('US');
+    setCountry(localeCountry?.value || 'US');
     setPhone('');
     setIsDefault(addresses.length === 0);
   };

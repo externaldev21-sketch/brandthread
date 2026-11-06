@@ -12,7 +12,7 @@ describe('formatCentsCompact', () => {
   it('compacts thousands and millions instead of truncating', () => {
     expect(formatCentsCompact(1_240_000)).toBe('$12.4K'); // $12,400.00
     expect(formatCentsCompact(120_000_000)).toBe('$1.2M'); // $1,200,000.00
-    expect(formatCentsCompact(1_000_000_000_00)).toBe('$1.0B');
+    expect(formatCentsCompact(1_000_000_000_00)).toBe('$1B');
   });
 
   it('drops the decimal once the compact value reaches 3 digits, to stay short', () => {

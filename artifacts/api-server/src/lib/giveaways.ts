@@ -669,7 +669,7 @@ export async function notifyWinners(g: GiveawayRow, winnerRowIds: string[]) {
       try {
         const safe = body.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
         await sendBrandthreadEmail({
-          to: w.email, subject: `You won a giveaway from ${sellerName}`,
+          to: w.email, subject: `You won ${sellerName}'s giveaway`,
           html: renderBrandthreadEmail({
             preheader: "Claim your prize before the deadline.", title: "You won a giveaway",
             bodyHtml: `<p>${safe}</p>`, cta: { label: "Claim prize", url: `${SHARE_BASE_URL}${encodeURIComponent(g.shareCode)}` },
