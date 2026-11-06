@@ -125,10 +125,10 @@ describe('item 111: invite code failure', () => {
   it('shows a retry instead of a "------" placeholder and disables share', () => {
     const src = read('app/buyer-invite.tsx');
     expect(src).not.toContain("'------'");
-    expect(src).toContain("Couldn't load your invite code");
-    expect(src).toContain('disabled={!invite}');
-    expect(src).toMatch(/if \(!invite\) \{ showToast\(/);
-    expect(src).toContain("Couldn't load your invite stats");
+    // Check the recovery action and share guard, not the editable error copy.
+    expect(src).toMatch(/\{invite \?[\s\S]*?: <PressableScale[^>]*onPress=\{\(\) => \{ void load\(\); \}\}/);
+    expect(src).toMatch(/<PrimaryButton\b[^>]*onPress=\{shareInvite\}[^>]*disabled=\{!invite\}/);
+    expect(src).toMatch(/async function shareInvite\(\) \{\s*if \(!invite\) \{ showToast\([^;]*\); return; \}\s*try \{\s*await Share\.share\(/);
   });
 });
 
