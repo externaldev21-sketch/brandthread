@@ -12,12 +12,15 @@
  * inviter's 500 loyalty points on join are unchanged.
  */
 import { Router } from "express";
+import crypto from "node:crypto";
 import { db, users, referrals } from "@workspace/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
-import { rateLimit } from "../middlewares/rateLimit";
+import { rateLimit, consumeRateLimitBucket } from "../middlewares/rateLimit";
 import { applyReferralCode } from "../lib/referrals/rewards";
 import { notifyReferralJoined } from "../lib/activityEvents";
+import { optionalViewerId } from "../lib/safety";
+import { personProfileIds } from "../lib/accountProfiles";
 import {
   REFERRAL_INVITEE_REWARD_CENTS,
   REFERRAL_INVITER_REWARD_CENTS,
@@ -54,14 +57,31 @@ router.get("/invite/:code", rateLimit("public-read"), async (req, res) => {
     res.status(404).json({ valid: false });
     return;
   }
-  const updated = await db
-    .update(users)
-    .set({ inviteLinkClicks: sql`${users.inviteLinkClicks} + 1`, inviteLastClickedAt: new Date() })
-    .where(eq(users.inviteCode, code))
-    .returning({ clerkId: users.clerkId });
-  if (updated.length === 0) {
+  const [inviter] = await db.select({ clerkId: users.clerkId }).from(users)
+    .where(eq(users.inviteCode, code)).limit(1);
+  if (!inviter) {
     res.status(404).json({ valid: false });
     return;
+  }
+  const agent = req.get("user-agent") ?? "";
+  const bot = !agent || /bot|spider|crawl|preview|facebookexternalhit|whatsapp|telegram|slack|discord|curl|wget|python|headless|^node$|undici/i.test(agent);
+  const viewer = optionalViewerId(req);
+  const ownVisit = viewer ? (await personProfileIds(viewer)).includes(inviter.clerkId) : false;
+  if (!bot && !ownVisit) {
+    const day = new Date().toISOString().slice(0, 10);
+    const visitor = crypto.createHash("sha256")
+      .update(`${req.ip || req.socket.remoteAddress || "unknown"}\0${agent}`).digest("hex");
+    try {
+      const claim = await consumeRateLimitBucket(`invite-click:${code}:${day}:${visitor}`, {
+        id: "public-read", windowMs: 86_400_000, limit: 1, message: "",
+      });
+      if (claim.count === 1) await db.update(users)
+        .set({ inviteLinkClicks: sql`${users.inviteLinkClicks} + 1`, inviteLastClickedAt: new Date() })
+        .where(eq(users.clerkId, inviter.clerkId));
+    } catch (err) {
+      // Analytics failure must never make a valid invite unusable.
+      req.log?.warn({ err }, "Invite click tracking failed");
+    }
   }
   res.set("Cache-Control", "no-store");
   res.json({ valid: true, code, terms: rewardTerms });

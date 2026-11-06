@@ -58,6 +58,7 @@
 - [Underage erasure operations](underage-erasure-operations.md) — monitor independently of retry locks, preserve pending age, and alert only with aggregates and synthetic errors.
 - [Contextual push permission](contextual-push-permission.md) — never request native push at launch/onboarding; ask once per user only after a real follow/save/order/inbound-message event.
 - [Referral reward boundary](referral-reward-boundary.md) — referral attribution rewards 500 points when the invitee joins; attribution and reward must commit atomically and remain retry-safe.
+- [Referral click measurement](referral-click-measurement.md) — code/IP/browser/UTC-day estimates exclude bots and authenticated owners; not fraud-proof attribution.
 - [Daily reward attestation](daily-reward-attestation.md) — daily Thread Cash requires native provider proof; timed pings and install IDs alone are not bot or permanent-device proof.
 - [Buyer cancellation boundary](buyer-cancellation-boundary.md) — the 60-minute buyer cancellation is a locked terminal transition that must beat fulfillment, refund idempotently, and restore reserved stock once.
 - [Moving-parcel refunds](delivery-transit-claim-policy.md) — not-received claims allow one five-day extension for moving parcels; delivery after refund requires review, not automatic recovery.
@@ -139,5 +140,8 @@
 - [Password reset resend contract](password-reset-resend.md) — delayed emails remain usable after resends; success retires all codes, without multiplying guessing allowances.
 - [Sign-in alert boundary](sign-in-alert-boundary.md) — one device-aware sender; preserve either historical opt-out and synchronize both settings APIs.
 - [Marketing notification boundary](marketing-notification-boundary.md) — seller engagement needs promotional consent and an email opt-out; setup advice must never use sales alerts.
-- [Adult-only giveaways](giveaway-eligibility.md) — teen accounts can use the app, but seller-authored rules cannot relax adult-only giveaway eligibility.
+- [Giveaway safeguards](giveaway-eligibility.md) — adult-only entries, protected prize claims, and separate public sponsor/private winner addresses.
+- [Public identity policy](public-identity-policy.md) — server-owned brand approvals apply to exact accounts/names/surfaces; preserve existing identities and block impersonation.
 - [Mystery-box disclosure](mystery-box-disclosure.md) — odds are mandatory buyer information; sellers control reveal timing, not probability disclosure.
+- [Gift card expiry policy](gift-card-expiry-policy.md) — purchased cards default to no expiry; legacy issued dates require separate review before remediation.
+- [Original-credit refund safety](original-credit-refund-safety.md) — restore original tender; preserve payout identity across ambiguous failures rather than expiring claims.

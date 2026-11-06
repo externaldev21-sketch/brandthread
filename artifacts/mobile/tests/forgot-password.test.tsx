@@ -55,6 +55,16 @@ afterEach(() => {
 });
 
 describe('Forgot password resend', () => {
+  it('allows sending immediately to a corrected email after going back', async () => {
+    await send();
+    expect(resend().props.disabled).toBe(true);
+    act(() => { input('Go back').props.onPress(); });
+    act(() => { input('Email').props.onChangeText('corrected@example.test'); });
+    await act(async () => { await button('Send reset code').props.onPress(); });
+    expect(api.requestPasswordReset).toHaveBeenCalledTimes(2);
+    expect(api.requestPasswordReset.mock.calls[1][0]).toContain('corrected@example.test');
+    expect(resend().props.accessibilityLabel).toBe('Resend in 0:30');
+  });
   it('counts down for 30 seconds, blocks early resends, and explains that older codes work', async () => {
     await send();
     expect(resend().props.disabled).toBe(true);
@@ -79,7 +89,17 @@ describe('Forgot password resend', () => {
       input('New password').props.onChangeText('a-new-password');
     });
     await act(async () => { await button('Reset password').props.onPress(); });
-    expect(text()).toContain('That code has expired. Tap Resend to get a new one.');
+    expect(text()).toContain(code === 'TOO_MANY_ATTEMPTS' ? 'Too many tries. Tap Resend to get a new code.' : 'That code has expired. Tap Resend to get a new one.');
+  });
+  it('explains that a successful reset signs out other devices', async () => {
+    await send();
+    api.confirmPasswordReset.mockResolvedValue({ ok: true });
+    act(() => {
+      input('Reset code').props.onChangeText('123456');
+      input('New password').props.onChangeText('a-new-password');
+    });
+    await act(async () => { await button('Reset password').props.onPress(); });
+    expect(text()).toContain("For your security, you've been signed out on your other devices.");
   });
 
   it('does not start a cooldown when sending fails', async () => {

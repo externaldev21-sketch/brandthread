@@ -10,6 +10,8 @@ export const BUYER_CANCELLABLE_STATUSES: OrderStatus[] = ['new', 'processing', '
  */
 export function canBuyerCancel(status: OrderStatus, createdAt: string, nowMs = Date.now(), deadline?: string | null): boolean {
   if (!BUYER_CANCELLABLE_STATUSES.includes(status)) return false;
+  // An explicit null from the server means until shipment, with no time cap.
+  if (deadline === null) return Number.isFinite(new Date(createdAt).getTime());
   const deadlineMs = deadline ? new Date(deadline).getTime() : NaN;
   if (Number.isFinite(deadlineMs)) return nowMs <= deadlineMs;
   return nowMs - new Date(createdAt).getTime() <= BUYER_CANCELLATION_WINDOW_MS;

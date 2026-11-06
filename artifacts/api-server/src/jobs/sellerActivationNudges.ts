@@ -11,6 +11,7 @@ import { marketingEmailEnabled, marketingMailingAddress, marketingUnsubscribeUrl
 import { and, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { db, users } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { canReceiveReminder } from "../lib/reminderRecipient";
 import { sendBrandthreadEmail } from "../lib/brandthreadEmail";
 import { publishNotification } from "../routes/notifications-feed";
 import { claimLifecycleMessage, markLifecycleDelivered } from "../lib/sellerLifecycle/claims";
@@ -38,11 +39,13 @@ export async function runSellerActivationNudges(now = new Date()): Promise<{ sen
       or(eq(users.accountType, "seller"), eq(users.accountType, "both"), sql`${users.brandName} IS NOT NULL`),
       isNull(users.deletedAt),
       isNull(users.suspendedAt),
+      isNull(users.deletionRequestedAt),
       lte(users.createdAt, new Date(now.getTime() - 2 * 60 * 60 * 1000)),
       gte(users.createdAt, new Date(now.getTime() - 30 * DAY_MS)),
     )).limit(BATCH);
 
     for (const seller of candidates) {
+      if (!await canReceiveReminder(seller.clerkId)) continue;
       const decision = decideNudge({
         createdAt: seller.createdAt,
         onboardingComplete: seller.onboardingComplete,

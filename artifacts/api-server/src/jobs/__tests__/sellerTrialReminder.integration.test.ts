@@ -6,9 +6,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import crypto from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
-import { db, sellerSubscriptionEntitlements, sellerTrialReminderEvents, users } from "@workspace/db";
+import { db, notificationsFeed, products, orders, sellerSubscriptionEntitlements, sellerTrialReminderEvents, users } from "@workspace/db";
 
-const sent = vi.hoisted(() => ({ emails: [] as any[], pushes: [] as any[] }));
+const sent = vi.hoisted(() => ({
+  emails: [] as any[], pushes: [] as any[], emailDelivered: true, pushDelivered: false,
+}));
 const stripeRetrieve = vi.hoisted(() => vi.fn(async (id: string) => ({
   items: { data: [{ price: {
     unit_amount: id.includes("both") ? 43123 : id.includes("buyer") ? 27999 : 4900, currency: "usd",
@@ -17,11 +19,11 @@ const stripeRetrieve = vi.hoisted(() => vi.fn(async (id: string) => ({
 })));
 vi.mock("../../lib/stripe", () => ({ requireStripe: () => ({ subscriptions: { retrieve: stripeRetrieve } }) }));
 vi.mock("../../lib/brandthreadEmail", () => ({
-  sendTrialReminderEmail: async (options: any) => { sent.emails.push(options); return true; },
+  sendTrialReminderEmail: async (options: any) => { sent.emails.push(options); return sent.emailDelivered; },
 }));
 vi.mock("../../lib/push", () => ({
   // No registered device: the email alone delivers the reminder.
-  sendPushToUser: async (userId: string, message: any) => { sent.pushes.push({ userId, message }); return false; },
+  sendPushToUser: async (userId: string, message: any) => { sent.pushes.push({ userId, message }); return sent.pushDelivered; },
   stableNotificationId: (...parts: string[]) => parts.join(":"),
 }));
 
@@ -33,7 +35,10 @@ const both = `remind-both-${suffix}`;
 const google = `remind-google-${suffix}`;
 const retry = `remind-retry-${suffix}`;
 const buyer = `remind-buyer-${suffix}`;
-const everyone = [web, apple, cancelled, both, google, retry, buyer];
+const daily = `remind-daily-${suffix}`;
+const optedOut = `remind-optout-${suffix}`;
+const noEmail = `remind-noemail-${suffix}`;
+const everyone = [web, apple, cancelled, both, google, retry, buyer, daily, optedOut, noEmail];
 const DAY = 86_400_000;
 const end = new Date("2026-11-01T02:00:00Z");
 // Day 5 of a 7-day trial.
@@ -69,12 +74,34 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db.delete(products).where(inArray(products.ownerId, everyone));
+  await db.delete(orders).where(inArray(orders.ownerId, everyone));
+  await db.delete(notificationsFeed).where(inArray(notificationsFeed.userId, everyone));
   await db.delete(sellerTrialReminderEvents).where(inArray(sellerTrialReminderEvents.sellerId, everyone));
   await db.delete(sellerSubscriptionEntitlements).where(inArray(sellerSubscriptionEntitlements.clerkUserId, everyone));
   await db.delete(users).where(inArray(users.clerkId, everyone));
 });
 
 describe("runSellerTrialReminder", () => {
+  it("counts only live products and kept paid orders in the usage copy", async () => {
+    await db.insert(products).values([
+      { ownerId: web, name: "Kept product" },
+      { ownerId: web, name: "Deleted product", deletedAt: new Date() },
+    ]);
+    await db.insert(orders).values([
+      { ownerId: web, orderNumber: `trial-kept-${suffix}`, paidAt: start, status: "delivered", totalCents: 1000, subtotalCents: 1000 },
+      { ownerId: web, orderNumber: `trial-unpaid-${suffix}`, status: "pending", totalCents: 1000, subtotalCents: 1000 },
+      { ownerId: web, orderNumber: `trial-cancelled-${suffix}`, paidAt: start, status: "cancelled", totalCents: 1000, subtotalCents: 1000 },
+      { ownerId: web, orderNumber: `trial-refunded-${suffix}`, paidAt: start, status: "delivered", totalCents: 1000, subtotalCents: 1000, refundedCents: 1000 },
+    ]);
+    const { runSellerTrialReminder } = await import("../sellerTrialReminder");
+    await runSellerTrialReminder(now);
+    const body = sent.pushes.find((p) => p.userId === web).message.body;
+    expect(body).toContain("1 product");
+    expect(body).toContain("1 order");
+    expect(body).not.toContain("2 products");
+    expect(body).not.toContain("4 orders");
+  });
   it("emails (and pushes) Stripe and App Store trials on day 5 with a link to cancel, once", async () => {
     const { runSellerTrialReminder } = await import("../sellerTrialReminder");
     await runSellerTrialReminder(now);
@@ -130,5 +157,40 @@ describe("runSellerTrialReminder", () => {
     expect(sent.emails.find((email) => email.to === `${retry}@remind.invalid`).billing).toEqual({
       source: "stripe", amount: "$49", period: "month",
     });
+  });
+  it("pushes daily-digest reminders and retries when neither channel delivers", async () => {
+    await db.update(users).set({
+      notificationDigest: "daily", subscriptionStatus: "trialing", subscriptionPlanId: "growth",
+      subscriptionId: `sub_${daily}`, subscriptionTrialStartedAt: start, subscriptionTrialEndsAt: end,
+      subscriptionCancelAtPeriodEnd: false,
+    }).where(eq(users.clerkId, daily));
+    sent.emailDelivered = false;
+    const { runSellerTrialReminder } = await import("../sellerTrialReminder");
+    await runSellerTrialReminder(now);
+    let [event] = await db.select().from(sellerTrialReminderEvents).where(eq(sellerTrialReminderEvents.sellerId, daily));
+    expect(sent.pushes.some((p) => p.userId === daily)).toBe(true);
+    expect(event).toMatchObject({ status: "pending", sentAt: null });
+    expect(event.lastError).toContain("not delivered by push or email");
+    sent.pushDelivered = true;
+    await runSellerTrialReminder(new Date(now.getTime() + 6 * 60_000));
+    [event] = await db.select().from(sellerTrialReminderEvents).where(eq(sellerTrialReminderEvents.sellerId, daily));
+    expect(event.status).toBe("sent");
+    sent.emailDelivered = true;
+    sent.pushDelivered = false;
+  });
+  it("does not count a feed row as delivery when email is absent, and respects the switch", async () => {
+    for (const id of [noEmail, optedOut]) {
+      await db.update(users).set({
+        email: id === noEmail ? "" : `${id}@remind.invalid`, notificationDigest: "daily",
+        subscriptionStatus: "trialing", subscriptionId: `sub_${id}`, subscriptionTrialStartedAt: start,
+        subscriptionTrialEndsAt: end, subscriptionCancelAtPeriodEnd: false,
+        notificationPreferences: id === optedOut ? { subscription_trial: false } : {},
+      }).where(eq(users.clerkId, id));
+    }
+    const { runSellerTrialReminder } = await import("../sellerTrialReminder");
+    await runSellerTrialReminder(now);
+    const [event] = await db.select().from(sellerTrialReminderEvents).where(eq(sellerTrialReminderEvents.sellerId, noEmail));
+    expect(event).toMatchObject({ status: "pending", sentAt: null });
+    expect(sent.pushes.some((p) => p.userId === optedOut)).toBe(false);
   });
 });

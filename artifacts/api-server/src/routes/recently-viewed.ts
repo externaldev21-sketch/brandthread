@@ -88,7 +88,7 @@ router.get("/", async (req, res) => {
     const current = minPriceByProduct.get(v.productId);
     if (current === undefined || v.priceCents < current) minPriceByProduct.set(v.productId, v.priceCents);
   }
-  const brandByOwner = new Map(sellerRows.map((s) => [s.clerkId, s.brandName ?? s.displayName ?? "Brand"]));
+  const brandByOwner = new Map(sellerRows.map((s) => [s.clerkId, s.brandName || s.displayName || "Brand"]));
 
   return res.json(rows.map((r) => {
     const images = Array.isArray(r.images) ? r.images.filter((i): i is string => typeof i === "string") : [];

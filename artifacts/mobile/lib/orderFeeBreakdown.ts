@@ -79,7 +79,11 @@ function platformFeeLabel(c: OrderFeeColumns, schedule: FeeSchedule | null, esti
   const fee = c.platformFeeCents;
   if (fee <= 0) return 'Platform fee';
   const promo = Math.max(0, c.discountCents - c.threadCashAppliedCents);
-  const bases = [Math.max(0, c.subtotalCents - promo), c.subtotalCents].filter((b) => b > 0);
+  const bases = [
+    Math.max(0, c.subtotalCents - promo) + c.shippingCents,
+    c.subtotalCents + c.shippingCents,
+    Math.max(0, c.subtotalCents - promo), c.subtotalCents,
+  ].filter((b) => b > 0);
   for (const base of bases) {
     const bps = Math.round((fee * 10_000) / base);
     if (bps > 0 && bps % 5 === 0 && Math.min(bpsOfCents(base, bps), c.totalCents) === fee) {

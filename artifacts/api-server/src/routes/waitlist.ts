@@ -12,7 +12,7 @@
  */
 import { Router } from "express";
 import { db, waitlistEntries, products, productVariants } from "@workspace/db";
-import { eq, and, isNull, sql } from "drizzle-orm";
+import { eq, and, isNull, or, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { productThumbnail } from "../lib/activityEvents";
 import { cappedUnknown, looseBody, validateBody } from "../middlewares/bodySchemas";
@@ -43,21 +43,32 @@ router.post("/join", validateBody(waitlistBody), async (req, res) => {
   const [product] = await db
     .select({ ownerId: products.ownerId, name: products.name })
     .from(products)
-    .where(eq(products.id, productId))
+    .where(and(eq(products.id, productId), eq(products.status, "active"), isNull(products.deletedAt)))
     .limit(1);
   if (!product) { res.status(404).json({ error: "Product not found" }); return; }
+  const blocked = await db.execute(sql`SELECT 1 FROM blocks
+    WHERE (blocker_id = ${product.ownerId} AND blocked_id = ${userId})
+       OR (blocker_id = ${userId} AND blocked_id = ${product.ownerId}) LIMIT 1`);
+  if (blocked.rows.length) { res.status(404).json({ error: "Product not found" }); return; }
 
   // Resolve variant label if variantId provided
   let variantLabel = "";
   if (variantId) {
     const [v] = await db
-      .select({ size: productVariants.size, color: productVariants.color })
+      .select({ size: productVariants.size, color: productVariants.color, stock: productVariants.stock })
       .from(productVariants)
       .where(and(eq(productVariants.id, variantId), eq(productVariants.productId, productId)))
       .limit(1);
     // A variant of another product would file this buyer on the wrong waitlist.
     if (!v) { res.status(404).json({ error: "Variant not found" }); return; }
+    if (v.stock > 0) { res.status(400).json({ error: "This variant is in stock.", code: "VARIANT_IN_STOCK" }); return; }
     variantLabel = [v.size, v.color].filter(Boolean).join(" / ");
+  } else {
+    const variants = await db.select({ stock: productVariants.stock }).from(productVariants)
+      .where(eq(productVariants.productId, productId));
+    if (!variants.length || variants.some(v => v.stock > 0)) {
+      res.status(400).json({ error: "Choose an out-of-stock variant.", code: "VARIANT_IN_STOCK" }); return;
+    }
   }
 
   // Upsert — ignore conflict. The unique key is (product, variant, user) and
@@ -103,7 +114,7 @@ router.delete("/leave", validateBody(waitlistBody), async (req, res) => {
       and(
         eq(waitlistEntries.userId, userId),
         eq(waitlistEntries.productId, productId),
-        eq(waitlistEntries.variantId, variantId),
+        or(eq(waitlistEntries.variantId, variantId), isNull(waitlistEntries.variantId)),
       ),
     );
   } else {

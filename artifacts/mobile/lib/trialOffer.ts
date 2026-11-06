@@ -16,6 +16,15 @@ export function freeTrialDays(intro: IntroPrice): number | null {
   return perUnit * units;
 }
 
+/** Preserve the store's calendar units rather than approximating months or years. */
+export function freeTrialLabel(intro: IntroPrice): string | null {
+  if (!intro || (intro.price ?? 0) > 0) return null;
+  const unit = String(intro.periodUnit ?? '').toUpperCase();
+  const units = intro.periodNumberOfUnits ?? 0;
+  if (!DAYS_PER_UNIT[unit] || !Number.isInteger(units) || units <= 0) return null;
+  return `${units}-${unit.toLowerCase()}`;
+}
+
 /** The "manage or cancel" line of the auto-renew disclosure, per platform. */
 export function manageOrCancelLine(platformOS: string): string {
   if (platformOS === 'android') return 'Manage or cancel in Google Play subscriptions.';

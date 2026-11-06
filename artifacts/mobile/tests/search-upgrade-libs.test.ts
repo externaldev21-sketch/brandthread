@@ -78,6 +78,28 @@ describe('recent searches', () => {
     storage.set(RECENT_SEARCHES_KEY, JSON.stringify(['ok', 3, null]));
     expect(await loadRecentSearches()).toEqual(['ok']);
   });
+
+  it('isolates accounts and signed-out history across adds, removals and clears', async () => {
+    await addRecentSearch('guest term');
+    await addRecentSearch('buyer A term', 'buyer-a');
+    await addRecentSearch('buyer B term', 'buyer-b');
+    expect(await loadRecentSearches('buyer-a')).toEqual(['buyer A term']);
+    expect(await loadRecentSearches('buyer-b')).toEqual(['buyer B term']);
+    expect(await loadRecentSearches()).toEqual(['guest term']);
+    await removeRecentSearch('buyer A term', 'buyer-b');
+    expect(await loadRecentSearches('buyer-a')).toEqual(['buyer A term']);
+    await removeRecentSearch('buyer A term', 'buyer-a');
+    expect(await loadRecentSearches('buyer-a')).toEqual([]);
+    await clearRecentSearches('buyer-b');
+    expect(await loadRecentSearches('buyer-b')).toEqual([]);
+    expect(await loadRecentSearches()).toEqual(['guest term']);
+  });
+
+  it('does not assign unowned legacy history to a signed-in account or guest', async () => {
+    storage.set('bt.search.recent.v1', JSON.stringify(['private old term']));
+    expect(await loadRecentSearches('buyer-a')).toEqual([]);
+    expect(await loadRecentSearches()).toEqual([]);
+  });
 });
 
 describe('search result helpers', () => {

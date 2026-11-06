@@ -23,9 +23,15 @@ describe('variantStockLine', () => {
     expect(variantStockLine(v(8), { ...none, limited: true, editionSize: 50, remaining: 12 }).kind).toBe('hidden');
   });
 
-  it('still says a size is out while the product has stock', () => {
-    expect(variantStockLine(v(0), { ...none, remaining: 4 })).toEqual({ kind: 'out', text: 'Out of stock — select another option' });
-    expect(variantStockLine(v(0), none).kind).toBe('out');
+  it('hides nonpositive quantities regardless of availability or product stock', () => {
+    for (const quantity of [0, -1, -10]) {
+      for (const available of [true, false]) {
+        for (const info of [null, none, { ...none, remaining: 4 }]) {
+          expect(variantStockLine(v(quantity, available), info)).toEqual({ kind: 'hidden', text: '' });
+        }
+      }
+    }
+    expect(variantStockLine(v(2, false), none)).toEqual({ kind: 'out', text: 'Out of stock — select another option' });
   });
 });
 

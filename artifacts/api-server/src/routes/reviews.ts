@@ -7,7 +7,7 @@
 import express, { Router } from "express";
 import crypto from "node:crypto";
 import { db, reviews, reviewHelpfulVotes, orders, orderItems, productVariants, products, users } from "@workspace/db";
-import { eq, desc, sql, and } from "drizzle-orm";
+import { eq, desc, sql, and, isNull } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
 import { z } from "@workspace/api-zod";
@@ -119,6 +119,7 @@ router.get("/product/:productId", async (req, res) => {
     FROM   reviews r
     LEFT JOIN users u ON u.clerk_id = r.buyer_id
     WHERE  r.product_id = ${productId}
+      AND r.rating_removed_at IS NULL
       ${viewerId ? sql`AND ${notBlockedWith(viewerId, sql.raw("r.buyer_id"))}` : sql``}
     ORDER  BY r.created_at DESC
     LIMIT  50
@@ -131,7 +132,7 @@ router.get("/product/:productId", async (req, res) => {
       totalCount: sql<number>`count(*)::int`,
     })
     .from(reviews)
-    .where(and(eq(reviews.productId, productId), notBlockedWith(viewerId, reviews.buyerId)));
+    .where(and(eq(reviews.productId, productId), isNull(reviews.ratingRemovedAt), notBlockedWith(viewerId, reviews.buyerId)));
 
   return res.json({
     reviews:    await toPublicReviews(rows as any[], viewerId),
@@ -155,7 +156,7 @@ router.get("/seller/:sellerId", async (req, res) => {
     .from(reviews)
     // Reviews by someone the viewer blocked (or who blocked them) stay hidden,
     // same as the product reviews list above.
-    .where(and(eq(reviews.sellerId, canonicalClerkId), notBlockedWith(optionalViewerId(req), reviews.buyerId)))
+    .where(and(eq(reviews.sellerId, canonicalClerkId), isNull(reviews.ratingRemovedAt), notBlockedWith(optionalViewerId(req), reviews.buyerId)))
     .orderBy(desc(reviews.createdAt))
     .limit(50);
 

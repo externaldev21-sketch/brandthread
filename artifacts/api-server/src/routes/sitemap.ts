@@ -13,7 +13,7 @@
  */
 import { Router } from "express";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { db, drops, productLaunches, productSeo, products, users } from "@workspace/db";
+import { db, drops, productLaunches, productSeo, products, users, storefronts } from "@workspace/db";
 import { rateLimit } from "../middlewares/rateLimit";
 import { CANONICAL_WEB_ORIGIN } from "../lib/webOrigin";
 
@@ -40,7 +40,7 @@ export function renderSitemap(entries: Entry[], origin = CANONICAL_WEB_ORIGIN): 
 }
 
 export async function sitemapEntries(): Promise<Entry[]> {
-  const sellerOk = and(eq(users.accountType, "seller"), isNull(users.deletedAt), isNull(users.suspendedAt), isNull(users.deletionRequestedAt));
+  const sellerOk = and(inArray(users.accountType, ["seller", "both"]), isNull(users.deletedAt), isNull(users.suspendedAt), isNull(users.deletionRequestedAt));
 
   // Same product rules as routes/seo-public.ts: a scheduled product stays out
   // until its launch, and the seller's "hide from search engines" (no_index)
@@ -54,6 +54,8 @@ export async function sitemapEntries(): Promise<Entry[]> {
       eq(products.status, "active"), isNull(products.deletedAt), sellerOk,
       sql`(${productLaunches.productId} IS NULL OR ${productLaunches.launchedAt} IS NOT NULL OR ${productLaunches.launchAt} <= now())`,
       sql`coalesce(${productSeo.noIndex}, false) = false`,
+      sql`NOT EXISTS (SELECT 1 FROM ${storefronts} sf WHERE sf.owner_id = ${products.ownerId}
+        AND sf.store_password_hash IS NOT NULL AND sf.store_settings->>'passwordProtected' = 'true')`,
     ))
     .orderBy(desc(products.updatedAt))
     .limit(SITEMAP_LIMITS.products);

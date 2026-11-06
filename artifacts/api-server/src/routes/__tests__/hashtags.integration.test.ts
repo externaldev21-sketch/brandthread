@@ -112,6 +112,21 @@ beforeEach(async () => {
 });
 
 describe("post write path keeps the tag index in sync", () => {
+  it("ends top pagination at the offset cap instead of returning a repeating cursor", async () => {
+    const testTag = tag("offsetcap");
+    const at = new Date();
+    const rows = await db.insert(posts).values(Array.from({ length: 1001 }, () => ({
+      userId: seller, mediaUrl: "https://img.test/cap.jpg", postStatus: "published", publishedAt: at,
+    }))).returning({ id: posts.id });
+    createdPostIds.push(...rows.map(row => row.id));
+    await db.insert(postHashtags).values(rows.map(row => ({ postId: row.id, tag: testTag, createdAt: at })));
+    const cursor = Buffer.from("o990").toString("base64url");
+    const response = await call("GET", `/api/hashtags/${testTag}/posts?sort=top&limit=10&cursor=${cursor}`);
+    expect(response.status).toBe(200);
+    expect(response.body.items).toHaveLength(10);
+    expect(response.body.nextCursor).toBeNull();
+  });
+
   it("normalises stored hashtags, merges caption tags and indexes them", async () => {
     const t1 = tag("launch");
     const t2 = tag("sale");

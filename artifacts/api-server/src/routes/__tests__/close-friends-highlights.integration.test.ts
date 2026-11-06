@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
 import crypto from "node:crypto";
+import * as contentModerator from "../../lib/contentModerator";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq, inArray, or } from "drizzle-orm";
@@ -194,6 +195,35 @@ describe("Close Friends stories do not leak", () => {
 });
 
 describe("highlights", () => {
+  it("checks highlight titles as public content", async () => {
+    const evaluate = vi.spyOn(contentModerator, "evaluateContent");
+    try {
+      const created = await send("POST", "/api/social/highlights", author, { title: "Public-safe title" });
+      expect(created.status).toBe(201);
+      expect(evaluate).toHaveBeenCalledWith("Public-safe title", "public");
+      await send("DELETE", `/api/social/highlights/${created.body.id}`, author);
+    } finally { evaluate.mockRestore(); }
+  });
+
+  it("sets closeFriendsOnly for close-friends items, not mutual-friends items", async () => {
+    for (const visibility of ["public", "friends", "close_friends"]) {
+      const story = await send("POST", "/api/social/stories", author, { media: [photo()], privacy: { visibility } });
+      expect(story.status).toBe(201);
+      await db.update(stories).set({ privacyVisibility: visibility }).where(eq(stories.id, story.body.id));
+      const created = await send("POST", "/api/social/highlights", author, { title: "Audience test", storyIds: [story.body.id] });
+      expect(created.status).toBe(201);
+      try {
+        const view = await get(`/api/social/highlights/${created.body.id}`, author);
+        expect(view.status).toBe(200);
+        expect(view.body.stories).toHaveLength(1);
+        expect(view.body.stories[0].privacy.closeFriendsOnly).toBe(visibility === "close_friends");
+      } finally {
+        await send("DELETE", `/api/social/highlights/${created.body.id}`, author);
+        await send("DELETE", `/api/social/stories/${story.body.id}`, author);
+      }
+    }
+  });
+
   let liveStory = "";
   let cfOnly = "";
   let highlightId = "";

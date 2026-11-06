@@ -1,6 +1,9 @@
 import { Router } from "express";
-import { pool } from "@workspace/db";
-import { requireAuth, requireModerator } from "../middlewares/requireAuth";
+import { db, pool } from "@workspace/db";
+import { sql } from "drizzle-orm";
+import { requireAuth } from "../middlewares/requireAuth";
+import { isPlatformAdmin } from "../lib/platformAdmin";
+import { actorOf, recordAdminAction } from "../lib/admin/audit";
 
 type FeatureFlagRow = {
   key: string;
@@ -44,7 +47,11 @@ router.get("/", async (_req, res, next) => {
   }
 });
 
-router.put("/:key", requireAuth, requireModerator, async (req, res, next) => {
+router.put("/:key", requireAuth, async (req, res, next) => {
+  if (!(await isPlatformAdmin((req as any).clerkUserId))) {
+    res.status(403).json({ code: "ADMIN_REQUIRED", message: "Platform admin access required." });
+    return;
+  }
   const rawKey = req.params.key;
   const key = Array.isArray(rawKey) ? rawKey[0] : rawKey;
   const enabled = req.body?.enabled;
@@ -61,9 +68,10 @@ router.put("/:key", requireAuth, requireModerator, async (req, res, next) => {
   }
 
   try {
-    const result = await pool.query<FeatureFlagRow>(
-      `INSERT INTO feature_flags (key, enabled, description, updated_by, updated_at)
-       VALUES ($1, $2, COALESCE($3, ''), $4, now())
+    const updated = await db.transaction(async (tx) => {
+      const result = await tx.execute<FeatureFlagRow>(sql`
+       INSERT INTO feature_flags (key, enabled, description, updated_by, updated_at)
+       VALUES (${key}, ${enabled}, ${typeof req.body?.description === "string" ? req.body.description.slice(0, 240) : ""}, ${(req as any).clerkUserId}, now())
        ON CONFLICT (key) DO UPDATE
        SET enabled = EXCLUDED.enabled,
            description = CASE
@@ -72,15 +80,15 @@ router.put("/:key", requireAuth, requireModerator, async (req, res, next) => {
            END,
            updated_by = EXCLUDED.updated_by,
            updated_at = now()
-       RETURNING key, enabled, description, updated_at`,
-      [
-        key,
-        enabled,
-        typeof req.body?.description === "string" ? req.body.description.slice(0, 240) : "",
-        (req as any).clerkUserId,
-      ],
-    );
-    res.json(result.rows[0]);
+       RETURNING key, enabled, description, updated_at`);
+      await recordAdminAction(actorOf(req), {
+        action: "feature_flag.update", targetType: "feature_flag", targetId: key,
+        summary: `Set ${key} to ${enabled}`,
+        metadata: { enabled },
+      }, tx);
+      return result.rows[0];
+    });
+    res.json(updated);
   } catch (error) {
     next(error);
   }

@@ -82,6 +82,7 @@ beforeAll(async () => {
   // the same 10-minute window (or a prior test file that also hit /auth/*)
   // never starts this file already partway to the limit.
   await db.execute(sql`DELETE FROM rate_limit_buckets WHERE bucket_key LIKE 'authentication:%'`);
+  await db.execute(sql`DELETE FROM rate_limit_buckets WHERE bucket_key LIKE 'password-reset-email:%'`);
 
   const { default: authRouter } = await import("../auth");
   const app = express();
@@ -106,6 +107,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.delete(passwordResetCodes).where(eq(passwordResetCodes.email, email));
   await db.execute(sql`DELETE FROM rate_limit_buckets WHERE bucket_key LIKE 'authentication:%'`);
+  await db.execute(sql`DELETE FROM rate_limit_buckets WHERE bucket_key LIKE 'password-reset-email:%'`);
   state.mailerConfigured = true;
   state.lastSentCode = "";
   state.sendCalls = [];
@@ -115,6 +117,35 @@ beforeEach(async () => {
 });
 
 describe("POST /api/auth/password-reset/request", () => {
+  it("silently limits one email to three codes per rolling 15 minutes", async () => {
+    const results: Array<{ status: number; body: Record<string, unknown> }> = [];
+    for (let n = 0; n < 5; n++) results.push(await requestReset({ email }));
+    expect(results.every(result => result.status === 200)).toBe(true);
+    expect(results.every(result => JSON.stringify(result.body) === JSON.stringify(results[0].body))).toBe(true);
+    expect(state.sendCalls).toHaveLength(3);
+    expect(await db.select().from(passwordResetCodes).where(eq(passwordResetCodes.email, email))).toHaveLength(3);
+  });
+  it("expires excess legacy active codes before issuing another code", async () => {
+    await db.insert(passwordResetCodes).values(Array.from({ length: 4 }, (_, index) => ({
+      email, clerkId: clerkUserId, codeHash: `legacy-${index}`,
+      createdAt: new Date(Date.now() - 16 * 60_000 - index * 1000),
+      expiresAt: new Date(Date.now() + 60_000),
+    })));
+    await requestReset({ email });
+    const rows = await db.select().from(passwordResetCodes).where(eq(passwordResetCodes.email, email));
+    expect(rows.filter(row => !row.usedAt && row.expiresAt > new Date())).toHaveLength(3);
+    expect(state.sendCalls).toHaveLength(1);
+  });
+  it("also caps legacy active codes when the rolling issuance limit is already reached", async () => {
+    await db.insert(passwordResetCodes).values(Array.from({ length: 4 }, (_, index) => ({
+      email, clerkId: clerkUserId, codeHash: `recent-legacy-${index}`,
+      createdAt: new Date(Date.now() - 10_000 - index * 1000), expiresAt: new Date(Date.now() + 60_000),
+    })));
+    expect((await requestReset({ email })).status).toBe(200);
+    expect(state.sendCalls).toHaveLength(0);
+    const rows = await db.select().from(passwordResetCodes).where(eq(passwordResetCodes.email, email));
+    expect(rows.filter(row => !row.usedAt && row.expiresAt > new Date())).toHaveLength(3);
+  });
   it.each([
     ["form_password_pwned", "data breach"],
     ["form_password_not_strong_enough", "stronger password"],

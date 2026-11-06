@@ -12,7 +12,7 @@
  *  - text delivery: a card bought for a phone is texted once when SMS is
  *    configured, and left for the buyer to send when it isn't.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../stripe", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../stripe")>();
@@ -52,17 +52,27 @@ vi.mock("../../../middlewares/requireAuth", () => ({
     next();
   },
 }));
-vi.mock("../../../middlewares/requireRole", () => ({
+vi.mock("../../../middlewares/requireRole", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../../middlewares/requireRole")>(),
+  teamContext: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireRole: () => (_req: unknown, _res: unknown, next: () => void) => next(),
   requirePermission: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
 import { db, checkoutSessions, giftCards, giftCardTransactions, ledgerTransactions, orders } from "@workspace/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { fake } from "../../money/__tests__/fakeStripe";
 import { handleCartPaymentEnded, handleCartPaymentSucceeded } from "../../../routes/webhooks";
 import checkoutIntentRouter from "../../../routes/checkout-intent";
 import giftCardsRouter from "../../../routes/gift-cards";
+import ordersRouter from "../../../routes/orders";
 import { refundOrder } from "../../money/refunds";
+import { threadCashEntries } from "@workspace/db";
+import { postThreadCashSpent } from "../../threadCash/liability";
+import { returnedThreadCash } from "../../money/creditOnlyRefund";
+import { applyThreadCashSellerTopup } from "../../threadCash/checkoutTopup";
+import { claimCreditOperation, finishCreditOperation, failCreditPayoutIfDefinitive } from "../../money/creditOperations";
+import { postLedgerTransaction } from "../../money/ledger";
 import { expireStockReservations } from "../../money/cartTransfers";
 import {
   call, expectLedgerBalanced, orderLedger, seedBuyer, seedProduct, seedSeller, startApp, uid,
@@ -82,6 +92,7 @@ beforeAll(async () => {
   app = await startApp((server) => {
     server.use("/api/buyer/checkout/payment-intent", checkoutIntentRouter);
     server.use("/api/gift-cards", giftCardsRouter);
+    server.use("/api/orders", ordersRouter);
     server.use((err: any, _req: any, res: any, _next: any) => {
       res.status(500).json({ error: String(err?.stack ?? err) });
     });
@@ -161,6 +172,161 @@ describe("issuing", () => {
     const seller = await seedSeller("amount");
     await expect(issue(seller, 100)).rejects.toMatchObject({ code: "INVALID_AMOUNT" });
     await expect(issue(seller, 200_000)).rejects.toMatchObject({ code: "INVALID_AMOUNT" });
+  });
+});
+
+const creditFixtureIds: string[] = [];
+async function creditOrder(giftAmount: number, threadAmount = 0) {
+  const seller = await seedSeller("credit-only");
+  const buyer = await seedBuyer("credit-only");
+  const [order] = await db.insert(orders).values({
+    ownerId: seller, buyerId: buyer, orderNumber: uid("credit-only"), status: "new",
+    totalCents: 0, subtotalCents: giftAmount + threadAmount, grossChargedCents: 0, chargeModel: "transfer", fundsState: "held",
+    threadCashAppliedCents: threadAmount, paidAt: new Date(),
+  }).returning();
+  creditFixtureIds.push(order.id);
+  let card: Awaited<ReturnType<typeof purchased>> | null = null;
+  if (giftAmount) {
+    card = await purchased(seller, giftAmount, buyer);
+    const checkoutId = await checkoutRow(buyer, seller);
+    await db.transaction(async tx => {
+      await reserveForCheckout(tx, { cardId: card!.id, checkoutSessionId: checkoutId, amountCents: giftAmount });
+      await settleForCheckout(tx, checkoutId, order.id);
+    });
+  }
+  if (threadAmount) {
+    await db.transaction(async tx => {
+      await tx.insert(threadCashEntries).values([
+        { buyerId: buyer, source: "refund_credit", funding: "paid", amountCents: threadAmount, referenceId: uid("original-paid-credit") },
+        { buyerId: buyer, source: "redemption", funding: "paid", amountCents: -threadAmount, referenceId: uid("checkout-credit"), usedOrderId: order.id },
+      ]);
+      await postLedgerTransaction(tx, { idempotencyKey: uid("fund-credit"), kind: "refund_credit",
+        postings: [{ account: "platform_revenue", amountCents: -threadAmount }, { account: "thread_cash_liability", amountCents: threadAmount }] });
+      await postThreadCashSpent(tx, { orderId: order.id, amountCents: threadAmount });
+    });
+  }
+  return { seller, buyer, order, card };
+}
+
+async function refundCredits(c: Awaited<ReturnType<typeof creditOrder>>, amountCents: number, requestId = uid("credit-refund")) {
+  return call(app.base, "POST", `/api/orders/${c.order.id}/refund`, c.seller, { amountCents, reason: "other", requestId });
+}
+async function releaseCreditOrder(orderId: string) {
+  await delivered(orderId);
+  await db.update(orders).set({ fundsState: "released" }).where(eq(orders.id, orderId));
+}
+
+describe("original-credit seller refunds without a card charge", () => {
+  afterEach(async () => {
+    // Deliberately partial fixtures must not be picked up by later global sweep tests.
+    if (creditFixtureIds.length) await db.update(orders).set({ fundsState: "refunded" })
+      .where(inArray(orders.id, creditFixtureIds.splice(0)));
+  });
+  it("refunds a wholly gift-card-paid order to its original card and retries exactly once", async () => {
+    const c = await creditOrder(5_000);
+    const requestId = uid("gift-retry");
+    const before = await call(app.base, "GET", `/api/orders/${c.order.id}/refunds`, c.seller);
+    expect(before.status, JSON.stringify(before.body)).toBe(200);
+    expect(before.body.refundableCents).toBe(5_000);
+    const first = await refundCredits(c, 5_000, requestId);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.body.refund.giftCardId).toBe(c.card!.id);
+    expect(await balanceOf(c.card!.id)).toBe(5_000);
+    const second = await refundCredits(c, 5_000, requestId);
+    expect(second.status, JSON.stringify(second.body)).toBe(200);
+    expect(second.body.refund.duplicate).toBe(true);
+    expect(await balanceOf(c.card!.id)).toBe(5_000);
+    expect(fake.state.refunds).toHaveLength(0);
+    await expectLedgerBalanced();
+  });
+  it("restores partial then full paid Thread Cash without converting it to promo credit", async () => {
+    const c = await creditOrder(0, 5_000);
+    expect((await refundCredits(c, 1_000)).status).toBe(200);
+    expect(await returnedThreadCash(db, c.order.id)).toBe(1_000);
+    expect((await refundCredits(c, 4_000)).status).toBe(200);
+    const entries = await db.select().from(threadCashEntries).where(and(
+      eq(threadCashEntries.usedOrderId, c.order.id), eq(threadCashEntries.source, "refund_credit"),
+    ));
+    expect(entries).toHaveLength(2);
+    expect(entries.every(e => e.funding === "paid")).toBe(true);
+    expect(await returnedThreadCash(db, c.order.id)).toBe(5_000);
+    expect(fake.state.refunds).toHaveLength(0);
+    await expectLedgerBalanced();
+  });
+  it("needs no Stripe client when original credits have not been paid out", async () => {
+    const c = await creditOrder(2_500, 2_500);
+    await refundOrder({ orderId: c.order.id, reason: "seller_refund", initiatedBy: c.seller, idempotencyKey: uid("mixed-no-stripe"), stripe: null });
+    expect(await balanceOf(c.card!.id)).toBe(2_500);
+    expect(await returnedThreadCash(db, c.order.id)).toBe(2_500);
+    await expectLedgerBalanced();
+  });
+  it("pays only the gift-card balance remaining after a partial refund", async () => {
+    const c = await creditOrder(5_000);
+    expect((await refundCredits(c, 1_000)).status).toBe(200);
+    await releaseCreditOrder(c.order.id);
+    const transfers = vi.spyOn(fake.stripe.transfers, "create").mockClear();
+    expect(await payoutSellerForOrder(fake.stripe as any, c.order.id)).toBe("paid");
+    expect(transfers.mock.calls[0][0].amount).toBe(4_000 - purchaseFeeShareCents({ redeemedCents: 4_000, cardInitialCents: 5_000 }));
+  });
+  it("reverses an already-paid gift-card share proportionally over partial refunds", async () => {
+    const c = await creditOrder(5_000);
+    await releaseCreditOrder(c.order.id);
+    const transfers = vi.spyOn(fake.stripe.transfers, "create").mockClear();
+    expect(await payoutSellerForOrder(fake.stripe as any, c.order.id)).toBe("paid");
+    const net = transfers.mock.calls[0][0].amount;
+    const reversals = vi.spyOn(fake.stripe.transfers, "createReversal").mockClear();
+    expect((await refundCredits(c, 1_000)).status).toBe(200);
+    expect((await refundCredits(c, 4_000)).status).toBe(200);
+    expect(reversals.mock.calls.reduce((sum, args) => sum + (args[1]?.amount ?? 0), 0)).toBe(net);
+    expect(await balanceOf(c.card!.id)).toBe(5_000);
+    await expectLedgerBalanced();
+  });
+  it("nets restored Thread Cash before payout and reverses only the later refunded remainder", async () => {
+    const c = await creditOrder(0, 5_000);
+    expect((await refundCredits(c, 1_000)).status).toBe(200);
+    await releaseCreditOrder(c.order.id);
+    const transfers = vi.spyOn(fake.stripe.transfers, "create").mockClear();
+    await applyThreadCashSellerTopup(fake.stripe as any, c.order.id);
+    expect(transfers.mock.calls[0][0].amount).toBe(4_000);
+    const reversals = vi.spyOn(fake.stripe.transfers, "createReversal").mockClear();
+    expect((await refundCredits(c, 4_000)).status).toBe(200);
+    expect(reversals.mock.calls.reduce((sum, args) => sum + (args[1]?.amount ?? 0), 0)).toBe(4_000);
+    expect(await returnedThreadCash(db, c.order.id)).toBe(5_000);
+    await expectLedgerBalanced();
+  });
+  it("does not race an active or uncertain supplemental payout", async () => {
+    const c = await creditOrder(5_000);
+    const key = uid("payout-claim");
+    await claimCreditOperation(c.order.id, key, "gift_payout", async () => ({ amount: 5_000 }));
+    await failCreditPayoutIfDefinitive(key, { statusCode: 500 });
+    const retry = await claimCreditOperation(c.order.id, key, "gift_payout", async () => ({ amount: 123 }));
+    expect(retry?.amount).toBe(5_000);
+    expect(retry?.providerKey).toBe(key);
+    const blocked = await refundCredits(c, 1_000);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.code).toBe("RELEASE_IN_PROGRESS");
+    expect(await balanceOf(c.card!.id)).toBe(0);
+    await finishCreditOperation(db, key);
+    expect((await refundCredits(c, 1_000)).status).toBe(200);
+  });
+  it("refuses orders with nothing settled and refuses over-refunds", async () => {
+    const empty = await creditOrder(0);
+    expect((await refundCredits(empty, 1)).body.code).toBe("NOT_REFUNDABLE");
+    const c = await creditOrder(5_000);
+    expect([400, 409]).toContain((await refundCredits(c, 5_001)).status);
+    expect(await balanceOf(c.card!.id)).toBe(0);
+    expect((await refundCredits(c, 5_000)).status).toBe(200);
+  });
+  it("releases definitive transfer failures and uses a fresh provider key after a refund changes the amount", async () => {
+    const c = await creditOrder(5_000);
+    const key = uid("definitive-payout");
+    await claimCreditOperation(c.order.id, key, "gift_payout", async () => ({ amount: 5_000 }));
+    await failCreditPayoutIfDefinitive(key, { statusCode: 400, type: "StripeInvalidRequestError" });
+    expect((await refundCredits(c, 1_000)).status).toBe(200);
+    const retry = await claimCreditOperation(c.order.id, key, "gift_payout", async () => ({ amount: 4_000 }));
+    expect(retry?.amount).toBe(4_000);
+    expect(retry?.providerKey).not.toBe(key);
+    await finishCreditOperation(db, key);
   });
 });
 

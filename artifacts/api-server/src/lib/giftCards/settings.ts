@@ -44,7 +44,9 @@ export async function getGiftCardSettings(sellerId: string): Promise<GiftCardSet
     enabled: row?.enabled ?? false,
     denominations: row?.denominations ?? DEFAULT_DENOMINATIONS,
     allowCustom: row?.allowCustom ?? false,
-    expiryMonths: row?.expiryMonths ?? null,
+    // Unsafe legacy settings cannot create another short-lived purchased card.
+    // Already-issued cards are not modified.
+    expiryMonths: row?.expiryMonths != null && row.expiryMonths >= 60 ? row.expiryMonths : null,
     minCents: MIN_GIFT_CARD_CENTS,
     maxCents: MAX_GIFT_CARD_CENTS,
   };
@@ -73,8 +75,8 @@ export async function saveGiftCardSettings(sellerId: string, patch: {
     allowCustom: patch.allowCustom ?? current.allowCustom,
     expiryMonths: patch.expiryMonths === undefined ? current.expiryMonths : patch.expiryMonths,
   };
-  if (next.expiryMonths != null && (!Number.isInteger(next.expiryMonths) || next.expiryMonths < 1 || next.expiryMonths > 120)) {
-    throw new GiftCardError(400, "INVALID_EXPIRY", "Expiry must be between 1 and 120 months.");
+  if (next.expiryMonths != null && (!Number.isInteger(next.expiryMonths) || next.expiryMonths < 60 || next.expiryMonths > 120)) {
+    throw new GiftCardError(400, "INVALID_EXPIRY", "Purchased gift cards must have no expiry or expire after 60–120 months.");
   }
   await db.insert(giftCardSettings).values({ sellerId, ...next }).onConflictDoUpdate({
     target: giftCardSettings.sellerId,

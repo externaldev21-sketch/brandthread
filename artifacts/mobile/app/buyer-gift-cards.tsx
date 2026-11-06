@@ -79,7 +79,7 @@ export default function BuyerGiftCardsScreen() {
       setCode('');
       await load();
     } catch (err) {
-      setAddError(err instanceof ApiError && err.status < 500 ? err.message : 'We couldn’t check that code. Check your connection and try again.');
+      setAddError(err instanceof ApiError && err.status < 500 ? err.message.replace(/^API \d+: /, '') : 'We couldn’t check that code. Check your connection and try again.');
     } finally {
       setAdding(false);
     }
@@ -95,7 +95,7 @@ export default function BuyerGiftCardsScreen() {
       const result = await api.giftCards.lookup(trimmed);
       setBalanceResult(giftCardBalanceCheckSummary(result.card, result.storeName));
     } catch (err) {
-      setAddError(err instanceof ApiError && err.status < 500 ? err.message : 'We couldn’t check that balance. Check your connection and try again.');
+      setAddError(err instanceof ApiError && err.status < 500 ? err.message.replace(/^API \d+: /, '') : 'We couldn’t check that balance. Check your connection and try again.');
     } finally {
       setChecking(false);
     }
@@ -136,7 +136,7 @@ export default function BuyerGiftCardsScreen() {
           compact
           storeName={card.storeName ?? 'Gift card'}
           amountText={formatMoney(card.role === 'owner' ? card.balanceCents : card.initialCents)}
-          caption={`${giftCardMask(card)} · ${card.role === 'owner' ? giftCardStatusLabel(card) : `Sent to ${card.recipientName || card.recipientEmail || 'a friend'}`}`}
+          caption={`${card.promotional ? 'Promotional · ' : ''}${giftCardMask(card)} · ${card.role === 'owner' ? giftCardStatusLabel(card) : `Sent to ${card.recipientName || card.recipientEmail || 'a friend'}`}`}
         />
       </PressableScale>
       {openId === card.id ? (

@@ -13,9 +13,11 @@ import {
   inviteUrls,
   sendTeamInviteEmail,
   teamInviteReminderIdempotencyKey,
+  teamInviteSponsorName,
 } from "../lib/teamInvites";
 import { isBrandthreadEmailConfigured } from "../lib/brandthreadEmail";
 import { logger } from "../lib/logger";
+import { canReceiveReminder, canReceiveInviteReminder } from "../lib/reminderRecipient";
 import { scheduleJob } from "./runner";
 
 const REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -36,13 +38,14 @@ export async function runTeamInviteReminder(): Promise<void> {
     const candidates = await db
       .select({
         id: teamMembers.id,
+        ownerId: teamMembers.ownerId,
         email: teamMembers.email,
         role: teamMembers.role,
         inviteToken: teamMembers.inviteToken,
         expiresAt: teamMembers.expiresAt,
         ownerName: users.brandName,
         ownerDisplayName: users.displayName,
-        ownerLegalName: users.name,
+        ownerUsername: users.username,
       })
       .from(teamMembers)
       .leftJoin(users, eq(users.clerkId, teamMembers.ownerId))
@@ -61,6 +64,7 @@ export async function runTeamInviteReminder(): Promise<void> {
 
     let reminded = 0;
     for (const candidate of candidates) {
+      if (!await canReceiveReminder(candidate.ownerId) || !await canReceiveInviteReminder(candidate.email)) continue;
       if (!candidate.inviteToken || !candidate.expiresAt) continue;
 
       // Claim only if the invite is still pending and has no live delivery
@@ -87,11 +91,11 @@ export async function runTeamInviteReminder(): Promise<void> {
       if (claimed.length === 0) continue;
 
       const { inviteUrl } = inviteUrls(candidate.inviteToken);
-      const ownerName =
-        candidate.ownerName ??
-        candidate.ownerDisplayName ??
-        candidate.ownerLegalName ??
-        "A Brandthread seller";
+      const ownerName = teamInviteSponsorName({
+        brandName: candidate.ownerName,
+        displayName: candidate.ownerDisplayName,
+        username: candidate.ownerUsername,
+      });
       const sent = await sendTeamInviteEmail(
         candidate.email,
         ownerName,

@@ -29,6 +29,8 @@ export const giveaways = pgTable('giveaways', {
   shareCode:   text('share_code').notNull(),
   title:       text('title').notNull(),
   prizeText:   text('prize_text').notNull(),
+  prizeRetailValueCents: integer('prize_retail_value_cents'),
+  sponsorBusinessAddress: text('sponsor_business_address'),
   productId:   uuid('product_id'),
   postId:      uuid('post_id'),
   startsAt:    timestamp('starts_at', { withTimezone: true }).notNull(),
@@ -87,6 +89,9 @@ export const giveawayWinners = pgTable('giveaway_winners', {
   replacesWinnerId: uuid('replaces_winner_id'),
   notifiedAt:       timestamp('notified_at', { withTimezone: true }),
   shippedAt:        timestamp('shipped_at', { withTimezone: true }),
+  claimDeadlineAt:  timestamp('claim_deadline_at', { withTimezone: true }).notNull().default(sql`now() + interval '72 hours'`),
+  claimedAt:        timestamp('claimed_at', { withTimezone: true }),
+  shippingAddress: jsonb('shipping_address').$type<Record<string, string> | null>(),
   createdAt:        timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   giveawayIdx:  index('giveaway_winners_giveaway_idx').on(t.giveawayId, t.status),

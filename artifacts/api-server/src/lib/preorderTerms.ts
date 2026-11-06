@@ -8,6 +8,7 @@
  * constant and the seller-facing validation, so it can be reconciled with
  * that work by pointing both at one constant.
  */
+import { calendarDateKey, localDateKey } from "./userTimezone";
 export const PREORDER_REFUND_WINDOW_DAYS = 60;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -29,29 +30,35 @@ export function formatShipByDate(d: Date): string {
 }
 
 /** Latest ship-by date that keeps the pre-order inside the refund window. */
-export function maxShipByDate(input: { closingDate?: Date | null; now?: Date }): Date {
-  const anchor = input.closingDate ?? input.now ?? new Date();
+export function maxShipByDate(input: { closingDate?: Date | null; now?: Date; timeZone?: string }): Date {
+  const tz = input.timeZone ?? "UTC";
+  const day = input.closingDate ? calendarDateKey(input.closingDate, tz) : localDateKey(input.now ?? new Date(), tz);
+  const anchor = new Date(`${day}T00:00:00Z`);
   return fromUtcDay(utcDay(anchor) + PREORDER_REFUND_WINDOW_DAYS);
 }
 
 /**
- * Days are compared as UTC calendar days: day 60 after the anchor is allowed,
+ * Days are compared in the seller's calendar: day 60 after the anchor is allowed,
  * day 61 is not, and the ship-by day must be after today.
  */
 export function validateShipBy(input: {
   shipBy: Date;
   closingDate?: Date | null;
   now?: Date;
+  timeZone?: string;
 }): ShipByValidation {
   const now = input.now ?? new Date();
-  const maxShipBy = maxShipByDate({ closingDate: input.closingDate, now });
+  const timeZone = input.timeZone ?? "UTC";
+  const maxShipBy = maxShipByDate({ closingDate: input.closingDate, now, timeZone });
   if (Number.isNaN(input.shipBy.getTime())) {
     return { ok: false, code: "INVALID_DATE", message: "Enter a valid ship-by date.", maxShipBy };
   }
-  if (utcDay(input.shipBy) <= utcDay(now)) {
+  const today = utcDay(new Date(`${localDateKey(now, timeZone)}T00:00:00Z`));
+  const shipDay = utcDay(new Date(`${calendarDateKey(input.shipBy, timeZone)}T00:00:00Z`));
+  if (shipDay <= today) {
     return { ok: false, code: "SHIP_BY_IN_PAST", message: "The ship-by date must be in the future.", maxShipBy };
   }
-  if (utcDay(maxShipBy) <= utcDay(now)) {
+  if (utcDay(maxShipBy) <= today) {
     return {
       ok: false,
       code: "CLOSING_DATE_PASSED",
@@ -59,7 +66,7 @@ export function validateShipBy(input: {
       maxShipBy,
     };
   }
-  if (utcDay(input.shipBy) > utcDay(maxShipBy)) {
+  if (shipDay > utcDay(maxShipBy)) {
     return {
       ok: false,
       code: "SHIP_BY_TOO_LATE",

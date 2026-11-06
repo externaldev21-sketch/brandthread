@@ -361,7 +361,7 @@ export async function releaseForCheckout(exec: Exec, checkoutSessionId: string):
 }
 
 /** What each card put toward an order (only settled redemptions count). */
-export async function settledRedemptions(exec: Exec, orderId: string): Promise<Array<{ cardId: string; checkoutSessionId: string; amountCents: number }>> {
+export async function settledRedemptions(exec: Exec, orderId: string, netRefunds = false): Promise<Array<{ cardId: string; checkoutSessionId: string; amountCents: number }>> {
   const settles = await exec.select().from(giftCardTransactions)
     .where(and(eq(giftCardTransactions.orderId, orderId), eq(giftCardTransactions.type, "settle")));
   const out: Array<{ cardId: string; checkoutSessionId: string; amountCents: number }> = [];
@@ -374,18 +374,26 @@ export async function settledRedemptions(exec: Exec, orderId: string): Promise<A
       eq(giftCardTransactions.giftCardId, settle.giftCardId),
       inArray(giftCardTransactions.type, ["redeem", "release"]),
     ));
-    const amount = -moves.reduce((sum, r) => sum + r.amountCents, 0);
+    let amount = -moves.reduce((sum, r) => sum + r.amountCents, 0);
+    if (netRefunds) {
+      const returned = await exec.select({ amountCents: giftCardTransactions.amountCents }).from(giftCardTransactions)
+        .where(and(eq(giftCardTransactions.giftCardId, settle.giftCardId), eq(giftCardTransactions.orderId, orderId), eq(giftCardTransactions.type, "refund")));
+      amount = Math.max(0, amount - returned.reduce((sum, r) => sum + r.amountCents, 0));
+    }
     if (amount > 0) out.push({ cardId: settle.giftCardId, checkoutSessionId: settle.checkoutSessionId!, amountCents: amount });
   }
   return out;
 }
 
 /** A fully refunded order gives each settled gift card its amount back. Idempotent per order + card. */
-export async function refundForOrder(exec: Exec, orderId: string): Promise<Array<{ cardId: string; amountCents: number }>> {
+export async function refundForOrder(exec: Exec, orderId: string, partial?: { refundId: string; amountCents: number }): Promise<Array<{ cardId: string; amountCents: number }>> {
   const refunded: Array<{ cardId: string; amountCents: number }> = [];
-  for (const redemption of await settledRedemptions(exec, orderId)) {
-    const { cardId, amountCents: amount } = redemption;
-    const key = `refund/${orderId}/${cardId}`;
+  let budget = partial?.amountCents ?? Infinity;
+  for (const redemption of (await settledRedemptions(exec, orderId, true)).sort((a, b) => a.cardId.localeCompare(b.cardId))) {
+    if (budget <= 0) break;
+    const cardId = redemption.cardId;
+    const amount = Math.min(budget, redemption.amountCents);
+    const key = `refund/${orderId}/${cardId}${partial ? `/${partial.refundId}` : ""}`;
     if (await ledgerByKey(exec, key)) continue;
     if (!await lockCard(exec, cardId)) continue;
     const [updated] = await exec.update(giftCards).set({
@@ -396,6 +404,7 @@ export async function refundForOrder(exec: Exec, orderId: string): Promise<Array
       checkoutSessionId: redemption.checkoutSessionId, idempotencyKey: key, note: "Order refunded",
     });
     refunded.push({ cardId, amountCents: amount });
+    budget -= amount;
   }
   return refunded;
 }
@@ -453,6 +462,7 @@ export function presentCard(card: GiftCardRow, role: "owner" | "purchaser" | "se
     expiresAt: card.expiresAt,
     createdAt: card.createdAt,
     role,
+    promotional: card.source === "seller_issued" && !card.refundId,
     recipientName: card.recipientName,
     ...(role === "seller" || role === "purchaser"
       ? { recipientEmail: card.recipientEmail, recipientPhoneLast4: card.recipientPhone ? card.recipientPhone.slice(-4) : null }

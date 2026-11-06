@@ -18,7 +18,7 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
 import {
-  contactSyncEnabled, hashContact, isValidContactHash, normalizeEmail,
+  contactSyncEnabled, hashContact, normalizeEmail, normalizePhone,
   parseHashList, resolveMatchedUserIds,
 } from "../lib/contactHashes";
 import { formatUser } from "./social";
@@ -60,19 +60,28 @@ router.post("/match", requireEnabled, rateLimit("contact-match"), validateBody(m
   if (parsed.hashes.length === 0) { res.json({ matches: [] }); return; }
   try {
     const [hashRows, blockRows] = await Promise.all([
-      db.select({ userId: userContactHashes.userId }).from(userContactHashes)
+      db.select({
+        userId: userContactHashes.userId, kind: userContactHashes.kind, hash: userContactHashes.hash,
+        phone: users.smsPhone, verifiedAt: users.smsOptedInAt,
+      }).from(userContactHashes).innerJoin(users, eq(users.clerkId, userContactHashes.userId))
         .where(inArray(userContactHashes.hash, parsed.hashes)),
       db.select({ blockerId: blocks.blockerId, blockedId: blocks.blockedId }).from(blocks)
         .where(or(eq(blocks.blockerId, myId), eq(blocks.blockedId, myId))),
     ]);
     const blocked = new Set(blockRows.map((b) => (b.blockerId === myId ? b.blockedId : b.blockerId)));
-    const ids = resolveMatchedUserIds(hashRows, myId, blocked);
+    // Old client-supplied hashes must not remain usable as forged phone ownership.
+    const verifiedRows = hashRows.filter(row => {
+      if (row.kind === "email") return true;
+      const phone = row.verifiedAt ? normalizePhone(row.phone) : null;
+      return row.kind === "phone" && !!phone && row.hash === hashContact("phone", phone);
+    });
+    const ids = resolveMatchedUserIds(verifiedRows, myId, blocked);
     if (ids.length === 0) { res.json({ matches: [] }); return; }
 
     const [userRows, followRows] = await Promise.all([
       db.select().from(users).where(and(
         inArray(users.clerkId, ids),
-        eq(users.accountType, "buyer"),
+        inArray(users.accountType, ["buyer", "seller", "both"]),
         isNull(users.suspendedAt),
         isNull(users.deletedAt),
       )),
@@ -95,16 +104,18 @@ router.post("/match", requireEnabled, rateLimit("contact-match"), validateBody(m
 router.post("/opt-in", requireEnabled, rateLimit("follow"), validateBody(optInBody), async (req, res) => {
   const myId = (req as any).clerkUserId as string;
   const phoneHash = (req.body ?? {}).phoneHash;
-  if (phoneHash !== undefined && phoneHash !== null && !isValidContactHash(phoneHash)) {
-    res.status(400).json({ error: "phoneHash must be a SHA-256 hex digest" });
-    return;
-  }
   try {
-    const [me] = await db.select({ email: users.email }).from(users).where(eq(users.clerkId, myId)).limit(1);
+    // smsPhone is written only after the existing SMS challenge succeeds.
+    const [me] = await db.select({ email: users.email, phone: users.smsPhone, verifiedAt: users.smsOptedInAt }).from(users).where(eq(users.clerkId, myId)).limit(1);
+    const phone = me?.verifiedAt ? normalizePhone(me.phone) : null;
+    if (phoneHash != null && (!phone || phoneHash !== hashContact("phone", phone))) {
+      res.status(400).json({ code: "PHONE_VERIFICATION_REQUIRED", error: "Verify your phone number with an SMS code before enabling phone matching." });
+      return;
+    }
     const email = normalizeEmail(me?.email);
     const rows: Array<{ userId: string; kind: "email" | "phone"; hash: string }> = [];
     if (email) rows.push({ userId: myId, kind: "email", hash: hashContact("email", email) });
-    if (typeof phoneHash === "string") rows.push({ userId: myId, kind: "phone", hash: phoneHash });
+    if (phoneHash != null && phone) rows.push({ userId: myId, kind: "phone", hash: hashContact("phone", phone) });
     if (rows.length === 0) { res.status(400).json({ error: "Add an email or phone number to your account first." }); return; }
     await db.transaction(async (tx) => {
       await tx.delete(userContactHashes).where(eq(userContactHashes.userId, myId));

@@ -14,3 +14,9 @@ Deferred or multi-request account mutations must carry the Clerk user ID capture
 **Why:** A client-side identity check cannot close the race where Clerk switches the active session between two requests; without a server comparison, queued onboarding or profile data can mutate the newly active account.
 
 **How to apply:** Include an expected account ID on chained or queued authenticated mutations, reject mismatches before writes, and keep retry payloads in user-scoped storage. Do not rely only on route cancellation or post-response checks.
+
+Do not automatically migrate legacy device-global private history into a user's account or the signed-out bucket when its original owner is unknown.
+
+**Why:** On a shared device, that history may belong to another account. Preserving local history is less important than avoiding cross-account disclosure.
+
+**How to apply:** Start isolated local buckets empty and recover signed-in history from the account's server records where available.

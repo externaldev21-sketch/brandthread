@@ -42,7 +42,7 @@ function personFields(row: {
     userId: row.clerkId,
     name,
     username: row.username ?? null,
-    handle: row.username ? `@${row.username}` : `@${name.toLowerCase().replace(/\s+/g, "")}`,
+    handle: row.username ? `@${row.username}` : "",
     avatarUrl: (typeof row.profileImageUrl === "string" && row.profileImageUrl.startsWith("http")
       ? row.profileImageUrl : row.avatarUrl) ?? null,
   };

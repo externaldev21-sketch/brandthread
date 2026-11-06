@@ -42,7 +42,7 @@ router.get("/", async (req, res) => {
       mutedUserId: r.mutedUserId,
       name,
       handle: p?.username ? `@${p.username}` : "",
-      avatarUrl: p?.profileImageUrl ?? p?.avatarUrl ?? null,
+      avatarUrl: (p?.profileImageUrl?.startsWith("http") ? p.profileImageUrl : p?.avatarUrl) ?? null,
       posts: r.mutePosts,
       stories: r.muteStories,
       messages: r.muteMessages,

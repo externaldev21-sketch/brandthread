@@ -62,6 +62,7 @@ const DEMO_STATS: Stats = {
 };
 
 export default function BuyerInviteScreen() {
+  const [showAllFriends, setShowAllFriends] = useState(false);
   const { theme } = useAppTheme();
   const styles = React.useMemo(() => makeStyles(theme), [theme]);
   const api = useApi();
@@ -183,7 +184,7 @@ export default function BuyerInviteScreen() {
               <Text style={styles.tileLabel}>Pending</Text>
             </View>
             <View style={styles.tile}>
-              <Text style={[styles.tileValue, earnedCents > 0 && { color: theme.success }]}>{formatCents(earnedCents)}</Text>
+              <Text style={styles.tileValue}>{formatCents(earnedCents)}</Text>
               <Text style={styles.tileLabel}>Earned</Text>
             </View>
           </View>
@@ -191,7 +192,7 @@ export default function BuyerInviteScreen() {
           {(stats?.referrals ?? []).length > 0 && (
             <View style={styles.joinedCard}>
               <Text style={styles.sectionLabel}>Your friends</Text>
-              {(stats?.referrals ?? []).slice(0, 10).map((r) => {
+              {(showAllFriends ? stats?.referrals ?? [] : (stats?.referrals ?? []).slice(0, 10)).map((r) => {
                 const rewarded = r.status === 'rewarded';
                 return (
                   <View key={r.inviteeId} style={styles.joinedRow}>
@@ -209,8 +210,10 @@ export default function BuyerInviteScreen() {
                   </View>
                 );
               })}
-              {(stats?.total ?? 0) > 10 && (
-                <Text style={styles.moreJoined}>+{(stats?.total ?? 0) - 10} more</Text>
+              {!showAllFriends && (stats?.referrals.length ?? 0) > 10 && (
+                <PressableScale onPress={() => setShowAllFriends(true)} accessibilityRole="button" accessibilityLabel="Show all invited friends" testID="invite-show-all-friends">
+                  <Text style={styles.moreJoined}>+{(stats?.referrals.length ?? 0) - 10} more</Text>
+                </PressableScale>
               )}
             </View>
           )}

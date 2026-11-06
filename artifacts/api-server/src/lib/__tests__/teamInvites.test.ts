@@ -5,6 +5,7 @@ vi.mock("@replit/connectors-sdk", () => ({
   },
 }));
 import {
+  teamInviteSponsorName,
   inviteUrls,
   resetTeamInviteReminderTracking,
   sendTeamInviteEmail,
@@ -14,6 +15,16 @@ import {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+describe("public invite sponsor identity", () => {
+  it("uses public branding, then display name, then @username, never a private name", () => {
+    expect(teamInviteSponsorName({ brandName: "Studio", displayName: "Public", username: "studio" })).toBe("Studio");
+    expect(teamInviteSponsorName({ brandName: " ", displayName: "Public", username: "studio" })).toBe("Public");
+    expect(teamInviteSponsorName({ displayName: "", username: "studio" })).toBe("@studio");
+    const privateOnly = { name: "Private signup name" };
+    expect(teamInviteSponsorName({ ...privateOnly, username: null })).toBe("A Brandthread seller");
+  });
 });
 
 describe("team invite emails", () => {

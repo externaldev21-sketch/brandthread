@@ -58,18 +58,24 @@ export async function assignEditionNumbers(
   for (const item of items) {
     const productId = item.variantId ? numbered.get(item.variantId) : undefined;
     if (!productId || item.quantity < 1) continue;
-    // Atomic claim of the next `quantity` numbers; no row back = the run is full.
+    const [run]: Array<{ issued: number; size: number | null }> = await tx
+      .select({ issued: products.editionIssued, size: products.editionSize })
+      .from(products).where(eq(products.id, productId)).for("update").limit(1);
+    if (!run || run.size === null) continue;
+    const quantity = Math.min(item.quantity, run.size - run.issued);
+    if (quantity < 1) continue;
+    // Claim only units that still fit; the row lock protects partial claims too.
     const [claimed]: Array<{ issued: number }> = await tx.update(products)
-      .set({ editionIssued: sql`${products.editionIssued} + ${item.quantity}` })
+      .set({ editionIssued: sql`${products.editionIssued} + ${quantity}` })
       .where(and(
         eq(products.id, productId),
         sql`${products.editionSize} IS NOT NULL`,
-        sql`${products.editionIssued} + ${item.quantity} <= ${products.editionSize}`,
+        sql`${products.editionIssued} + ${quantity} <= ${products.editionSize}`,
       ))
       .returning({ issued: products.editionIssued });
     if (!claimed) continue;
     await tx.update(orderItems)
-      .set({ editionNumber: claimed.issued - item.quantity + 1 })
+      .set({ editionNumber: claimed.issued - quantity + 1 })
       .where(eq(orderItems.id, item.id));
   }
 }

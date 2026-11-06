@@ -68,6 +68,7 @@ const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [
 const ACTION_LABELS: Record<string, string> = {
   dismiss: 'Dismissed',
   remove_content: 'Content removed',
+  remove_review_rating: 'Review and rating removed',
   suspend_user: 'Account suspended',
 };
 
@@ -144,6 +145,7 @@ export default function ReviewQueueScreen() {
     } : prev);
     showToast(action === 'dismiss'
       ? (item.source === 'auto_filter' ? 'Approved and published' : 'Report dismissed')
+      : action === 'remove_review_rating' ? 'Review and rating removed'
       : action === 'remove_content' ? 'Content removed' : `${item.owner?.name ?? 'Account'} suspended`);
   }
 
@@ -475,6 +477,15 @@ function ReviewSheet({
                       ? <ActivityIndicator color={theme.text} />
                       : <><Icon name="trash-2" size={16} color={theme.text} /><Text style={s.outlineText}>Remove {TARGET_LABELS[type]}</Text></>}
                   </PressableScale>
+                  {type === 'review' ? (
+                    <PrimaryButton
+                      label="Remove review and rating"
+                      icon="trash-2"
+                      onPress={() => run('remove_review_rating')}
+                      loading={busy === 'remove_review_rating'}
+                      disabled={!!busy}
+                    />
+                  ) : null}
                   {item.owner && !item.owner.suspended && !item.owner.deleted ? (
                     <PressableScale
                       onPress={() => setConfirmSuspend(true)}

@@ -223,12 +223,13 @@ router.get("/live/:id/share-preview", async (req, res) => {
         avatarUrl: users.avatarUrl,
         profileImageUrl: users.profileImageUrl,
         suspendedAt: users.suspendedAt,
+        deletedAt: users.deletedAt,
       })
       .from(liveStreams)
       .innerJoin(users, eq(users.clerkId, liveStreams.sellerId))
       .where(eq(liveStreams.id, id))
       .limit(1);
-    if (!row || row.suspendedAt) return res.status(404).json({ error: "Live not found", code: "NOT_FOUND" });
+    if (!row || row.suspendedAt || row.deletedAt) return res.status(404).json({ error: "Live not found", code: "NOT_FOUND" });
     setPublicCacheHeaders(res, { maxAgeSeconds: 30, staleWhileRevalidateSeconds: 60 });
     return res.json({
       hostName: clip(row.brandName || row.displayName, 80) ?? (row.username ? `@${row.username}` : "Brandthread"),

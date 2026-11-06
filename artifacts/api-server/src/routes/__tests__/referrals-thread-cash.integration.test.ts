@@ -35,7 +35,7 @@ let restoreEnv: () => void;
 async function call(method: string, path: string, userId?: string, body?: unknown) {
   const res = await fetch(`${base}/api/referrals${path}`, {
     method,
-    headers: { "content-type": "application/json", ...(userId ? { "x-test-user": userId } : {}) },
+    headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0 Brandthread-test", ...(userId ? { "x-test-user": userId } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: res.status, body: (await res.json()) as any };
@@ -69,6 +69,7 @@ beforeAll(async () => {
   const { default: router } = await import("../referrals");
   const app = express();
   app.use(express.json());
+  app.use((req: any, _res, next) => { req.clerkUserId = req.headers["x-test-user"]; next(); });
   app.use("/api/referrals", router);
   await new Promise<void>((resolve) => { server = app.listen(0, "127.0.0.1", () => resolve()); });
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -104,6 +105,38 @@ describe("referral program: give $5 / get $5 Thread Cash", () => {
     expect(stats.body.clicks).toBe(1);
   });
 
+  it("deduplicates simultaneous repeat visits and ignores bots without breaking links", async () => {
+    const before = (await call("GET", "/stats", inviterId)).body.clicks;
+    const responses = await Promise.all(Array.from({ length: 10 }, () => call("GET", `/invite/${code}`)));
+    expect(responses.every(response => response.status === 200 && response.body.valid)).toBe(true);
+    for (const agent of ["facebookexternalhit/1.1", "Googlebot", "curl/8"]) {
+      const response = await fetch(`${base}/api/referrals/invite/${code}`, { headers: { "user-agent": agent } });
+      expect(response.status).toBe(200);
+    }
+    expect((await call("GET", "/stats", inviterId)).body.clicks).toBe(before);
+  });
+
+  it("does not count the owner's signed-in visit and deduplicates a second browser", async () => {
+    const before = (await call("GET", "/stats", inviterId)).body.clicks;
+    await call("GET", `/invite/${code}`, inviterId);
+    expect((await call("GET", "/stats", inviterId)).body.clicks).toBe(before);
+    for (let i = 0; i < 2; i++) {
+      await fetch(`${base}/api/referrals/invite/${code}`, { headers: { "user-agent": "Mozilla/5.0 Second-browser" } });
+    }
+    expect((await call("GET", "/stats", inviterId)).body.clicks).toBe(before + 1);
+  });
+
+  it("can count the same visitor again on a new UTC calendar day", async () => {
+    const before = (await call("GET", "/stats", inviterId)).body.clicks;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Date.now() + 86_400_000));
+    try {
+      expect((await call("GET", `/invite/${code}`)).status).toBe(200);
+      expect((await call("GET", "/stats", inviterId)).body.clicks).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("gives the invitee $5 on joining and the inviter 500 points (unchanged), exactly once", async () => {
     const first = await call("POST", "/apply", friendA, { code });
     expect(first.status).toBe(200);

@@ -187,7 +187,7 @@ async function postsForTag(tag: string, sort: SortMode, cursorRaw: string | null
   });
 
   const last = pageRows[pageRows.length - 1];
-  const nextCursor = !hasMore || !last
+  const nextCursor = !hasMore || !last || (sort === "top" && offset + limit >= 1000)
     ? null
     : sort === "top"
       ? encodeCursor(`o${offset + limit}`)

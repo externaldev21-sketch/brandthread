@@ -41,6 +41,26 @@ vi.mock("../../../middlewares/requireAuth", () => ({
 // The flag is seeded OFF. Flip it per test without touching the shared
 // feature_flags row other test files read.
 const flags = vi.hoisted(() => ({ firstOrder: true }));
+const cardProof = vi.hoisted(() => ({ available: true }));
+// This accounting suite supplies a trusted, bound-card identity explicitly.
+// The real PaymentSheet flow has no such proof before pricing and must deny
+// the offer; that production behavior is covered below and in the identity suite.
+vi.mock("../../firstOrderDiscount", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../firstOrderDiscount")>();
+  return {
+    ...actual,
+    isFirstOrderDiscountEligible: (buyerId: string, forReservation = false, identity?: { sellerId: string }) =>
+      actual.isFirstOrderDiscountEligible(buyerId, forReservation, {
+        sellerId: identity?.sellerId ?? "unrelated-accounting-seller",
+        cardFingerprint: cardProof.available ? `verified-card-${buyerId}` : null,
+      }),
+    reserveFirstOrderDiscount: (tx: Parameters<typeof actual.reserveFirstOrderDiscount>[0], input: Parameters<typeof actual.reserveFirstOrderDiscount>[1]) =>
+      actual.reserveFirstOrderDiscount(tx, {
+        ...input, sellerId: input.sellerId ?? "unrelated-accounting-seller",
+        cardFingerprint: cardProof.available ? `verified-card-${input.buyerId}` : null,
+      }),
+  };
+});
 vi.mock("../../threadCash/wallet", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../threadCash/wallet")>()),
   isFeatureEnabled: async (key: string) => key === "firstOrderPlatformDiscount" ? flags.firstOrder : false,
@@ -77,6 +97,7 @@ afterAll(async () => {
 beforeEach(() => {
   fake.reset();
   flags.firstOrder = true;
+  cardProof.available = true;
 });
 
 const address = {
@@ -132,6 +153,17 @@ describe("first-order discount rule", () => {
 });
 
 describe("first-order discount at checkout", () => {
+  it("fails closed without verified identity for the card actually being charged, even if enabled", async () => {
+    cardProof.available = false;
+    const c = await cart("missing-card-proof");
+    const q = await quote(c.buyer, c.groups);
+    expect(q.status).toBe(200);
+    expect(q.body.groups[0].firstOrderDiscountCents).toBe(0);
+    const res = await call(app.base, "POST", PATH, c.buyer, payBody(c.groups));
+    expect(res.status).toBe(200);
+    expect(res.body.amountCents).toBe(4_000 + TAX(4_000));
+    expect(await claimOf(c.buyer)).toBeUndefined();
+  });
   it("takes $5 off the first order while the seller is still paid the full price", async () => {
     const c = await cart("first");
     const q = await quote(c.buyer, c.groups);

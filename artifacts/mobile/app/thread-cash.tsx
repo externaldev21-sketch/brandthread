@@ -249,7 +249,7 @@ export default function ThreadCashScreen() {
               <Text style={styles.balanceHint}>
                 {spendAtCheckout
                   ? "Thread Cash isn't money — it can't be cashed out or transferred for cash. Use it toward purchases in the app."
-                  : "Thread Cash isn't money — it can't be cashed out or transferred for cash. Spending it at checkout is coming soon; your balance is saved until then."}
+                  : `Thread Cash isn't money — it can't be cashed out or transferred for cash. Spending it at checkout is coming soon.${status?.config.expiryDays ? ` Rewards expire ${status.config.expiryDays} days after you earn them.` : ''}`}
               </Text>
             </BrandthreadCard>
 

@@ -222,4 +222,76 @@ describe("mystery boxes", () => {
     const sellerView = await (await request(`/api/mystery-boxes/orders/${order.id}`)).json();
     expect(sellerView.picks.map((p: any) => p.needsItem)).toEqual([false, true]);
   });
+
+  it("rejects inactive pool additions, hides legacy inactive names, and reports exclusions to the seller", async () => {
+    state.userId = sellerId;
+    const box = await makeProduct(sellerId, `Eligibility-box-${suffix}`, 2000, 10);
+    const candidates = await Promise.all(["A", "B", "C", "Draft", "Archived"].map(name =>
+      makeProduct(sellerId, `Eligibility-${name}-${suffix}`, 1000, 5)));
+    const items = candidates.map(item => ({ variantId: item.variantId, weight: 1 }));
+    expect((await request(`/api/mystery-boxes/${box.productId}`, "PUT", { items })).status).toBe(200);
+    await db.update(products).set({ status: "draft" }).where(eq(products.id, candidates[3].productId));
+    await db.update(products).set({ status: "archived" }).where(eq(products.id, candidates[4].productId));
+    const rejected = await request(`/api/mystery-boxes/${box.productId}`, "PUT", { items });
+    expect(rejected.status).toBe(400);
+    expect((await rejected.json()).code).toBe("INACTIVE_ITEMS");
+    const publicView = await (await request(`/api/mystery-boxes/public/${box.productId}`)).json();
+    expect(publicView.itemCount).toBe(3);
+    expect(publicView.odds.reduce((sum: number, item: any) => sum + item.chanceBps, 0)).toBe(10_000);
+    expect(JSON.stringify(publicView)).not.toMatch(/Eligibility-(Draft|Archived)/);
+    const sellerView = await (await request(`/api/mystery-boxes/${box.productId}`)).json();
+    expect(sellerView.excludedItems.map((item: any) => item.reason).sort()).toEqual(["archived", "draft"]);
+    const [line] = await db.select({ id: orderItems.id, orderId: orderItems.orderId })
+      .from(orderItems).where(eq(orderItems.variantId, boxVariant)).limit(1);
+    // Existing units 0/1 are resolved already; exercise 25 fresh units against
+    // 15 active and 10 inactive units of stock.
+    await db.update(orderItems).set({ variantId: box.variantId, quantity: 27 }).where(eq(orderItems.id, line.id));
+    const { resolveMysteryBoxPicks } = await import("../../lib/mysteryBox");
+    const picks = await db.transaction(tx => resolveMysteryBoxPicks(tx, line.orderId, () => 0));
+    expect(picks.picked).toHaveLength(15);
+    expect(picks.unfilled).toHaveLength(10);
+    expect(picks.picked.every(pick => ![candidates[3].variantId, candidates[4].variantId].includes(pick.variantId))).toBe(true);
+  });
+});
+
+describe("large mystery-box catalogs", () => {
+  it("pages beyond 1000 variants, searches the whole catalog, and reloads off-page selections", async () => {
+    state.userId = sellerId;
+    const bulk = await makeProduct(sellerId, "Bulk catalog", 2500, 10);
+    await db.insert(productVariants).values(Array.from({ length: 1005 }, (_, index) => ({
+      productId: bulk.productId, sku: `large-${suffix}-${index}`, size: "M", priceCents: 2500, stock: 10,
+    })));
+    const needle = await makeProduct(sellerId, "Zzz catalog needle", 3000, 10);
+    const seen: string[] = [];
+    let offset: number | null = 0;
+    for (let page = 0; offset !== null && page < 30; page++) {
+      const response = await request(`/api/mystery-boxes/${boxProduct}?offset=${offset}`);
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(body.catalog.length).toBeLessThanOrEqual(100);
+      seen.push(...body.catalog.map((row: any) => row.variantId));
+      offset = body.catalogNextOffset;
+    }
+    expect(offset).toBeNull();
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen.indexOf(needle.variantId)).toBeGreaterThan(1000);
+    expect(seen).not.toContain(foreignVariant);
+    const search = await (await request(`/api/mystery-boxes/${boxProduct}?q=Zzz%20catalog%20needle`)).json();
+    expect(search.catalog.map((row: any) => row.variantId)).toEqual([needle.variantId]);
+    const saved = await request(`/api/mystery-boxes/${boxProduct}`, "PUT", {
+      items: [{ variantId: needle.variantId, weight: 1 }],
+    });
+    expect(saved.status).toBe(200);
+    const reloaded = await (await request(`/api/mystery-boxes/${boxProduct}`)).json();
+    expect(reloaded.catalog.map((row: any) => row.variantId)).not.toContain(needle.variantId);
+    expect(reloaded.items[0].variantId).toBe(needle.variantId);
+    expect(reloaded.selectedCatalog.map((row: any) => row.variantId)).toContain(needle.variantId);
+  });
+
+  it("rejects invalid page and search inputs", async () => {
+    state.userId = sellerId;
+    for (const query of ["offset=-1", "offset=1.5", `q=${"x".repeat(201)}`]) {
+      expect((await request(`/api/mystery-boxes/${boxProduct}?${query}`)).status).toBe(400);
+    }
+  });
 });

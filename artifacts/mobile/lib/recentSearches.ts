@@ -6,7 +6,8 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const RECENT_SEARCHES_KEY = 'bt.search.recent.v1';
+export const RECENT_SEARCHES_KEY = 'bt.search.recent.v2:guest';
+const storageKey = (userId?: string | null) => userId ? `bt.search.recent.v2:user:${userId}` : RECENT_SEARCHES_KEY;
 export const MAX_RECENT_SEARCHES = 20;
 
 const norm = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -28,9 +29,9 @@ export function mergeRecent(local: string[], server: string[], max = MAX_RECENT_
   return [...local, ...server.filter((t) => !seen.has(norm(t)) && seen.add(norm(t)))].slice(0, max);
 }
 
-export async function loadRecentSearches(): Promise<string[]> {
+export async function loadRecentSearches(userId?: string | null): Promise<string[]> {
   try {
-    const raw = await AsyncStorage.getItem(RECENT_SEARCHES_KEY);
+    const raw = await AsyncStorage.getItem(storageKey(userId));
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === 'string') : [];
   } catch {
@@ -38,19 +39,19 @@ export async function loadRecentSearches(): Promise<string[]> {
   }
 }
 
-async function save(list: string[]): Promise<string[]> {
-  try { await AsyncStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(list)); } catch { /* best effort */ }
+async function save(list: string[], userId?: string | null): Promise<string[]> {
+  try { await AsyncStorage.setItem(storageKey(userId), JSON.stringify(list)); } catch { /* best effort */ }
   return list;
 }
 
-export async function addRecentSearch(term: string): Promise<string[]> {
-  return save(pushRecent(await loadRecentSearches(), term));
+export async function addRecentSearch(term: string, userId?: string | null): Promise<string[]> {
+  return save(pushRecent(await loadRecentSearches(userId), term), userId);
 }
 
-export async function removeRecentSearch(term: string): Promise<string[]> {
-  return save(dropRecent(await loadRecentSearches(), term));
+export async function removeRecentSearch(term: string, userId?: string | null): Promise<string[]> {
+  return save(dropRecent(await loadRecentSearches(userId), term), userId);
 }
 
-export async function clearRecentSearches(): Promise<void> {
-  try { await AsyncStorage.removeItem(RECENT_SEARCHES_KEY); } catch { /* best effort */ }
+export async function clearRecentSearches(userId?: string | null): Promise<void> {
+  try { await AsyncStorage.removeItem(storageKey(userId)); } catch { /* best effort */ }
 }

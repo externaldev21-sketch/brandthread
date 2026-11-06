@@ -217,19 +217,10 @@ router.post("/token", validateBody(callTokenBody), async (req, res) => {
     .innerJoin(manufacturers, eq(manufacturerThreads.manufacturerId, manufacturers.id))
     .where(eq(manufacturerThreads.id, threadId))
     .limit(1);
-  let channelPrefix = "mfr";
+  const channelPrefix = "mfr";
   if (!isAuthorizedManufacturerThreadParticipant(callerId, thread)) {
-    const [ordinaryParticipant] = await db.select({ userId: conversationParticipants.userId })
-      .from(conversationParticipants)
-      .where(and(
-        eq(conversationParticipants.conversationId, threadId),
-        eq(conversationParticipants.userId, callerId),
-      ))
-      .limit(1);
-    if (!ordinaryParticipant) {
-      return res.status(403).json({ error: "Not a participant in this conversation" });
-    }
-    channelPrefix = "call";
+    // Social DMs use /dm/calls, including its block and call-permission checks.
+    return res.status(403).json({ error: "Not a participant in this conversation" });
   }
 
   const appId   = process.env.AGORA_APP_ID ?? "";
@@ -267,7 +258,7 @@ router.post("/token", validateBody(callTokenBody), async (req, res) => {
 // ─── POST /api/call/token/renew ───────────────────────────────────────────────
 //
 // Renewal is intentionally manufacturer-thread-only. Unlike the initial token
-// endpoint's legacy DM fallback, a renewal must prove that the caller is still
+// endpoint, a renewal must prove that the caller is still
 // one of the two participants on the same authoritative thread.
 router.post("/token/renew", validateBody(callRenewBody), async (req, res) => {
   const callerId = (req as any).clerkUserId as string;

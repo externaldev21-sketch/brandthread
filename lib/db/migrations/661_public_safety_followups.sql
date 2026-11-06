@@ -1,0 +1,11 @@
+ALTER TABLE launch_waitlist_signups ADD COLUMN IF NOT EXISTS confirmed_at timestamptz;
+ALTER TABLE launch_waitlist_signups ADD COLUMN IF NOT EXISTS unsubscribed_at timestamptz;
+ALTER TABLE launch_waitlist_signups ADD COLUMN IF NOT EXISTS confirmation_token_hash text;
+ALTER TABLE launch_waitlist_signups ADD COLUMN IF NOT EXISTS confirmation_expires_at timestamptz;
+ALTER TABLE launch_waitlist_signups ADD COLUMN IF NOT EXISTS unsubscribe_token_hash text;
+ALTER TABLE launch_waitlist_signups ADD COLUMN IF NOT EXISTS confirmation_sent_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS launch_waitlist_confirm_token_idx ON launch_waitlist_signups(confirmation_token_hash) WHERE confirmation_token_hash IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS launch_waitlist_unsubscribe_token_idx ON launch_waitlist_signups(unsubscribe_token_hash) WHERE unsubscribe_token_hash IS NOT NULL;
+ALTER TABLE giveaway_winners ADD COLUMN IF NOT EXISTS claim_deadline_at timestamptz NOT NULL DEFAULT (now() + interval '72 hours');
+ALTER TABLE giveaway_winners ADD COLUMN IF NOT EXISTS claimed_at timestamptz;
+ALTER TABLE giveaway_winners ADD COLUMN IF NOT EXISTS shipping_address jsonb;

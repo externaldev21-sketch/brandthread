@@ -49,6 +49,7 @@ vi.mock("@workspace/db", () => {
     },
     users: table("users"), follows: table("follows"), followRequests: table("follow_requests"),
     closeFriends: table("close_friends"), blocks: table("blocks"), notificationsFeed: table("notifications_feed"),
+    accountMutes: table("account_mutes"), userMutes: table("user_mutes"),
   };
 });
 
@@ -65,12 +66,14 @@ vi.mock("../../lib/safety", () => ({
 vi.mock("../../lib/conversationRouting", () => ({
   promotePendingRequestsOnFollow: async (...a: any[]) => { s.promoted.push(a); },
 }));
+vi.mock("../public", () => ({ resolveToClerkId: async (id: string) => id }));
 
 async function start() {
   const { default: router } = await import("../follow-requests");
   const app = express();
   app.use(express.json());
   app.use("/api/social", router);
+  app.use("/api/social/account-mutes", (await import("../account-mutes")).default);
   const server: Server = await new Promise((r) => { const x = app.listen(0, "127.0.0.1", () => r(x)); });
   return { server, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/social` };
 }
@@ -81,6 +84,35 @@ beforeEach(() => {
 });
 
 describe("follow request approval", () => {
+  it.each([
+    ["/objects/private-avatar.png", "https://cdn.test/fallback.png"],
+    ["https://cdn.test/profile.png", "https://cdn.test/profile.png"],
+  ])("uses only public profile image URLs in the muted accounts list: %s", async (profileImageUrl, expected) => {
+    s.selects = [
+      [{ mutedUserId: "muted", createdAt: new Date(), mutePosts: true, muteStories: true, muteMessages: false }],
+      [{ clerkId: "muted", profileImageUrl, avatarUrl: "https://cdn.test/fallback.png" }],
+    ];
+    const { server, base } = await start();
+    try {
+      const response = await fetch(`${base}/account-mutes`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject([{ avatarUrl: expected }]);
+    } finally { server.close(); }
+  });
+
+  it("does not invent a handle from a person's name", async () => {
+    s.selects = [[{
+      clerkId: "requester", name: "Private Name", displayName: "Public Name", username: "",
+      profileImageUrl: null, avatarUrl: null, requestedAt: new Date(),
+    }]];
+    const { server, base } = await start();
+    try {
+      const response = await fetch(`${base}/follow-requests`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject([{ handle: "", name: "Public Name" }]);
+    } finally { server.close(); }
+  });
+
   it("approve deletes the request and inserts the follows row in one transaction, then notifies the requester", async () => {
     s.txDeletes = [[{ requesterId: "req-1", targetId: "me-1" }]];
     s.txSelects = [[]]; // no block
@@ -213,7 +245,7 @@ describe("close friends", () => {
     try {
       const body: any = await (await fetch(`${base}/close-friends`)).json();
       expect(body.friendIds).toEqual(["a"]);
-      expect(body.friends[0]).toMatchObject({ userId: "a", name: "Aa", handle: "@aa" });
+      expect(body.friends[0]).toMatchObject({ userId: "a", name: "Aa", handle: "" });
     } finally { server.close(); }
   });
 });

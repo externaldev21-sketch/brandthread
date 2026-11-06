@@ -97,7 +97,8 @@ vi.mock("../../lib/logger", () => ({
   },
 }));
 
-vi.mock("../../lib/teamInvites", () => ({
+vi.mock("../../lib/teamInvites", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../lib/teamInvites")>(),
   inviteUrls: (token: string) => ({ inviteUrl: `https://example.com/?token=${token}` }),
   sendTeamInviteEmail: async (
     _to: string,

@@ -109,4 +109,17 @@ describe("GET /api/buyer/wrapped", () => {
     expect((await call("/api/buyer/wrapped?month=2099-01")).status).toBe(400);
     expect((await call("/api/buyer/wrapped?month=nope")).status).toBe(400);
   });
+
+  it("uses the buyer's local purchase month and falls back from a blank brand name", async () => {
+    auth.user = me;
+    await db.update(users).set({ timezone: "America/Los_Angeles" }).where(eq(users.clerkId, me));
+    await db.update(users).set({ brandName: "   ", displayName: "Public label" }).where(eq(users.clerkId, brandA));
+    await order(me, brandA, "a1", 1, 100, new Date("2026-09-01T06:30:00Z")); // Aug 31 in LA
+    await order(me, brandA, "a1", 1, 100, new Date("2026-10-01T06:30:00Z")); // Sep 30 in LA
+    const response = await call("/api/buyer/wrapped?month=2026-09");
+    expect(response.status).toBe(200);
+    expect(response.body.totalPieces).toBe(5);
+    expect(response.body.topBrands[0].name).toBe("Public label");
+    expect(response.body.mostPosted.brand).toBe("Public label");
+  });
 });

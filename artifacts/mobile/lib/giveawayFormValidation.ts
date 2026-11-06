@@ -5,6 +5,21 @@
  * Pure: no I/O, `now` is injectable for tests.
  */
 import type { GiveawayForm } from './giveawayEditForm';
+import { parseDecimalToCents } from './money';
+
+export function giveawayPrizeValueError(value: string, address: string): string | null {
+  const cents = parseDecimalToCents(value);
+  if (cents == null || cents < 1 || cents > 100_000_000) return 'Enter an approximate retail value from $0.01 to $1,000,000 USD per prize.';
+  if (address.trim().length < 10 || address.trim().length > 500 || /[\r\n\x00-\x1f]/.test(address)) {
+    return "Enter the sponsor's public business mailing address (10–500 characters, on one line).";
+  }
+  return null;
+}
+
+export function giveawayPrizeValueWarning(value: string, winners: string): boolean {
+  const cents = parseDecimalToCents(value);
+  return cents != null && cents * Number(winners) > 500_000;
+}
 
 export const GIVEAWAY_LIMITS = {
   title: 80,

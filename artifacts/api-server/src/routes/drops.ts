@@ -588,7 +588,13 @@ router.post("/:id/broadcast", requireRole("manager"), validateInput({ params: dr
     return res.status(400).json({ error: "Only active drops can be broadcast to followers.", code: "DROP_NOT_ACTIVE" });
   }
 
-  const result = await deliverDropBroadcast(drop.id, sellerId);
+  let result;
+  try {
+    result = await deliverDropBroadcast(drop.id, sellerId);
+  } catch (err: any) {
+    if (err.status === 400) return res.status(400).json({ error: err.message });
+    throw err;
+  }
   if (!result) {
     return res.status(409).json({ error: "This drop has already been broadcast to your followers.", code: "ALREADY_BROADCAST" });
   }

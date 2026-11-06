@@ -8,11 +8,14 @@
  */
 
 const DAY_MS = 86_400_000;
+import { parseDecimalToCents } from './money';
 
 export interface ServerGiveaway {
   id: string;
   title: string;
   prizeText: string;
+  prizeRetailValueCents?: number | null;
+  sponsorBusinessAddress?: string | null;
   productId: string | null;
   postId: string | null;
   startsAt: string;
@@ -28,6 +31,8 @@ export interface ServerGiveaway {
 export interface GiveawayForm {
   title: string;
   prize: string;
+  prizeValue?: string;
+  sponsorAddress?: string;
   winners: string;
   days: string;
   region: string;
@@ -55,6 +60,8 @@ export function formFromGiveaway(g: ServerGiveaway): GiveawayForm {
   return {
     title: g.title ?? '',
     prize: g.prizeText ?? '',
+    prizeValue: g.prizeRetailValueCents == null ? '' : (g.prizeRetailValueCents / 100).toFixed(2),
+    sponsorAddress: g.sponsorBusinessAddress ?? '',
     winners: String(g.winnerCount ?? 1),
     days: String(durationDays(g.startsAt, g.endsAt)),
     region: g.region ?? '',
@@ -104,5 +111,7 @@ export function buildGiveawayPatch(g: ServerGiveaway, form: GiveawayForm, now: n
     region: form.region,
     eligibility: form.eligibility,
     rulesText: form.rules,
+    ...(form.prizeValue !== undefined ? { prizeRetailValueCents: parseDecimalToCents(form.prizeValue) } : {}),
+    ...(form.sponsorAddress !== undefined ? { sponsorBusinessAddress: form.sponsorAddress.trim() } : {}),
   };
 }

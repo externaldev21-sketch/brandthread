@@ -20,12 +20,12 @@ import {
   db, products, productVariants, orders, orderItems,
   mysteryBoxPools, mysteryBoxPoolItems, mysteryBoxPicks,
 } from "@workspace/db";
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { teamContext, requireRole } from "../middlewares/requireRole";
 import { setPublicCacheHeaders } from "../lib/httpCache";
 import { isUuid } from "../lib/productPairings";
-import { parsePoolInput } from "../lib/mysteryBox";
+import { chanceBasisPoints, parsePoolInput } from "../lib/mysteryBox";
 
 const router = Router();
 
@@ -51,19 +51,21 @@ router.get("/public/:productId", async (req, res) => {
       .from(mysteryBoxPoolItems)
       .innerJoin(productVariants, eq(productVariants.id, mysteryBoxPoolItems.variantId))
       .innerJoin(products, eq(products.id, productVariants.productId))
-      .where(and(eq(mysteryBoxPoolItems.productId, productId), sql`${productVariants.stock} > 0`));
+      .where(and(eq(mysteryBoxPoolItems.productId, productId), sql`${productVariants.stock} > 0`,
+        eq(products.status, "active"), isNull(products.deletedAt)))
+      .orderBy(asc(mysteryBoxPoolItems.variantId));
     const prices = items.map((i) => i.priceCents);
-    const totalWeight = items.reduce((s, i) => s + i.weight, 0);
+    const chances = chanceBasisPoints(items.map(i => i.weight));
     res.json({
       isMysteryBox: true,
       itemCount: items.length,
       priceRange: prices.length ? { minCents: Math.min(...prices), maxCents: Math.max(...prices) } : null,
       reveal: pool.reveal,
       // Always disclose odds, including pools saved with the old false default.
-      odds: items.map((i) => ({
+      odds: items.map((i, index) => ({
         name: i.name,
         variantLabel: [i.size, i.color].filter(Boolean).join(" / ") || null,
-        chanceBps: Math.round((i.weight / totalWeight) * 10000),
+        chanceBps: chances[index],
       })),
     });
   } catch (err) {
@@ -161,34 +163,58 @@ async function ownProduct(ownerId: string, productId: string) {
   return product ?? null;
 }
 
-async function loadPool(productId: string, ownerId: string) {
+async function loadPool(productId: string, ownerId: string, offset = 0, search = "") {
   const [pool] = await db.select().from(mysteryBoxPools).where(eq(mysteryBoxPools.productId, productId)).limit(1);
-  const items = pool ? await db.select({ variantId: mysteryBoxPoolItems.variantId, weight: mysteryBoxPoolItems.weight })
-    .from(mysteryBoxPoolItems).where(eq(mysteryBoxPoolItems.productId, productId)) : [];
+  const items = pool ? await db.select({ variantId: mysteryBoxPoolItems.variantId, weight: mysteryBoxPoolItems.weight,
+    name: products.name, status: products.status, deletedAt: products.deletedAt })
+    .from(mysteryBoxPoolItems)
+    .innerJoin(productVariants, eq(productVariants.id, mysteryBoxPoolItems.variantId))
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(eq(mysteryBoxPoolItems.productId, productId)) : [];
   // What the seller can pick from: their own non-deleted products, excluding
   // this box and any other mystery box.
-  const catalog = await db.select({
+  const columns = {
     variantId: productVariants.id, productId: products.id, name: products.name, images: products.images,
     size: productVariants.size, color: productVariants.color, priceCents: productVariants.priceCents,
     stock: productVariants.stock, status: products.status,
-  })
+  };
+  const eligible = and(
+    eq(products.ownerId, ownerId), isNull(products.deletedAt), ne(products.id, productId),
+    sql`NOT EXISTS (SELECT 1 FROM mystery_box_pools p WHERE p.product_id = ${products.id})`,
+  );
+  // Stable tie-breaking prevents equal product names/sizes from skipping rows.
+  const pageSize = 100;
+  const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+  const page = await db.select(columns)
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
     .where(and(
-      eq(products.ownerId, ownerId), isNull(products.deletedAt), ne(products.id, productId),
-      sql`NOT EXISTS (SELECT 1 FROM mystery_box_pools p WHERE p.product_id = ${products.id})`,
+      eligible,
+      search ? or(ilike(products.name, pattern), ilike(productVariants.sku, pattern),
+        ilike(productVariants.size, pattern), ilike(productVariants.color, pattern)) : undefined,
     ))
-    .orderBy(asc(products.name), asc(productVariants.size))
-    .limit(1000);
+    .orderBy(asc(products.name), asc(productVariants.size), asc(productVariants.id))
+    .limit(pageSize + 1).offset(offset);
+  const catalog = page.slice(0, pageSize);
+  // Selected items must remain visible even when they are not on this page.
+  const selectedCatalog = items.length ? await db.select(columns).from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(and(eligible, inArray(productVariants.id, items.map(item => item.variantId)))) : [];
+  const mapCatalog = (c: typeof catalog[number]) => ({
+    variantId: c.variantId, productId: c.productId, name: c.name, image: c.images?.[0] ?? null,
+    size: c.size, color: c.color, priceCents: c.priceCents, stock: c.stock, active: c.status === "active",
+  });
   return {
     isMysteryBox: Boolean(pool),
     reveal: pool?.reveal ?? "at_purchase",
     showOdds: true,
-    items,
-    catalog: catalog.map((c) => ({
-      variantId: c.variantId, productId: c.productId, name: c.name, image: c.images?.[0] ?? null,
-      size: c.size, color: c.color, priceCents: c.priceCents, stock: c.stock, active: c.status === "active",
+    items: items.map(({ variantId, weight }) => ({ variantId, weight })),
+    excludedItems: items.filter(i => i.status !== "active" || i.deletedAt).map(i => ({
+      variantId: i.variantId, name: i.name, reason: i.deletedAt ? "deleted" : i.status,
     })),
+    catalog: catalog.map(mapCatalog),
+    selectedCatalog: selectedCatalog.map(mapCatalog),
+    catalogNextOffset: page.length > pageSize ? offset + pageSize : null,
   };
 }
 
@@ -196,7 +222,12 @@ router.get("/:productId", async (req, res) => {
   const ownerId = (req as any).clerkUserId as string;
   const product = await ownProduct(ownerId, req.params.productId);
   if (!product) { res.status(404).json({ error: "Product not found" }); return; }
-  res.json(await loadPool(product.id, ownerId));
+  const offset = Number(req.query.offset ?? 0);
+  const search = req.query.q ?? "";
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10_000_000 || typeof search !== "string" || search.length > 200) {
+    res.status(400).json({ error: "Invalid catalog page or search" }); return;
+  }
+  res.json(await loadPool(product.id, ownerId, offset, search.trim()));
 });
 
 router.put("/:productId", requireRole("manager"), async (req, res) => {
@@ -216,13 +247,19 @@ router.put("/:productId", requireRole("manager"), async (req, res) => {
   if (items.length === 0) { res.status(400).json({ error: "Pick at least one item.", code: "INVALID_ITEMS" }); return; }
 
   const ids = items.map((i) => i.variantId);
-  const owned = await db.select({ id: productVariants.id, productId: productVariants.productId })
+  const owned = await db.select({ id: productVariants.id, productId: productVariants.productId, status: products.status, name: products.name })
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
     .where(and(inArray(productVariants.id, ids), eq(products.ownerId, ownerId), isNull(products.deletedAt)));
   const ownedIds = new Set(owned.map((o) => o.id));
   if (ids.some((id) => !ownedIds.has(id)) || owned.some((o) => o.productId === product.id)) {
     res.status(400).json({ error: "Items must be your own products.", code: "NOT_OWNER" });
+    return;
+  }
+  const inactive = owned.filter(item => item.status !== "active");
+  if (inactive.length) {
+    res.status(400).json({ code: "INACTIVE_ITEMS", error: "Only active products can be included in a mystery box.",
+      excludedItems: inactive.map(item => ({ variantId: item.id, name: item.name, reason: item.status })) });
     return;
   }
   const nested = await db.select({ id: mysteryBoxPools.productId }).from(mysteryBoxPools)

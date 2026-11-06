@@ -10,7 +10,7 @@ const ADDRESS_LIST_FAILURE = "buyer-address-list";
 const FAILURE_TTL_MS = 10 * 60 * 1_000;
 
 const buyerFixtureSchema = z.object({
-  buyerId: z.string().trim().min(1).max(200),
+  buyerId: z.string().trim().max(200).regex(/^release_test_[A-Za-z0-9_-]+$/),
   email: z.string().trim().email(),
   labels: z.tuple([
     z.string().trim().min(1).max(80),
@@ -19,7 +19,7 @@ const buyerFixtureSchema = z.object({
 });
 
 const buyerIdSchema = z.object({
-  buyerId: z.string().trim().min(1).max(200),
+  buyerId: z.string().trim().max(200).regex(/^release_test_[A-Za-z0-9_-]+$/),
 });
 
 function authorized(requestToken: unknown): boolean {
@@ -33,7 +33,7 @@ function authorized(requestToken: unknown): boolean {
 }
 
 router.use((req, res, next) => {
-  if (!authorized(req.header("x-release-test-control-token"))) {
+  if (process.env.NODE_ENV === "production" || !authorized(req.header("x-release-test-control-token"))) {
     res.status(404).json({ error: "Not found" });
     return;
   }
@@ -146,6 +146,7 @@ router.post(
 );
 
 export async function consumeBuyerAddressListFailure(buyerId: string): Promise<boolean> {
+  if (process.env.NODE_ENV === "production" || !/^release_test_[A-Za-z0-9_-]+$/.test(buyerId)) return false;
   const result = await db.execute(sql`
     DELETE FROM release_test_failure_claims
     WHERE buyer_id = ${buyerId}

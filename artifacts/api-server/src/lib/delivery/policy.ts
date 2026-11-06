@@ -184,11 +184,9 @@ export type TimelineInput = {
 export function currentStepKey(input: Pick<TimelineInput, "status" | "trackingStatus" | "deliveredAt">): TimelineStepKey {
   if (input.deliveredAt || input.status === "delivered" || input.trackingStatus === "delivered") return "delivered";
   if (input.trackingStatus === "out_for_delivery") return "out_for_delivery";
-  if (
-    input.status === "shipped"
-    || ["accepted", "in_transit", "label_created", "exception"].includes(input.trackingStatus ?? "")
-  ) return "shipped";
-  if (["processing", "fulfilled", "label_purchasing"].includes(input.status)) return "preparing";
+  if (["in_transit", "exception"].includes(input.trackingStatus ?? "")) return "shipped";
+  if (["label_created", "accepted"].includes(input.trackingStatus ?? "")
+    || ["processing", "fulfilled", "label_purchasing", "shipped"].includes(input.status)) return "preparing";
   return "ordered";
 }
 

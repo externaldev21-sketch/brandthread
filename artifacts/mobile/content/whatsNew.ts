@@ -13,6 +13,7 @@ export interface WhatsNewItem {
   icon: keyof typeof Feather.glyphMap;
   title: string;
   body: string;
+  audience?: 'buyer' | 'seller' | 'all';
 }
 
 export interface WhatsNewNotes {
@@ -23,8 +24,13 @@ export interface WhatsNewNotes {
 export const WHATS_NEW: WhatsNewNotes = {
   id: '1.0.0',
   items: [
-    { icon: 'hash', title: 'Shorter order numbers', body: 'New orders get a number like BT-4821 that\'s easy to read out.' },
-    { icon: 'volume-2', title: 'Sale sound', body: 'Hear a cha-ching when an order comes in. Turn it off in Notifications.' },
-    { icon: 'wifi-off', title: 'Orders offline', body: 'Your latest orders still open when you lose signal.' },
+    { icon: 'hash', title: 'Welcome to Brandthread', body: 'Discover independent fashion brands and their latest collections.' },
+    { icon: 'shopping-bag', title: 'Shop your favorites', body: 'Explore products, follow brands, and track your orders.', audience: 'buyer' },
+    { icon: 'package', title: 'Build your store', body: 'List products, manage orders, and connect with customers.', audience: 'seller' },
+    { icon: 'volume-2', title: 'Sale sound', body: 'Choose whether new orders play a sound in Notifications.', audience: 'seller' },
   ],
 };
+
+export function whatsNewForAudience(notes: WhatsNewNotes, audience: 'buyer' | 'seller'): WhatsNewNotes {
+  return { ...notes, items: notes.items.filter(item => !item.audience || item.audience === 'all' || item.audience === audience) };
+}

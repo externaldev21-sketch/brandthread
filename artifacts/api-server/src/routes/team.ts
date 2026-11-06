@@ -35,6 +35,7 @@ import {
   inviteUrls,
   resetTeamInviteReminderTracking,
   sendTeamInviteEmail,
+  teamInviteSponsorName,
 } from "../lib/teamInvites";
 import crypto from "crypto";
 import { getVerifiedPlanAccess, sendPlanLimitReached, sendPlanLookupUnavailable } from "../lib/planAccess";
@@ -590,7 +591,7 @@ router.post("/invite", requireRole("owner"), validateBody(teamInviteBody), async
   const normEmail = resolvedEmail.trim().toLowerCase();
 
   const [ownerUser] = await db
-    .select({ email: users.email, name: users.name, displayName: users.displayName, brandName: users.brandName })
+    .select({ email: users.email, username: users.username, displayName: users.displayName, brandName: users.brandName })
     .from(users)
     .where(eq(users.clerkId, ownerId))
     .limit(1);
@@ -661,7 +662,7 @@ router.post("/invite", requireRole("owner"), validateBody(teamInviteBody), async
     "team", member.id, { email: normEmail, role },
   );
 
-  const ownerName = ownerUser?.brandName ?? ownerUser?.displayName ?? ownerUser?.name ?? "A Brandthread seller";
+  const ownerName = teamInviteSponsorName(ownerUser);
   const emailSent = await sendTeamInviteEmail(normEmail, ownerName, role, inviteUrl);
 
   res.json({ ok: true, member: decorateMember(member, true), inviteToken, inviteUrl, deepLink, emailSent });

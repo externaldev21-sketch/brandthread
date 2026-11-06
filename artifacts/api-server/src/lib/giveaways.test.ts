@@ -108,6 +108,37 @@ describe("classifyEntries", () => {
   };
   const c = (id: string, body: string, iso: string) => ({ id, body, createdAt: at(iso) });
 
+  it("keeps the earliest qualifying profile, not the alphabetically first one", () => {
+    const out = classifyEntries({
+      ...base, userIds: ["a", "b", "c"], following: new Set(["a", "b", "c"]), comments: null,
+      personIds: new Map([["a", "login"], ["b", "login"]]),
+      followedAt: new Map([["a", at("2026-06-04T00:00:00Z")], ["b", at("2026-06-02T00:00:00Z")]]),
+    });
+    expect(out.find(entry => entry.userId === "a")).toMatchObject({ eligible: false, excludedReason: "duplicate_person" });
+    expect(out.filter(entry => entry.eligible).map(entry => entry.userId)).toEqual(["b", "c"]);
+  });
+
+  it("waits for both follow and comment qualification before comparing profiles", () => {
+    const out = classifyEntries({
+      ...base, userIds: ["a", "b"], following: new Set(["a", "b"]),
+      personIds: new Map([["a", "login"], ["b", "login"]]),
+      followedAt: new Map([["a", at("2026-06-05T00:00:00Z")], ["b", at("2026-06-02T00:00:00Z")]]),
+      comments: new Map([
+        ["a", [c("a-comment", "Real comment", "2026-06-01T00:00:00Z")]],
+        ["b", [c("b-comment", "Real comment", "2026-06-03T00:00:00Z")]],
+      ]),
+    });
+    expect(out.find(entry => entry.eligible)?.userId).toBe("b");
+  });
+
+  it("does not let an unqualified sibling displace a qualified entry", () => {
+    const out = classifyEntries({
+      ...base, userIds: ["a", "b"], following: new Set(["b"]), comments: null,
+      personIds: new Map([["a", "login"], ["b", "login"]]),
+    });
+    expect(out.find(entry => entry.userId === "b")?.eligible).toBe(true);
+  });
+
   it("dedupes to one entry per person even with many comments", () => {
     const comments = new Map([["a", [c("1", "first!", "2026-06-02T00:00:00Z"), c("2", "second", "2026-06-03T00:00:00Z")]]]);
     const out = classifyEntries({ ...base, userIds: ["a", "a", "a"], following: new Set(["a"]), comments });
@@ -176,6 +207,7 @@ describe("classifyEntries", () => {
 describe("Apple / Google sponsor disclaimer (QA-0100)", () => {
   const base = {
     title: "Spring drop", prizeText: "A hoodie", startsAt: new Date("2030-06-01T00:00:00Z").toISOString(),
+    prizeRetailValueCents: 20_000, sponsorBusinessAddress: "123 Example Street, New York, NY 10001, USA",
     endsAt: new Date("2030-06-08T00:00:00Z").toISOString(), winnerCount: 1,
   };
   it("is not saved in the editable template; the required read-time footer supplies it", () => {
@@ -209,13 +241,22 @@ describe("buildRulesTemplate", () => {
     winnerCount: 2, postEntry: true,
   };
   it("always states no purchase necessary and names the prize, dates and winner count", () => {
-    const t = buildRulesTemplate(input);
+    const t = buildRulesTemplate({ ...input, timezone: "UTC" });
     expect(t).toMatch(/NO PURCHASE NECESSARY/);
     expect(t).toContain("A $200 store credit");
     expect(t).toContain("June 1, 2026");
     expect(t).toContain("June 8, 2026");
     expect(t).toContain("2 winners");
     expect(t).toContain("comment on the featured post");
+  });
+  it("includes local start/end times and timezone across daylight-saving changes", () => {
+    const t = buildRulesTemplate({
+      ...input, timezone: "America/Los_Angeles",
+      startsAt: new Date("2026-03-08T05:00:00Z"), endsAt: new Date("2026-03-09T04:00:00Z"),
+    });
+    expect(t).toContain("March 7, 2026 at 9:00 PM PST");
+    expect(t).toContain("March 8, 2026 at 9:00 PM PDT");
+    expect(t).not.toContain("(UTC)");
   });
   it("uses supplied eligibility/region and follow-only wording", () => {
     const t = buildRulesTemplate({ ...input, winnerCount: 1, postEntry: false, region: "the United States", eligibility: "Open to residents 18+" });
@@ -230,6 +271,7 @@ describe("validateGiveawayInput", () => {
   const now = new Date("2026-05-30T00:00:00Z");
   const ok = {
     title: "Summer giveaway", prizeText: "A hoodie", startsAt: start.toISOString(), endsAt: end.toISOString(),
+    prizeRetailValueCents: 20_000, sponsorBusinessAddress: "123 Example Street, New York, NY 10001, USA",
     rulesText: "NO PURCHASE NECESSARY", winnerCount: 2,
   };
   it("accepts a valid payload", () => {

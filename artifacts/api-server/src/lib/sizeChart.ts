@@ -52,12 +52,23 @@ export function normalizeSizeChart(input: unknown): Result {
 }
 
 function convertCell(value: string, factor: number): string {
-  // Only plain numbers and numeric ranges ("36-38") are converted; anything
-  // else ("One size", "—") is left exactly as the seller typed it.
-  const m = value.match(/^(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?$/);
-  if (!m) return value;
+  const fractions: Record<string, string> = {
+    '¼': '1/4', '½': '1/2', '¾': '3/4', '⅐': '1/7', '⅑': '1/9', '⅒': '1/10',
+    '⅓': '1/3', '⅔': '2/3', '⅕': '1/5', '⅖': '2/5', '⅗': '3/5', '⅘': '4/5',
+    '⅙': '1/6', '⅚': '5/6', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8',
+  };
+  const parts = value.replace(/,/g, '.').replace(/[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/g, ch => ` ${fractions[ch]}`)
+    .trim().split(/\s*[-–—]\s*/);
+  if (parts.length > 2) return value;
+  const numbers = parts.map(part => {
+    const fraction = part.trim().match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);
+    if (fraction) return Number(fraction[3]) > 0
+      ? Number(fraction[1] ?? 0) + Number(fraction[2]) / Number(fraction[3]) : NaN;
+    return /^\d+(?:\.\d+)?$/.test(part.trim()) ? Number(part.trim()) : NaN;
+  });
+  if (numbers.some(n => !Number.isFinite(n * factor))) return value;
   const fmt = (n: number) => String(Math.round(n * factor * 2) / 2);
-  return m[2] ? `${fmt(Number(m[1]))}-${fmt(Number(m[2]))}` : fmt(Number(m[1]));
+  return numbers.map(fmt).join('-');
 }
 
 /** Converts every numeric cell between inches and cm (rounded to 0.5). */

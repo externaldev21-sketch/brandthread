@@ -10,6 +10,8 @@
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { db, drops, orders } from "@workspace/db";
 import { logger } from "../logger";
+import { getSellerTimezone } from "../sellerAvailability";
+import { afterCalendarDay } from "../userTimezone";
 import { publishNotification } from "../../routes/notifications-feed";
 import { reversePurchasePointsOnce } from "../../routes/loyalty";
 import { advanceDropEscrow, recoverLabelCost, sweepOrderReleases } from "./escrow";
@@ -207,7 +209,7 @@ export async function runMoneySweep(now = new Date()): Promise<{
   completedDrops: number;
   releasesSettled: number;
 }> {
-  const overdue = await db.select({ id: drops.id }).from(drops).where(and(
+  const overdue = await db.select({ id: drops.id, ownerId: drops.ownerId, shipBy: drops.estimatedShipDate }).from(drops).where(and(
     inArray(drops.escrowState, [...DROP_OPEN_STATES]),
     lt(drops.fulfillmentDeadlineAt, now),
   ));
@@ -220,6 +222,9 @@ export async function runMoneySweep(now = new Date()): Promise<{
       eq(orders.fundsState, "held"),
     )).limit(1);
     if (held) {
+      // Even an earlier/misconfigured fulfillment deadline cannot refund a
+      // preorder before the seller's promised shipping day has finished.
+      if (drop.shipBy && now < afterCalendarDay(drop.shipBy, await getSellerTimezone(drop.ownerId))) continue;
       failedDrops.push(await failDrop(drop.id, "deadline_passed", "system:drop-deadline"));
     } else {
       const [inFlight] = await db.select({ id: orders.id }).from(orders).where(and(
@@ -229,10 +234,13 @@ export async function runMoneySweep(now = new Date()): Promise<{
     }
   }
 
-  const failing = await db.select({ id: drops.id, reason: drops.escrowFailureReason })
+  const failing = await db.select({ id: drops.id, reason: drops.escrowFailureReason,
+    ownerId: drops.ownerId, shipBy: drops.estimatedShipDate })
     .from(drops).where(eq(drops.escrowState, "failing"));
   for (const drop of failing) {
     if (failedDrops.some((d) => d.dropId === drop.id)) continue;
+    if (drop.reason !== "seller_cancelled" && drop.shipBy &&
+      now < afterCalendarDay(drop.shipBy, await getSellerTimezone(drop.ownerId))) continue;
     failedDrops.push(await failDrop(
       drop.id,
       drop.reason === "seller_cancelled" ? "seller_cancelled" : "deadline_passed",

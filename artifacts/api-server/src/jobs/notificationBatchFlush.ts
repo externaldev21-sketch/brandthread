@@ -11,6 +11,7 @@ import { db, notificationBatchQueue } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { publishNotification } from "../routes/notifications-feed";
 import { scheduleJob } from "./runner";
+import { canReceiveReminder } from "../lib/reminderRecipient";
 
 const INTERVAL_MS = 5 * 60 * 1000;
 // A window stays open this long after its first event, collecting further
@@ -46,6 +47,10 @@ export async function runNotificationBatchFlush(now = new Date()): Promise<{ flu
       .where(lte(notificationBatchQueue.firstEventAt, cutoff));
 
     for (const row of due) {
+      if (!await canReceiveReminder(row.userId)) {
+        await db.delete(notificationBatchQueue).where(eq(notificationBatchQueue.id, row.id));
+        continue;
+      }
       const message = composeBatchedMessage({
         type: row.type,
         count: row.count,

@@ -349,7 +349,9 @@ router.use("/ai-consent",      aiConsentRouter);
 // /support-chat is mounted once, below aiCreditsGate (see there), so every
 // message is metered. A second mount up here used to answer first and skip it.
 router.use("/ip-cases",        ipCasesRouter);
-router.use("/release-test-control", releaseTestControlRouter);
+if (process.env.NODE_ENV !== "production") {
+  router.use("/release-test-control", releaseTestControlRouter);
+}
 // Specific seller sub-paths BEFORE the seller catch-all
 router.use("/seller/export",   sellerExportRouter);
 router.use("/giveaways",       publicGiveawaysRouter); // public reads; per-viewer entry status when signed in

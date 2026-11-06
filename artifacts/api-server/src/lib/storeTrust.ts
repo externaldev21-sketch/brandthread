@@ -6,7 +6,7 @@
  * serves their home country — so a store with no zones shows nothing rather
  * than a made-up estimate.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, reviews, shippingZones, users } from "@workspace/db";
 import { resolveShippingForDestination, type ShippingZoneRow } from "./shippingZones";
 
@@ -41,7 +41,7 @@ export async function sellerDetailRatings(sellerId: string): Promise<DetailRatin
     shipCount: sql<number>`count(${reviews.shipSpeedRating})::int`,
     accAvg: sql<string | null>`round(avg(${reviews.accuracyRating})::numeric, 1)`,
     accCount: sql<number>`count(${reviews.accuracyRating})::int`,
-  }).from(reviews).where(eq(reviews.sellerId, sellerId));
+  }).from(reviews).where(and(eq(reviews.sellerId, sellerId), isNull(reviews.ratingRemovedAt)));
   return {
     shipSpeed: { avg: Number(row?.shipAvg ?? 0), count: Number(row?.shipCount ?? 0) },
     accuracy: { avg: Number(row?.accAvg ?? 0), count: Number(row?.accCount ?? 0) },

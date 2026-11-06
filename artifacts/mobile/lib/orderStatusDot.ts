@@ -30,7 +30,7 @@ export interface OrderStatusDotSpec {
   filled: boolean;
 }
 
-const UNPAID: ReadonlySet<string> = new Set(['pending', 'authorized', 'failed']);
+const UNPAID: ReadonlySet<string> = new Set(['pending', 'authorized', 'failed', 'voided']);
 
 export function orderStatusDot(order: { status: OrderStatus; paymentStatus: PaymentStatus | string }): OrderStatusDotSpec {
   switch (order.status) {

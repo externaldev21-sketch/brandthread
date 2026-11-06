@@ -40,6 +40,7 @@ import { apiErrorMessage } from '@/lib/safety';
 import { formatMinute, parseMinute } from '@/lib/awayHours';
 
 import { NativeDateTimeField } from '@/components/ui/NativeDateTimeField';
+import { TimeZonePicker } from '@/components/TimeZonePicker';
 
 import { dateToHm, hmToDate } from '@/lib/dateTimeField';
 
@@ -77,9 +78,10 @@ export default function AwayMessageScreen() {
     if (offline) { setLoading(false); return; }
     try {
       const res = await api.seller.awayMessage.get();
-      // A never-saved row comes back as UTC — prefer the device's timezone.
-      const tz = res.message || res.enabled ? res.timezone : deviceTimezone();
-      setForm({ ...res, timezone: tz });
+      // A disabled/empty saved reply still has an intentional timezone.
+      const { configured, ...settings } = res;
+      const tz = configured === false ? deviceTimezone() : res.timezone || deviceTimezone();
+      setForm({ ...settings, timezone: tz });
       setOpenText(formatMinute(res.openMinute));
       setCloseText(formatMinute(res.closeMinute));
     } catch (e) {
@@ -235,9 +237,8 @@ export default function AwayMessageScreen() {
               </View>
 
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Timezone</Text>
-              <View style={[styles.input, styles.tzRow, fieldStyle]}>
-                <Text style={[styles.tzText, { color: colors.foreground }]}>{form.timezone.replace(/_/g, ' ')}</Text>
-              </View>
+              <TimeZonePicker value={form.timezone} onChange={timezone => patch({ timezone })}
+                style={[styles.input, styles.tzRow, fieldStyle]} testID="away-message-timezone" />
             </View>
           ) : null}
 

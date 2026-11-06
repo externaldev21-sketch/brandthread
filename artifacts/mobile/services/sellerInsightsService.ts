@@ -9,6 +9,7 @@
  * seller's local calendar.
  */
 import { serviceRequest } from '@/lib/serviceConfig';
+import { deviceTimeZone } from '@/lib/deviceTimeZone';
 import { isPreviewDemoMode, isSellerDevPreview } from '@/lib/devPreview';
 import { previewInsights } from '@/lib/previewSellerInsights';
 
@@ -112,7 +113,7 @@ export function previewMode(): 'demo' | 'empty' | null {
   return isPreviewDemoMode() ? 'demo' : 'empty';
 }
 
-const q = (range: InsightRange) => `range=${range}&tz=${tzOffsetMinutes()}`;
+const q = (range: InsightRange) => `range=${range}&tz=${tzOffsetMinutes()}&timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`;
 
 export async function getProductStats(range: InsightRange): Promise<ProductStats> {
   const m = previewMode();
@@ -160,19 +161,19 @@ export async function getAdvancedStats(range: InsightRange): Promise<AdvancedSta
 export async function getGoals(): Promise<Goal[]> {
   const m = previewMode();
   if (m) return previewInsights('month', m).goals;
-  const r = await serviceRequest<{ goals: Goal[] }>(`/api/analytics/insights/goals?tz=${tzOffsetMinutes()}`, {}, false);
+  const r = await serviceRequest<{ goals: Goal[] }>(`/api/analytics/insights/goals?tz=${tzOffsetMinutes()}&timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`, {}, false);
   return r.goals;
 }
 export async function createGoal(input: { metric: GoalMetric; period: GoalPeriod; target: number }): Promise<Goal[]> {
   if (previewMode()) throw new Error('Goals cannot be saved in the preview.');
-  const r = await serviceRequest<{ goals: Goal[] }>('/api/analytics/insights/goals', {
+  const r = await serviceRequest<{ goals: Goal[] }>(`/api/analytics/insights/goals?timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`, {
     method: 'POST', body: JSON.stringify({ ...input, tz: tzOffsetMinutes() }),
   }, false);
   return r.goals;
 }
 export async function updateGoal(id: string, input: { metric: GoalMetric; period: GoalPeriod; target: number }): Promise<Goal[]> {
   if (previewMode()) throw new Error('Goals cannot be saved in the preview.');
-  const r = await serviceRequest<{ goals: Goal[] }>(`/api/analytics/insights/goals/${encodeURIComponent(id)}`, {
+  const r = await serviceRequest<{ goals: Goal[] }>(`/api/analytics/insights/goals/${encodeURIComponent(id)}?timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`, {
     method: 'PUT', body: JSON.stringify({ ...input, tz: tzOffsetMinutes() }),
   }, false);
   return r.goals;
@@ -183,7 +184,7 @@ export async function deleteGoal(id: string): Promise<void> {
 }
 export async function requestExport(format: 'csv' | 'pdf', range: InsightRange, sections: ExportSectionKey[]): Promise<ExportFile> {
   if (previewMode()) throw new Error('Exports are not available in the preview.');
-  return serviceRequest<ExportFile>('/api/analytics/insights/export', {
+  return serviceRequest<ExportFile>(`/api/analytics/insights/export?timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`, {
     method: 'POST', body: JSON.stringify({ format, range, sections, tz: tzOffsetMinutes() }),
   }, false);
 }

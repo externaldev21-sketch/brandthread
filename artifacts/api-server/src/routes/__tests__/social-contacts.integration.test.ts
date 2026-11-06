@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import crypto from "node:crypto";
 import { db, users, blocks, userContactHashes } from "@workspace/db";
-import { inArray, or } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import { hashContact } from "../../lib/contactHashes";
 
 const tag = crypto.randomBytes(5).toString("hex");
@@ -92,5 +92,28 @@ describe("/api/social/contacts", () => {
 
   it("rejects an invalid phone hash on opt-in", async () => {
     expect((await call("/opt-in", "POST", { phoneHash: "+14155550134" })).status).toBe(400);
+  });
+  it("finds opted-in seller and both accounts, without changing block filtering", async () => {
+    await db.update(users).set({ accountType: "both" }).where(eq(users.clerkId, friend));
+    await db.update(users).set({ accountType: "seller" }).where(eq(users.clerkId, hidden));
+    for (const user of [friend, hidden]) expect((await call("/opt-in", "POST", {}, user)).status).toBe(200);
+    const result = await (await call("/match", "POST", {
+      hashes: [friend, hidden, blockedFriend].map(id => hashContact("email", emailOf(id))),
+    })).json() as { matches: Array<{ id: string }> };
+    expect(result.matches).toHaveLength(2);
+  });
+  it("requires SMS ownership and derives the phone hash from the verified account phone", async () => {
+    const phone = "+14155550134", hash = hashContact("phone", phone);
+    expect((await call("/opt-in", "POST", { phoneHash: hash })).status).toBe(400);
+    await db.update(users).set({ smsPhone: phone, smsOptedInAt: new Date() }).where(eq(users.clerkId, me));
+    expect((await call("/opt-in", "POST", { phoneHash: hash })).status).toBe(200);
+    const rows = await db.select().from(userContactHashes).where(eq(userContactHashes.userId, me));
+    expect(rows.find(r => r.kind === "phone")?.hash).toBe(hash);
+    expect((await call("/opt-in", "POST", { phoneHash: hashContact("phone", "+14155550999") })).status).toBe(400);
+    await db.insert(userContactHashes).values({ userId: friend, kind: "phone", hash }).onConflictDoNothing();
+    const matching = await (await call("/match", "POST", { hashes: [hash] }, hidden)).json() as { matches: unknown[] };
+    expect(matching.matches).toHaveLength(1); // verified owner only, never the legacy forged hash
+    expect((await call("/opt-in", "POST", {})).status).toBe(200);
+    expect((await db.select().from(userContactHashes).where(eq(userContactHashes.userId, me))).every(r => r.kind !== "phone")).toBe(true);
   });
 });

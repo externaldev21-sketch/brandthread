@@ -4,6 +4,7 @@
  * PATCH /api/seller/policy    — update return / cancellation policy text
  */
 import express, { Router } from "express";
+import { validateApprovedHandle } from "../lib/publicIdentityApproval";
 import { db, interactions, orders, posts, storefronts, users } from "@workspace/db";
 import { and, count, eq, isNotNull, notInArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -356,7 +357,10 @@ async function nameAvailability(clerkId: string, raw: unknown): Promise<Availabi
 }
 
 async function handleAvailability(clerkId: string, raw: unknown): Promise<AvailabilityResult & { handle: string; stamp?: boolean }> {
-  const { handle, problem } = validateHandle(raw);
+  const normalized = validateHandle(raw).handle;
+  const [current] = await db.select({ username: users.username }).from(users).where(eq(users.clerkId, clerkId)).limit(1);
+  const { handle, problem } = current?.username?.toLowerCase() === normalized
+    ? { handle: normalized, problem: null } : await validateApprovedHandle(clerkId, raw);
   if (problem) return { handle, available: false, error: problem.error, code: problem.code };
   // Same @handle change cooldown as PATCH /api/auth/profile: the first-ever
   // handle is free, keeping the current one is a no-op, anything else waits.

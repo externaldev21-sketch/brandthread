@@ -1,6 +1,6 @@
 import { Icon as Feather } from '@/components/ui/Icon';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 
@@ -91,7 +91,6 @@ export default function BuyerDownloadData() {
       setRequested(true);
     } catch {
       haptic('error');
-      Alert.alert('Export failed', "Couldn't prepare your data. Try again.");
       setError(EXPORT_FAILED);
     } finally {
       setLoading(false);

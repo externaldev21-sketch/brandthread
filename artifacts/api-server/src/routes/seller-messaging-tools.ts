@@ -108,6 +108,7 @@ awayMessageRouter.get("/", async (req, res) => {
   if (!(await isSeller(sellerId))) return res.status(403).json({ error: "Sellers only." });
   const s = await loadAwaySettings(sellerId);
   return res.json({
+    configured: Boolean(s),
     enabled: s?.enabled ?? false,
     message: s?.message ?? "",
     mode: s?.mode ?? "always",

@@ -105,7 +105,7 @@ export interface ModerationQueue {
   summary: { open: number; heldByFilter: number; resolvedToday: number; overdue?: number };
 }
 
-export type ModerationAction = 'dismiss' | 'remove_content' | 'suspend_user';
+export type ModerationAction = 'dismiss' | 'remove_content' | 'remove_review_rating' | 'suspend_user';
 
 export interface BlockedAccount {
   userId: string;

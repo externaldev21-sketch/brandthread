@@ -1004,7 +1004,7 @@ export default function OrderDetailScreen({ orderId, embedded = false }: { order
   const removedLines = closed ? order.lineItems.filter(li => !li.trackingNumber) : [];
   const cancellable = !readOnly && (order.status === 'new' || order.status === 'processing' || order.status === 'ready_to_ship');
   const refundableCents = refundInfo?.refundableCents ?? (raw ? refundableCentsOf(raw) : 0);
-  const canRefund = !readOnly && order.payment.amountPaidCents > order.payment.amountRefundedCents && refundableCents > 0;
+  const canRefund = !readOnly && refundableCents > 0;
   const itemCount = order.lineItems.reduce((sum, li) => sum + li.quantity, 0);
   const partiallyShipped = order.lineItems.some(li => !!li.trackingNumber) && fulfillable;
   const labelHref = partiallyShipped

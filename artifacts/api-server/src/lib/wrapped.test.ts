@@ -2,6 +2,27 @@ import { describe, expect, it } from "vitest";
 import { isMonthKey, monthRange, previousMonth, rankBrands, supporterTopPercent } from "./wrapped";
 
 describe("wrapped helpers", () => {
+  it("uses local month boundaries, including DST and late-night purchases", () => {
+    expect(monthRange("2026-09", "America/Los_Angeles")).toEqual({
+      start: new Date("2026-09-01T07:00:00Z"), end: new Date("2026-10-01T07:00:00Z"),
+    });
+    expect(monthRange("2026-03", "America/New_York")).toEqual({
+      start: new Date("2026-03-01T05:00:00Z"), end: new Date("2026-04-01T04:00:00Z"),
+    });
+    expect(monthRange("2026-11", "America/New_York")).toEqual({
+      start: new Date("2026-11-01T04:00:00Z"), end: new Date("2026-12-01T05:00:00Z"),
+    });
+    expect(previousMonth(new Date("2026-10-01T03:00:00Z"), "America/Los_Angeles")).toBe("2026-08");
+    expect(monthRange("2026-12", "Asia/Tokyo").end.toISOString()).toBe("2026-12-31T15:00:00.000Z");
+  });
+
+  it("falls back from empty or whitespace-only brand names to the public display name", () => {
+    const base = { displayName: "Public brand", quantity: 1, priceCents: 100, images: [] };
+    expect(rankBrands([
+      { ...base, sellerId: "one", brandName: "" },
+      { ...base, sellerId: "two", brandName: "   " },
+    ]).map(brand => brand.name)).toEqual(["Public brand", "Public brand"]);
+  });
   it("covers the previous calendar month in UTC", () => {
     expect(previousMonth(new Date("2026-10-01T03:00:00Z"))).toBe("2026-09");
     expect(previousMonth(new Date("2026-01-05T00:00:00Z"))).toBe("2025-12");

@@ -71,7 +71,7 @@ export function MysteryBoxLabel({ productId }: { productId?: string | null }) {
       ) : null}
       {summary?.odds?.length ? (
         <Text style={[styles.odds, { color: colors.mutedForeground }]}>
-          {summary.odds.map((o) => `${o.name}${o.variantLabel ? ` (${o.variantLabel})` : ''} ${(o.chanceBps / 100).toFixed(o.chanceBps % 100 ? 1 : 0)}%`).join(' · ')}
+          {summary.odds.map((o) => `${o.name}${o.variantLabel ? ` (${o.variantLabel})` : ''} ${(o.chanceBps / 100).toFixed(o.chanceBps % 100 ? 2 : 0)}%`).join(' · ')}
         </Text>
       ) : null}
     </View>

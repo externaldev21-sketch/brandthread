@@ -7,6 +7,7 @@ import { marketingEmailEnabled, marketingMailingAddress, marketingUnsubscribeUrl
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, sellerWinbackMessages, users } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { canReceiveReminder } from "../lib/reminderRecipient";
 import { sendBrandthreadEmail } from "../lib/brandthreadEmail";
 import { sendPushToUser } from "../lib/push";
 import { isChannelEnabled } from "../lib/notificationChannels";
@@ -30,10 +31,13 @@ export async function runSellerWinback(now = new Date()): Promise<{ sent: number
     }).from(users).where(and(
       inArray(users.subscriptionStatus, [...ENDED_STATUSES]),
       isNull(users.deletedAt),
+      isNull(users.suspendedAt),
+      isNull(users.deletionRequestedAt),
       sql`${users.subscriptionPeriodEnd} BETWEEN ${new Date(now.getTime() - 14 * DAY_MS)} AND ${new Date(now.getTime() - 7 * DAY_MS)}`,
     )).limit(500);
 
     for (const seller of rows) {
+      if (!await canReceiveReminder(seller.clerkId)) continue;
       if (!isWinbackDue({ status: seller.status, periodEnd: seller.periodEnd }, now) || !seller.periodEnd) continue;
       const [claimed] = await db.insert(sellerWinbackMessages)
         .values({ sellerId: seller.clerkId, periodEnd: seller.periodEnd })

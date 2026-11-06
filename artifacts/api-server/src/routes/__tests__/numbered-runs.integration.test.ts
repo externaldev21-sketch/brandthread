@@ -46,7 +46,7 @@ async function numberedProduct(size: number | null) {
 /** One paid order with the given line quantities; numbers assigned the way the payment webhook does. */
 async function paidOrder(variantId: string, quantities: number[], delivered = true) {
   const [o] = await db.insert(orders).values({
-    ownerId: sellerId, buyerId, orderNumber: `BT-RUN-${suffix}-${orderIds.length}`, status: delivered ? "delivered" : "processing",
+    ownerId: sellerId, buyerId, orderNumber: `BT-RUN-${suffix}-${crypto.randomBytes(4).toString("hex")}`, status: delivered ? "delivered" : "processing",
     totalCents: 5_000, subtotalCents: 5_000, paidAt: new Date(), deliveredAt: delivered ? new Date() : null,
   }).returning({ id: orders.id });
   orderIds.push(o.id);
@@ -86,6 +86,28 @@ afterAll(async () => {
 });
 
 describe("assigning numbers", () => {
+  it("numbers the remaining units when a line exceeds the run", async () => {
+    const run = await numberedProduct(4);
+    await paidOrder(run.variantId, [2]);
+    const [partial] = await paidOrder(run.variantId, [3]);
+    expect(await numberOf(partial)).toBe(3); // only 3–4 fit
+    const [full] = await paidOrder(run.variantId, [1]);
+    expect(await numberOf(full)).toBeNull();
+    const [row] = await db.select({ issued: products.editionIssued }).from(products).where(eq(products.id, run.productId));
+    expect(row.issued).toBe(4);
+  });
+
+  it("serializes concurrent partial claims without exceeding the run", async () => {
+    const run = await numberedProduct(4);
+    const items = await Promise.all([
+      paidOrder(run.variantId, [3]),
+      paidOrder(run.variantId, [3]),
+    ]);
+    const starts = await Promise.all(items.map(([id]) => numberOf(id)));
+    expect(starts.sort((a, b) => a! - b!)).toEqual([1, 4]);
+    const [row] = await db.select({ issued: products.editionIssued }).from(products).where(eq(products.id, run.productId));
+    expect(row.issued).toBe(4);
+  });
   it("numbers units in payment order and never past the run size", async () => {
     const run = await numberedProduct(4);
     const [a] = await paidOrder(run.variantId, [1]);

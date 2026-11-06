@@ -461,7 +461,7 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "Brandthread uses your contacts only when you choose Find friends, to check which people you know are already on Brandthread. Contacts are turned into scrambled codes on your phone and your contact list is never uploaded or stored."
+          "contactsPermission": "Your contacts are turned into codes on your phone and sent to us only to find friends who've turned on 'Let friends find me'. We don't keep them."
         }
       ],
       "expo-updates",

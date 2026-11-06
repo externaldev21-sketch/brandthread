@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activeReturnFor, adaptReturnRow, isReturnEligible, itemsTotalCents, refundDestination, refundMethodForResolution,
   resolutionForRefundMethod, returnHeadline, returnReasonLabel, returnSteps, returnSubmitError, statusLabel,
-  apiErrorMessage, parseRefundAmount, quickApproveMessage,
+  apiErrorMessage, parseRefundAmount, quickApproveMessage, remainingReturnQuantity,
 } from './returns';
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -31,6 +31,7 @@ describe('lib/returns', () => {
     expect(activeReturnFor([{ orderId: 'ord_1', status: 'denied' }], 'ord_1')).toBeNull();
     expect(activeReturnFor([{ orderId: 'ord_1', status: 'denied' }, { orderId: 'ord_1', status: 'pending', id: 'r2' }], 'ord_1')).toMatchObject({ id: 'r2' });
     expect(activeReturnFor([{ orderId: 'ord_2', status: 'pending' }], 'ord_1')).toBeNull();
+    expect(activeReturnFor([{ orderId: 'ord_1', status: 'refunded' }], 'ord_1')).toBeNull();
   });
 
   it('headline per status and per side', () => {
@@ -104,6 +105,30 @@ describe('lib/returns', () => {
     expect(returnSubmitError({ status: 400, body: JSON.stringify({ error: 'Attach up to 5 photos uploaded with this return request' }) }).message)
       .toBe('Attach up to 5 photos uploaded with this return request');
     expect(returnSubmitError(new TypeError('Network request failed')).message).toMatch(/connection/);
+  });
+});
+
+describe('return quantities', () => {
+  const line = { lineItemId: 'line-a', quantity: 3 };
+  it('keeps original units available until a return is completed', () => {
+    expect(remainingReturnQuantity(line, [], 'order-a')).toBe(3);
+    expect(remainingReturnQuantity(line, [
+      { orderId: 'order-a', status: 'denied', requestedItems: [{ lineItemId: 'line-a', quantity: 2 }] },
+    ], 'order-a')).toBe(3);
+  });
+  it('subtracts completed quantities on this order and this line only', () => {
+    expect(remainingReturnQuantity(line, [
+      { orderId: 'order-a', status: 'refunded', requestedItems: [{ lineItemId: 'line-a', quantity: 1 }] },
+      { orderId: 'order-b', status: 'refunded', requestedItems: [{ lineItemId: 'line-a', quantity: 3 }] },
+      { orderId: 'order-a', status: 'refunded', requestedItems: [{ lineItemId: 'line-b', quantity: 3 }] },
+    ], 'order-a')).toBe(2);
+  });
+  it('never reoffers units from a legacy whole-order return or a line without its real id', () => {
+    expect(remainingReturnQuantity(line, [{ orderId: 'order-a', status: 'refunded' }], 'order-a')).toBe(0);
+    expect(remainingReturnQuantity({ quantity: 3 }, [], 'order-a')).toBe(0);
+    expect(remainingReturnQuantity(line, [
+      { orderId: 'order-a', status: 'refunded', requestedItems: [{ lineItemId: 'line-a', quantity: 99 }] },
+    ], 'order-a')).toBe(0);
   });
 });
 

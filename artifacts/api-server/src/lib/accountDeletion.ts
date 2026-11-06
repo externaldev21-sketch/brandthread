@@ -227,6 +227,8 @@ export async function purgeAccount(clerkUserId: string): Promise<boolean> {
   const [account] = await db.select({ id: users.id }).from(users).where(eq(users.clerkId, clerkUserId)).limit(1);
   if (!account) return false;
   await db.transaction(async (tx) => {
+    // Prize addresses are private account data, not immutable commerce records.
+    await tx.execute(sql`UPDATE giveaway_winners SET shipping_address = NULL WHERE user_id = ${clerkUserId}`);
     const deletedSubject = `deleted:${account.id}`;
     // Private, device, social, preference and draft data.
     await tx.execute(sql`DELETE FROM thread_cash_attestation_challenges WHERE person_id = ${clerkUserId}`);
@@ -235,6 +237,8 @@ export async function purgeAccount(clerkUserId: string): Promise<boolean> {
     await tx.execute(sql`DELETE FROM push_tokens WHERE user_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM buyer_addresses WHERE buyer_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM cart_items WHERE user_id = ${clerkUserId}`);
+    await tx.execute(sql`DELETE FROM cart_reminder_history WHERE user_id = ${clerkUserId}`);
+    await tx.execute(sql`DELETE FROM public_identity_approvals WHERE owner_id = ${clerkUserId}`);
     await tx.execute(sql`DELETE FROM saved_items WHERE user_id = ${clerkUserId}`);
     // Remove pending work before the feed so retries cannot recreate erased notices.
     await tx.execute(sql`DELETE FROM delivery_notification_intents WHERE user_id = ${clerkUserId}`);

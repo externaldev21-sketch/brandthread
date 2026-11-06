@@ -65,6 +65,8 @@ import { accountBalanceCents, orderHeldCents, postLedgerTransaction, type DbExec
 import {
   assertThreadCashNotFrozen, creditRefundToThreadCash, isFeatureEnabled, refundThreadCashSpend,
 } from "../threadCash/wallet";
+import { creditOnlyFunding, settleCreditOnlyRefund } from "./creditOnlyRefund";
+import { activeCreditPayout } from "./creditOperations";
 import { issueSellerCard, type GiftCardRow } from "../giftCards/service";
 import {
   orderFundsMachine, orderStatusMachine, refundMachine, releaseMachine,
@@ -184,6 +186,11 @@ async function lockOrder(executor: DbExecutor, orderId: string): Promise<LockedO
            stripe_payment_intent_id, stripe_application_fee_id, stripe_transfer_id, created_at
     FROM orders WHERE id = ${orderId}::uuid FOR UPDATE
   `));
+  if (order && !order.stripe_payment_intent_id) {
+    const funding = await creditOnlyFunding(executor, order.id, order.buyer_id);
+    order.gross_charged_cents = funding.total;
+    order.total_cents = funding.total;
+  }
   return order;
 }
 
@@ -247,6 +254,9 @@ export async function refundOrder(options: RefundOptions): Promise<RefundResult>
       throw new RefundError("This refund was already started with a different refund method", 409, "IDEMPOTENCY_CONFLICT");
     }
     if (existing?.state === "succeeded") return { kind: "done" as const, refund: existing };
+    if (await activeCreditPayout(tx, order.id)) {
+      throw new RefundError("This order's credit payout is in progress. Try again shortly.", 409, "RELEASE_IN_PROGRESS");
+    }
     if (existing?.state === "failed" && existing.failureCode === "failed_after_success") {
       // Its ledger entry (order-refund/<id>) was already posted and then
       // reversed by recordRefundFailedLater; a retry under the same row would
@@ -265,8 +275,11 @@ export async function refundOrder(options: RefundOptions): Promise<RefundResult>
         409, "RELEASE_IN_PROGRESS",
       );
     }
-    if (!order.stripe_payment_intent_id) {
-      throw new RefundError("This order has no card payment to refund", 409, "NOT_REFUNDABLE");
+    if (!order.stripe_payment_intent_id && orderGrossCents(order) <= 0) {
+      throw new RefundError("This order has no refundable payment or credit.", 409, "NOT_REFUNDABLE");
+    }
+    if (!order.stripe_payment_intent_id && method !== "original") {
+      throw new RefundError("Credit-paid orders are refunded to the original balances.", 400, "INVALID_REFUND_METHOD");
     }
     if (!existing && method === "thread_cash") {
       if (!threadCashOn) {
@@ -360,6 +373,19 @@ export async function refundOrder(options: RefundOptions): Promise<RefundResult>
   if (phaseA.kind === "done") return resultOf(phaseA.refund, true);
 
   const { refund, order, release } = phaseA;
+  if (!order.stripe_payment_intent_id) {
+    const restockedLines: Array<{ variantId: string; quantity: number }> = [];
+    const result = await settleCreditOnlyRefund({
+      order, refund, stripe: stripeClient,
+      lock: tx => lockOrder(tx, order.id),
+      finish: (tx, locked) => finishRefund(tx, {
+        options, stripeClient, locked, refundId: refund.id, amount: refund.amountCents, pfr: 0,
+        destination: false, moveFundsState: true, restockedLines,
+      }),
+    });
+    if (restockedLines.length) await notifyStockRestored(restockedLines).catch(err => logger.warn({ err, refundId: refund.id }, "Restock notifications failed"));
+    return resultOf(result.refund, result.duplicate);
+  }
   if (!stripeClient) {
     await failRefund(refund.id, "STRIPE_NOT_CONFIGURED", "Stripe is not configured", options);
     throw new RefundError("Payments are unavailable right now", 503, "STRIPE_NOT_CONFIGURED");
@@ -545,7 +571,7 @@ async function recordReleaseReversal(tx: DbExecutor, release: ReleaseInfo, rever
  */
 async function finishRefund(tx: DbTransaction, input: {
   options: RefundOptions;
-  stripeClient: StripeLike;
+  stripeClient: StripeLike | null;
   locked: LockedOrder;
   refundId: string;
   amount: number;
@@ -592,6 +618,9 @@ async function finishRefund(tx: DbTransaction, input: {
   // this order, exactly once (idempotent on `refund:<orderId>`), for every
   // refund path (buyer/seller cancellation, return, oversold, drop
   // failure).
+  // Credit-only refunds already restored their exact original tenders above.
+  if (locked.stripe_payment_intent_id) {
+  if (!stripeClient) throw new RefundError("Payments are unavailable.", 503, "STRIPE_NOT_CONFIGURED");
   if (fullyRefunded && locked.buyer_id && locked.thread_cash_applied_cents > 0) {
     await refundThreadCashSpend(tx, locked.buyer_id, locked.id, locked.thread_cash_applied_cents);
     // The card portion was already clawed back above (reverse_transfer on
@@ -622,9 +651,11 @@ async function finishRefund(tx: DbTransaction, input: {
       }
     }
   }
+  }
     // BT-066: the platform-funded loyalty top-up is its own transfer; a fully
     // refunded order takes it back from the seller (same as Thread Cash).
     if (fullyRefunded && locked.stripe_loyalty_transfer_id && locked.loyalty_applied_cents > 0) {
+      if (!stripeClient) throw new RefundError("Payments are unavailable.", 503, "STRIPE_NOT_CONFIGURED");
       try {
         await stripeClient.transfers.createReversal(locked.stripe_loyalty_transfer_id, {
           amount: locked.loyalty_applied_cents,
@@ -647,7 +678,8 @@ async function finishRefund(tx: DbTransaction, input: {
       }
     }
   // A full refund also gives any gift card used on the order its balance back.
-  if (fullyRefunded) {
+  if (fullyRefunded && locked.stripe_payment_intent_id) {
+    if (!stripeClient) throw new RefundError("Payments are unavailable.", 503, "STRIPE_NOT_CONFIGURED");
     await restoreGiftCardsOnFullRefund(tx, stripeClient, { orderId: locked.id, sellerId, refundId: refundId });
     await reverseFirstOrderDiscountOnFullRefund(tx, stripeClient, { orderId: locked.id, sellerId, refundId });
   }

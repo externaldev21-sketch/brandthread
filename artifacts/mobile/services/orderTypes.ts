@@ -555,6 +555,8 @@ export interface BuyerOrderView {
   paymentStatus: PaymentStatus;
   fulfillmentStatus: FulfillmentStatus;
   lineItems: {
+    /** Authoritative order_items id used for return selection. */
+    lineItemId?: string;
     /** Product the purchased variant belongs to (null when it was since deleted). */
     productId?: string | null;
     productName: string;

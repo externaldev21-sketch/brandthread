@@ -15,6 +15,7 @@ import { db, storefrontCustomDomains, storefronts, users } from "@workspace/db";
 import { rateLimit } from "../middlewares/rateLimit";
 import { requireAuth } from "../middlewares/requireAuth";
 import { normalizeStoreSlug, storeHostingFlags, storeLiveUrl } from "../lib/storeAddress";
+import { hasIdentityApproval } from "../lib/publicIdentityApproval";
 
 const router = Router();
 
@@ -68,12 +69,16 @@ router.get("/address", requireAuth, async (req, res) => {
 
 router.patch("/slug", requireAuth, async (req, res) => {
   const ownerId = (req as any).clerkUserId as string;
-  const check = normalizeStoreSlug(req.body?.slug);
-  if (!check.ok) return res.status(400).json({ error: check.error, code: "INVALID_SLUG" });
   try {
     const [sf] = await db.select({ id: storefronts.id, slug: storefronts.slug })
       .from(storefronts).where(eq(storefronts.ownerId, ownerId)).limit(1);
     if (!sf) return res.status(404).json({ error: "Create your store first.", code: "NO_STORE" });
+    if (typeof req.body?.slug === "string" && sf.slug === req.body.slug.trim().toLowerCase().replace(/\.brandthread\.app$/, "")) {
+      return res.json(await addressFor(ownerId));
+    }
+    const normalized = typeof req.body?.slug === "string" ? req.body.slug.trim().toLowerCase().replace(/\.brandthread\.app$/, "") : "";
+    const check = normalizeStoreSlug(req.body?.slug, { brandApproved: await hasIdentityApproval(ownerId, "subdomain", normalized) });
+    if (!check.ok) return res.status(400).json({ error: check.error, code: "INVALID_SLUG" });
     if (sf.slug === check.slug) return res.json(await addressFor(ownerId));
     const [taken] = await db.select({ id: storefronts.id }).from(storefronts)
       .where(and(sql`lower(${storefronts.slug}) = ${check.slug}`, ne(storefronts.id, sf.id))).limit(1);

@@ -52,12 +52,13 @@ export function formatDropCountdown(iso?: string | null, now = Date.now()): stri
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "Sep 21 · 16:30" in the device's local time — numerals only, so they line up in tabular figures. */
+/** "Sep 1 · 4:30 PM" in the device's local time. */
 export function formatDropDate(iso?: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  const hh = String(d.getHours()).padStart(2, '0');
+  const hour = d.getHours();
+  const hh = hour % 12 || 12;
   const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')} · ${hh}:${mm}`;
+  return `${MONTHS[d.getMonth()]} ${d.getDate()} · ${hh}:${mm} ${hour >= 12 ? 'PM' : 'AM'}`;
 }

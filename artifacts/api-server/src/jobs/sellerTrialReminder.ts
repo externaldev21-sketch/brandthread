@@ -2,7 +2,7 @@
  * Seller trial reminder, sent TRIAL_REMINDER_DAYS_BEFORE days before the
  * first charge (lib/planCatalogue.ts: a 7-day trial reminds on day 5).
  *
- * Goes out by push (or the in-app feed for daily-digest sellers) AND email,
+ * Goes out by push AND email, regardless of the routine digest setting,
  * each with a link straight to manage / cancel. Covers Stripe trials and
  * App Store / Play trials (RevenueCat); a trial the seller already cancelled
  * gets no reminder, since it won't be charged.
@@ -23,6 +23,7 @@ import {
   users,
 } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { canReceiveReminder } from "../lib/reminderRecipient";
 import { sendPushToUser, stableNotificationId } from "../lib/push";
 import { scheduleJob } from "./runner";
 import { PLAN_CATALOGUE, TRIAL_DAYS, TRIAL_REMINDER_DAYS_BEFORE, type SellerPlanId } from "../lib/planCatalogue";
@@ -163,6 +164,7 @@ async function createEligibleEvents(now: Date): Promise<void> {
     // Subscription state, not the selected buyer/seller role, determines whether
     // an account is about to be charged.
     eq(users.subscriptionStatus, "trialing"),
+    isNull(users.deletedAt), isNull(users.suspendedAt), isNull(users.deletionRequestedAt),
     eq(users.subscriptionCancelAtPeriodEnd, false),
     lte(users.subscriptionTrialStartedAt, now),
     gte(users.subscriptionTrialEndsAt, now),
@@ -286,6 +288,10 @@ async function drainEvents(now: Date): Promise<void> {
     .where(and(retryDue(now), isNull(sellerTrialReminderEvents.sentAt)));
 
   for (const row of events) {
+    if (!await canReceiveReminder(row.sellerId)) {
+      await markTerminal(row.eventId, "skipped", "Account is not eligible for reminders");
+      continue;
+    }
     const trial = currentTrialOf(row);
     const event = {
       ...row,
@@ -348,8 +354,17 @@ async function drainEvents(now: Date): Promise<void> {
           : { source: "stripe", amount: null, period: null }
         : nativeTrialBilling(row.native ?? {});
       const [[{ value: productsUsed }], [{ value: ordersUsed }]] = await Promise.all([
-        db.select({ value: count() }).from(products).where(eq(products.ownerId, event.sellerId)),
-        db.select({ value: count() }).from(orders).where(eq(orders.ownerId, event.sellerId)),
+        db.select({ value: count() }).from(products).where(and(
+          eq(products.ownerId, event.sellerId), isNull(products.deletedAt),
+        )),
+        db.select({ value: count() }).from(orders).where(and(
+          eq(orders.ownerId, event.sellerId),
+          isNull(orders.autoRefundedAt),
+          sql`${orders.paidAt} IS NOT NULL`,
+          sql`${orders.status} NOT IN ('cancelled', 'refund_pending', 'refunded')`,
+          sql`COALESCE(${orders.fundsState}, '') <> 'refunded'`,
+          sql`COALESCE(${orders.refundedCents}, 0) < ${orders.totalCents}`,
+        )),
       ]);
       const message = buildTrialReminderMessage({
         productsUsed: Number(productsUsed ?? 0),
@@ -380,6 +395,7 @@ async function drainEvents(now: Date): Promise<void> {
 
       if (event.digest === "daily") {
         await db.insert(notificationsFeed).values({
+          id: event.eventId,
           userId: event.sellerId,
           category: "subscription",
           type: "subscription_trial_day_4",
@@ -389,8 +405,10 @@ async function drainEvents(now: Date): Promise<void> {
           targetType: "subscription",
           cta: "Manage subscription",
         }).onConflictDoNothing();
-      } else {
-        const delivered = await sendPushToUser(event.sellerId, {
+      }
+      // Upcoming-charge notices are not routine digest content. A feed row
+      // alone is not delivery: keep retrying unless push or email succeeds.
+      const delivered = await sendPushToUser(event.sellerId, {
           title: message.title,
           body: message.body,
           data: {
@@ -400,9 +418,11 @@ async function drainEvents(now: Date): Promise<void> {
             manageUrl: trial.manageUrl,
             trialEndsAt: event.trialEndAt.toISOString(),
           },
-        }, "subscription");
-        if (!delivered && !emailed) throw new Error("Trial reminder was not delivered by push or email");
-      }
+        }, "subscription").catch((err) => {
+          logger.warn({ err, eventId: event.eventId }, "Trial reminder push failed");
+          return false;
+        });
+      if (!delivered && !emailed) throw new Error("Trial reminder was not delivered by push or email");
 
       await db.update(sellerTrialReminderEvents).set({
         status: "sent",

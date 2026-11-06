@@ -46,7 +46,7 @@ export default function CheckoutGiftMessageScreen() {
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader
-        title="Add a Gift Message"
+        title="Add a gift message"
         onBack={() => goBackOr(router, '/buyer-checkout')}
         rightElement={(
           <Pressable onPress={save} hitSlop={8} accessibilityRole="button" accessibilityLabel="Save" style={s.saveBtn} testID="gift-message-save">
@@ -61,7 +61,7 @@ export default function CheckoutGiftMessageScreen() {
       >
         <CheckoutField
           label="To"
-          placeholder="Full Name"
+          placeholder="Full name"
           value={to}
           onChangeText={setTo}
           maxLength={GIFT_NAME_MAX}
@@ -71,7 +71,7 @@ export default function CheckoutGiftMessageScreen() {
         />
         <CheckoutField
           label="From"
-          placeholder="Full Name"
+          placeholder="Full name"
           value={from}
           onChangeText={setFrom}
           maxLength={GIFT_NAME_MAX}
@@ -80,7 +80,7 @@ export default function CheckoutGiftMessageScreen() {
           testID="gift-message-from"
         />
         <CheckoutField
-          label="Gift Message"
+          label="Gift message"
           value={message}
           onChangeText={setMessage}
           maxLength={GIFT_MESSAGE_MAX}

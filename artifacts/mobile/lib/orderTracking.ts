@@ -18,6 +18,7 @@ export function carrierTrackingUrl(carrier: string | null | undefined, trackingN
   if (key.includes('usps')) return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encoded}`;
   if (key.includes('ups')) return `https://www.ups.com/track?tracknum=${encoded}`;
   if (key.includes('fedex')) return `https://www.fedex.com/fedextrack/?trknbr=${encoded}`;
+  if (key.includes('dhl') && key.includes('ecommerce')) return `https://ecommerceportal.dhl.com/track/?ref=${encoded}`;
   if (key.includes('dhl')) return `https://www.dhl.com/en/express/tracking.html?AWB=${encoded}`;
   return `https://www.google.com/search?q=${encoded}+tracking`;
 }
@@ -25,7 +26,7 @@ export function carrierTrackingUrl(carrier: string | null | undefined, trackingN
 export function trackingStatusText(status: string | null | undefined): string {
   switch (status) {
     case 'label_created': return 'Label created';
-    case 'accepted': return 'Accepted by carrier';
+    case 'accepted': return 'Label created';
     case 'pre_transit': return 'Label created';
     case 'in_transit': return 'In transit';
     case 'out_for_delivery': return 'Out for delivery';

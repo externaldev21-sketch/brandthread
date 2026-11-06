@@ -8,6 +8,7 @@ import { Router } from "express";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, productPreorderTerms, products } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { getSellerTimezone } from "../lib/sellerAvailability";
 import { requireRole, teamContext } from "../middlewares/requireRole";
 import {
   PREORDER_REFUND_WINDOW_DAYS,
@@ -71,7 +72,8 @@ router.put("/:productId", requireAuth, teamContext(), requireRole("manager"), as
 
   const closing = product.closing ? new Date(product.closing) : null;
   const shipBy = new Date(rawShipBy);
-  const result = validateShipBy({ shipBy, closingDate: closing });
+  const timeZone = await getSellerTimezone(ownerId);
+  const result = validateShipBy({ shipBy, closingDate: closing, timeZone });
   if (!result.ok) {
     res.status(400).json({ error: result.message, code: result.code, maxShipBy: result.maxShipBy.toISOString() });
     return;
@@ -86,7 +88,7 @@ router.put("/:productId", requireAuth, teamContext(), requireRole("manager"), as
       set: { shipByDate: shipBy, note, updatedAt: new Date() },
     });
 
-  res.json({ ...termsPayload(shipBy, closing, note), maxShipBy: maxShipByDate({ closingDate: closing }).toISOString() });
+  res.json({ ...termsPayload(shipBy, closing, note), maxShipBy: result.maxShipBy.toISOString() });
 });
 
 export default router;

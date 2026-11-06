@@ -38,7 +38,7 @@ const LEGAL_LINKS = [
 
 // Same-origin: the server proxies /api to the API server.
 const WAITLIST_ENDPOINT = '/api/launch-waitlist';
-const WAITLIST_SUCCESS = "You're on the list.";
+const WAITLIST_SUCCESS = "Check your email to confirm your launch notification.";
 const WAITLIST_SOURCES = ['instagram', 'landing'];
 const QR_FALLBACK_URL = `${CANONICAL_ORIGIN}/welcome`;
 

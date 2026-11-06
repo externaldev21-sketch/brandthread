@@ -95,6 +95,8 @@ const getTheme = (id: unknown) => APP_THEME_PRESETS.find((theme) => theme.id ===
 const isThemeId = (id: unknown): id is AppThemeId => typeof id === 'string' && APP_THEME_PRESETS.some((theme) => theme.id === id);
 const THEME_STORAGE_PREFIX = '@brandthread/app-theme:v1:';
 const storageKeyFor = (userId?: string | null) => `${THEME_STORAGE_PREFIX}${userId ?? 'guest'}`;
+const LAST_USER_THEME_KEY = '@brandthread/app-theme:last-user-key:v1';
+const pendingKeyFor = (key: string) => `${key}:pending`;
 
 export interface ThemePeekStorage {
   getItem(key: string): Promise<string | null>;
@@ -110,9 +112,14 @@ export interface ThemePeekStorage {
  */
 export async function peekPersistedTheme(storage: ThemePeekStorage): Promise<AppThemePreset> {
   try {
+    const lastUserKey = await storage.getItem(LAST_USER_THEME_KEY);
+    if (lastUserKey?.startsWith(THEME_STORAGE_PREFIX) && !lastUserKey.endsWith(':pending')) {
+      const value = await storage.getItem(lastUserKey);
+      if (isThemeId(value)) return getTheme(value);
+    }
     if (storage.getAllKeys) {
       const keys = await storage.getAllKeys();
-      const userKey = keys.find((key) => key.startsWith(THEME_STORAGE_PREFIX) && key !== storageKeyFor(null));
+      const userKey = keys.find((key) => key.startsWith(THEME_STORAGE_PREFIX) && key !== storageKeyFor(null) && !key.endsWith(':pending'));
       if (userKey) {
         const value = await storage.getItem(userKey);
         if (isThemeId(value)) return getTheme(value);
@@ -165,18 +172,32 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
 
     void (async () => {
       let saved: string | null = null;
+      let pending: string | null = null;
       try {
         saved = await AsyncStorage.getItem(storageKey);
+        pending = await AsyncStorage.getItem(pendingKeyFor(storageKey));
+        if (userId) await AsyncStorage.setItem(LAST_USER_THEME_KEY, storageKey);
       } catch {
         // A storage failure must not keep the app behind the boot screen.
       }
 
-      if (!active) return;
-      const localThemeId = isThemeId(saved) ? saved : DEFAULT_THEME.id;
+      if (!active || reconciliationVersion !== selectionVersionRef.current) return;
+      const localThemeId = isThemeId(pending) ? pending : isThemeId(saved) ? saved : DEFAULT_THEME.id;
       setThemeId((current) => current === localThemeId ? current : localThemeId);
       setIsHydrated(true);
 
       if (!userId) return;
+      if (isThemeId(pending)) {
+        try {
+          await api.auth.updateProfile({ appThemeId: pending });
+          if (!active || reconciliationVersion !== selectionVersionRef.current) return;
+          await AsyncStorage.setItem(storageKey, pending);
+          await AsyncStorage.removeItem(pendingKeyFor(storageKey));
+        } catch {
+          // Keep the pending local choice for the next launch.
+        }
+        return;
+      }
       try {
         const profile: any = await api.auth.me();
         if (!active || reconciliationVersion !== selectionVersionRef.current) return;
@@ -193,11 +214,15 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   }, [api, storageKey, userId]);
   const selectTheme = useCallback(async (id: AppThemeId) => {
     if (!isThemeId(id)) return;
-    selectionVersionRef.current += 1;
+    const version = ++selectionVersionRef.current;
     setThemeId(id);
     try {
       await AsyncStorage.setItem(storageKey, id);
-      if (userId) await api.auth.updateProfile({ appThemeId: id });
+      if (userId) {
+        await AsyncStorage.setItem(pendingKeyFor(storageKey), id);
+        await api.auth.updateProfile({ appThemeId: id });
+        if (version === selectionVersionRef.current) await AsyncStorage.removeItem(pendingKeyFor(storageKey));
+      }
     } catch {
       // Local state/storage remain authoritative while offline.
     }

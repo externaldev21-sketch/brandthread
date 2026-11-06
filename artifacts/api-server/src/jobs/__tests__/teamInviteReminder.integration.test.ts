@@ -6,7 +6,8 @@ import { getTableConfig } from "drizzle-orm/pg-core";
 
 const sendTeamInviteEmail = vi.hoisted(() => vi.fn(async () => true));
 
-vi.mock("../../lib/teamInvites", () => ({
+vi.mock("../../lib/teamInvites", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../lib/teamInvites")>(),
   inviteUrls: (token: string) => ({
     inviteUrl: `https://example.com/?token=${token}`,
   }),
@@ -122,7 +123,7 @@ describe("team invite reminder database contract", () => {
     expect(sendTeamInviteEmail).toHaveBeenCalledTimes(1);
     expect(sendTeamInviteEmail).toHaveBeenCalledWith(
       inviteEmail,
-      "Invite Reminder Schema Owner",
+      "A Brandthread seller",
       "staff",
       expect.stringContaining(`schema-token-${testId}`),
       {

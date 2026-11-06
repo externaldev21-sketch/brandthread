@@ -925,9 +925,10 @@ export async function refundThreadCashSpend(
   buyerId: string,
   orderId: string,
   amountCents: number,
+  refundId?: string,
 ): Promise<{ created: boolean }> {
   if (amountCents < 1) return { created: false };
-  const referenceId = `refund:${orderId}`;
+  const referenceId = `refund:${orderId}${refundId ? `:${refundId}` : ""}`;
   const [existing] = await transaction
     .select({ id: threadCashEntries.id })
     .from(threadCashEntries)
@@ -951,7 +952,22 @@ export async function refundThreadCashSpend(
     ))
     .limit(1);
   const spent: FundingSplit = redemption ? await entrySplit(transaction, redemption) : { promoCents: amountCents, paidCents: 0 };
-  const paidCents = Math.min(amountCents, spent.paidCents);
+  const prior = await transaction.select({
+    id: threadCashEntries.id, amountCents: threadCashEntries.amountCents, funding: threadCashEntries.funding,
+  }).from(threadCashEntries).where(and(
+    eq(threadCashEntries.buyerId, buyerId), eq(threadCashEntries.usedOrderId, orderId),
+    eq(threadCashEntries.source, "refund_credit"),
+    sql`${threadCashEntries.referenceId} LIKE ${`refund:${orderId}%`}`,
+  ));
+  let returnedPaid = 0, returnedTotal = 0;
+  for (const entry of prior) {
+    returnedTotal += entry.amountCents;
+    returnedPaid += (await entrySplit(transaction, entry)).paidCents;
+  }
+  if (redemption && amountCents > Math.abs(redemption.amountCents) - returnedTotal) {
+    throw new Error("Thread Cash refund exceeds the original unreturned spend");
+  }
+  const paidCents = Math.min(amountCents, Math.max(0, spent.paidCents - returnedPaid));
   await insertRestoreEntry(transaction, {
     buyerId,
     source: "refund_credit",
@@ -959,7 +975,7 @@ export async function refundThreadCashSpend(
     note: `Thread Cash returned from refunded order ${orderId}`,
     usedOrderId: orderId,
   }, { promoCents: amountCents - paidCents, paidCents });
-  await postThreadCashSpendReturned(transaction, { orderId, amountCents });
+  await postThreadCashSpendReturned(transaction, { orderId, amountCents, refundId });
   return { created: true };
 }
 

@@ -18,8 +18,23 @@ export the results of this read-only query as CSV:
 ```sql
 SELECT email, created_at, source
 FROM launch_waitlist_signups
+WHERE confirmed_at IS NOT NULL AND unsubscribed_at IS NULL
 ORDER BY created_at;
 ```
+
+Signups remain pending until the recipient follows the emailed confirmation link
+(valid for 24 hours). Existing rows are not grandfathered into consent: they stay
+pending. The page asks visitors to check their email, not merely trust submission.
+Pending confirmation emails are limited to one per address per 15 minutes.
+Both confirmation and launch emails include unsubscribe links and one-click
+`List-Unsubscribe` headers. GET and POST unsubscribe requests are supported.
+
+Use `confirmedLaunchRecipients` and `sendLaunchWaitlistEmail` from
+`artifacts/api-server/src/lib/launchWaitlist.ts` when sending launch announcements.
+The sender rechecks consent before each send and refuses pending/unsubscribed
+addresses. Marketing launch emails also require `BRANDTHREAD_MAILING_ADDRESS`,
+as with the platform's other marketing emails. `SESSION_SECRET` signs
+unsubscribe links; only token hashes are stored.
 
 The development list is separate from production. Development test submissions
 are not launch subscribers and must not be exported for a campaign.

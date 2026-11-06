@@ -5,9 +5,9 @@ Version: 2026-10-31
 ## The short version
 
 - This applies when you open a store, list products, run a drop or take payouts. You need to be 18 or older and finish Stripe Connect onboarding to get paid.
-- Brandthread’s fee is 5% of each marketplace order’s subtotal: item prices after discounts, not counting shipping or sales tax. Stripe charges its own processing fees.
+- Brandthread’s fee is 5% of item prices after discounts plus shipping, excluding sales tax. You also pay Stripe processing fees: 2.9% + 30¢ for a US card.
 - When an order is refunded, we return our fee on the refunded part. Stripe doesn’t return its processing fee.
-- Drop money is held and released to you one order at a time when you add tracking. If a drop is cancelled or misses its fulfillment deadline, unshipped orders are refunded to buyers automatically.
+- Payments for all orders, including in-stock items, preorders and drops, are held until delivery. Your earnings are released 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. If a drop is cancelled or misses its fulfillment deadline, unshipped orders are refunded to buyers automatically.
 - You’re the seller of record. Accurate listings, shipping, customer service, your store’s return policy and taxes on your sales are on you. A not-received claim for a parcel still in transit or out for delivery allows one five-day extension of its original item deadline; see below.
 - No counterfeits, stolen designs, weapons, drugs, adult products, or payments taken off Brandthread.
 - You keep ownership of your designs, photos and listings. Questions: support@brandthread.app.
@@ -27,9 +27,8 @@ This Seller Agreement applies to you when you open a store, list products, run a
 
 ## Fees
 
-- Brandthread charges a platform fee of 5% of each marketplace order’s subtotal, meaning item prices after discounts and excluding shipping and sales tax. The fee is deducted automatically when the order is paid, or when held drop funds are released to you.
-- Stripe charges payment processing fees under its own terms.
-[LAWYER REVIEW] State who bears Stripe processing fees and how they appear on each order.
+- Brandthread charges a platform fee of 5% of item prices after discounts plus shipping, excluding sales tax. The fee is deducted automatically when the order is paid, or when held drop funds are released to you.
+- You bear Stripe payment processing fees, deducted from your earnings. For a US card, these are 2.9% + 30¢ of the whole payment, including shipping and tax.
 - When an order is refunded, Brandthread returns its platform fee on the refunded portion. Stripe does not return its processing fee, so that cost stays with the sale.
 - Seller subscription plans (Starter, Growth and Pro) are billed monthly. Plan prices and limits are shown before you subscribe. Subscriptions renew automatically until you cancel through the billing provider you subscribed with. Cancelling stops future renewals, and your plan stays active to the end of the paid period.
 - Optional paid features, such as boosts and ads, show their price before you pay.
@@ -39,8 +38,8 @@ This Seller Agreement applies to you when you open a store, list products, run a
 ## Payouts and held funds
 
 - Payouts are made through Stripe Connect to your connected bank account. Stripe may require more information, and may delay, hold or reverse payouts under its terms.
-- For in-stock orders, your share of the payment is transferred to your Stripe account after the platform fee is deducted.
-- For preorders and drops, buyer payments are held by Brandthread and released to you one order at a time when you add shipment tracking for that order. You may use held funds only through Brandthread’s approved flows, such as paying a Brandthread manufacturer for production.
+- With held payouts, payments for all orders, including in-stock items, preorders and drops, are held until delivery. Your earnings transfer to your Stripe account 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment.
+- You may use held preorder and drop funds only through Brandthread’s approved flows, such as paying a Brandthread manufacturer for production.
 - If a drop is cancelled or isn’t fulfilled by its fulfillment deadline, every unshipped order is refunded to the buyer automatically from the held funds. The deadline can be no more than 180 days away.
 - You authorize Brandthread and Stripe to deduct refunds, chargebacks, disputes, platform fees and any other amounts you owe from your balance or future payouts. If held funds have already been spent and a refund is owed, the shortfall shows on the drop and is owed by you.
 - You are responsible for collecting and reporting taxes that apply to your sales.
@@ -85,7 +84,7 @@ Follow the [Refund Policy](/refund-policy) and applicable consumer law. This exc
 ## Enforcement and termination
 
 - We may remove listings, limit features, pause payouts, refund buyers from held funds, suspend or permanently close a store that breaks this agreement, the Terms or the Community Guidelines, or that puts buyers at risk.
-- You can delete your account at any time in Settings → Delete account. You can’t do so while you have paid orders to fulfill, funds held for drops, open returns or disputes, or a payout in progress. Settle these first, and the app shows what is outstanding.
+- You can delete your account at any time in Settings → Delete account or store. You can’t do so while you have paid orders to fulfill, funds held for drops, open returns or disputes, or a payout in progress. Settle these first, and the app shows what is outstanding.
 - Amounts you owe and obligations to buyers continue after your account ends.
 [LAWYER REVIEW] Confirm termination notice, cure periods, and what survives termination.
 

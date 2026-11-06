@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  autoRefundEnabled, buildTimeline, computeDeliverBy, computePayoutReleaseAt, dueWarningLevel, formatDeadline,
+  autoRefundEnabled, buildTimeline, currentStepKey, computeDeliverBy, computePayoutReleaseAt, dueWarningLevel, formatDeadline,
   payoutBufferDays, payoutMode, undeliveredRefundCents, validatePreorderListing,
   computePreorderDeliverBy, maxPreorderShipDays, preorderGraceDays, preorderMaxDeliveryDays,
 } from "../policy";
@@ -65,6 +65,18 @@ describe("time zones", () => {
 });
 
 describe("buyer timeline", () => {
+  it.each(["label_created", "accepted"])("keeps %s on Preparing even if the seller marked it shipped", trackingStatus => {
+    expect(currentStepKey({ status: "shipped", trackingStatus })).toBe("preparing");
+    expect(currentStepKey({ status: "pending", trackingStatus })).toBe("preparing");
+  });
+
+  it("requires a real carrier scan before showing Shipped", () => {
+    expect(currentStepKey({ status: "shipped", trackingStatus: null })).toBe("preparing");
+    expect(currentStepKey({ status: "processing", trackingStatus: "in_transit" })).toBe("shipped");
+    expect(currentStepKey({ status: "processing", trackingStatus: "exception" })).toBe("shipped");
+    expect(currentStepKey({ status: "processing", trackingStatus: "out_for_delivery" })).toBe("out_for_delivery");
+  });
+
   const base = { orderedAt: new Date("2026-03-01T00:00:00Z") };
   const keys = (steps: ReturnType<typeof buildTimeline>) => steps.map((s) => `${s.key}:${s.state}`);
   it("walks Ordered → Preparing → Shipped → Out for delivery → Delivered", () => {

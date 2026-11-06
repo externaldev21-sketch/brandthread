@@ -330,17 +330,35 @@ async function recordAutoRefundFailure(orderId: string, err: unknown, now: Date)
 
 // ─── Seller warnings ──────────────────────────────────────────────────────────
 
-/** 5 days, 2 days and 12 hours before an unshipped item's deadline. */
+/** 5 days, 2 days and 12 hours before an unshipped or unscanned item's deadline. */
 export async function runDeadlineWarnings(now = new Date(), limit = 200): Promise<number> {
   const candidates = rows<{
-    id: string; order_number: string; buyer_id: string | null; owner_id: string; due_by: Date; level: number;
+    id: string; order_number: string; buyer_id: string | null; owner_id: string; due_by: Date; level: number; unscanned_label: boolean;
   }>(await db.execute(sql`
     SELECT o.id, o.order_number, o.buyer_id, o.owner_id, o.deadline_warning_level AS level,
-      (SELECT min(i.deliver_by) FROM order_items i
-        WHERE i.order_id = o.id AND i.refunded_at IS NULL AND i.delivered_at IS NULL AND i.tracking_number IS NULL
-          AND (o.tracking_number IS NULL OR EXISTS (
-            SELECT 1 FROM order_items j WHERE j.order_id = o.id AND j.tracking_number IS NOT NULL))) AS due_by
+      warning.due_by, warning.unscanned_label
     FROM orders o
+    CROSS JOIN LATERAL (
+      SELECT i.deliver_by AS due_by, shipment.tracking IS NOT NULL AS unscanned_label
+      FROM order_items i
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(i.tracking_number, CASE WHEN NOT EXISTS (
+          SELECT 1 FROM order_items j WHERE j.order_id = o.id AND j.tracking_number IS NOT NULL
+        ) THEN o.tracking_number END) AS tracking,
+        CASE WHEN i.tracking_number IS NOT NULL THEN i.tracking_status ELSE o.tracking_status END AS status
+      ) shipment
+      WHERE i.order_id = o.id AND i.refunded_at IS NULL AND i.delivered_at IS NULL
+        AND shipment.status IS DISTINCT FROM 'delivered'
+        AND (shipment.tracking IS NULL OR (
+          shipment.status IS DISTINCT FROM 'in_transit' AND shipment.status IS DISTINCT FROM 'out_for_delivery'
+          AND NOT EXISTS (
+            SELECT 1 FROM order_tracking_events e WHERE e.order_id = o.id
+              AND e.tracking_number = shipment.tracking AND e.status IN (${inList(CARRIER_SCAN_STATUSES)})
+          )
+        ))
+      ORDER BY i.deliver_by, i.id
+      LIMIT 1
+    ) warning
     WHERE o.deliver_by IS NOT NULL AND o.deliver_by > ${now}
       AND o.status NOT IN ('cancelled', 'refund_pending', 'delivered')
       AND o.dispute_paused_at IS NULL
@@ -361,6 +379,7 @@ export async function runDeadlineWarnings(now = new Date(), limit = 200): Promis
     if (!claimed) continue;
     await notifySellerDeadlineWarning({
       id: row.id, orderNumber: row.order_number, buyerId: row.buyer_id, ownerId: row.owner_id, deliverBy: dueBy,
+      unscannedLabel: row.unscanned_label,
     }, level);
     sent++;
   }

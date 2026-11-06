@@ -25,6 +25,14 @@ type TeamInviteEmailOptions = {
   idempotencyKey?: string;
 };
 
+/** Public identity only. Never fall back to a signup/legal name. */
+export function teamInviteSponsorName(owner: {
+  brandName?: string | null; displayName?: string | null; username?: string | null;
+} | null | undefined): string {
+  return owner?.brandName?.trim() || owner?.displayName?.trim()
+    || (owner?.username?.trim() ? `@${owner.username.trim().replace(/^@+/, "")}` : "A Brandthread seller");
+}
+
 export async function sendTeamInviteEmail(
   to: string,
   ownerName: string,

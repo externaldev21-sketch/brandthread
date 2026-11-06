@@ -126,11 +126,14 @@ export default function SellerGiveawayDetail() {
                   <View style={{ gap: 8, paddingBottom: SP.sm }}>
                     <TextInput returnKeyType="done" value={reason} onChangeText={setReason} placeholder="Reason for redrawing" placeholderTextColor={c.mutedForeground}
                       style={[styles.input, { color: c.foreground, borderColor: c.border }]} accessibilityLabel="Redraw reason" />
-                    <Button label="Redraw this winner" variant="secondary" loading={busy === `redraw${w.id}`} disabled={reason.trim().length < 3}
+                    <Button label="Redraw this winner" variant="secondary" loading={busy === `redraw${w.id}`} disabled={reason.trim().length < 3 || !w.canRedraw}
                       onPress={() => run(`redraw${w.id}`, async () => { const r = await api.sellerGiveaways.redraw(g.id, w.id, reason.trim()); setRedrawFor(null); setReason(''); return r; })} />
                     <Button label="Cancel" variant="tertiary" size="compact" onPress={() => { setRedrawFor(null); setReason(''); }} />
                   </View>
-                ) : <Button label="Redraw" variant="tertiary" size="compact" onPress={() => setRedrawFor(w.id)} />}
+                ) : <Button label="Redraw" variant="tertiary" size="compact" disabled={!w.canRedraw} onPress={() => setRedrawFor(w.id)} />}
+                {w.claimedAt && w.shippingAddress ? <Text style={[styles.input, { color: c.foreground }]}>
+                  {Object.values(w.shippingAddress).filter(Boolean).join(', ')}
+                </Text> : null}
               </View>
             ))}
           </>

@@ -5,6 +5,14 @@ import type { Server } from "node:http";
 
 const queries = vi.hoisted(() => [] as unknown[][]);
 vi.mock("@workspace/db", () => ({
+  db: {
+    transaction: async (fn: (tx: unknown) => unknown) => fn({
+      execute: async (query: unknown) => {
+        queries.push([query]);
+        return { rows: [{ key: "threadCashCheckoutDiscount", enabled: true }] };
+      },
+    }),
+  },
   pool: {
     query: vi.fn(async (_sql: string, params: unknown[]) => {
       queries.push(params);
@@ -12,6 +20,8 @@ vi.mock("@workspace/db", () => ({
     }),
   },
 }));
+vi.mock("../../lib/platformAdmin", () => ({ isPlatformAdmin: async () => true }));
+vi.mock("../../lib/admin/audit", () => ({ actorOf: () => ({ clerkId: "test-admin", email: null }), recordAdminAction: async () => {} }));
 vi.mock("../../middlewares/requireAuth", () => ({
   requireAuth: (_req: any, _res: any, next: any) => next(),
   requireModerator: (_req: any, _res: any, next: any) => next(),

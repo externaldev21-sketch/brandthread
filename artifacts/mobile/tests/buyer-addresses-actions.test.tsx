@@ -200,6 +200,41 @@ describe('shipping addresses actions', () => {
     expect(byLabel(r, 'IconButton', 'Delete Work address')[0].props.disabled).toBe(false);
   });
 
+  it.each(['US', 'CA', 'AU', 'GB', 'SG'])('requires a region only where needed: %s', async country => {
+    apiMock.buyer.addresses.update.mockResolvedValue({});
+    r = await render();
+    await act(async () => { byLabel(r!, 'IconButton', 'Edit Work address')[0].props.onPress(); await flush(); });
+    await act(async () => {
+      r!.root.find(n => (n.type as unknown) === 'RegionPickerSheet').props.onSelect(country);
+      byLabel(r!, 'TextInput', 'State / province')[0].props.onChangeText('');
+      byLabel(r!, 'TextInput', 'ZIP / postal code')[0].props.onChangeText('90012-1234');
+      await flush();
+    });
+    expect(byLabel(r, 'TextInput', 'ZIP / postal code')[0].props.keyboardType)
+      .toBe(country === 'US' ? 'numbers-and-punctuation' : 'default');
+    await act(async () => {
+      r!.root.find(n => (n.type as unknown) === 'Button' && n.props.label === 'Save address').props.onPress();
+      await flush();
+    });
+    if (['US', 'CA', 'AU'].includes(country)) {
+      expect(apiMock.buyer.addresses.update).not.toHaveBeenCalled();
+      expect(alertMock.showAlert).toHaveBeenCalledWith('Missing fields', 'Please add: state.');
+    } else {
+      expect(apiMock.buyer.addresses.update).toHaveBeenCalledWith('a2',
+        expect.objectContaining({ country, state: '', postalCode: '90012-1234' }));
+    }
+  });
+
+  it('does not render a dangling comma for an address without a region', async () => {
+    apiMock.buyer.addresses.list.mockResolvedValue([
+      { ...ADDRESSES[0], city: 'London', state: '', postalCode: 'SW1A 1AA', country: 'GB' },
+    ]);
+    r = await render();
+    const line = r.root.find(n => (n.type as unknown) === 'Text'
+      && Array.isArray(n.props.children) && n.props.children[0] === 'London');
+    expect(line.props.children.join('')).toBe('London SW1A 1AA');
+  });
+
   it('keyboard Next walks the form fields; phone is the last field', async () => {
     r = await render();
     await act(async () => { byLabel(r!, 'IconButton', 'Edit Work address')[0].props.onPress(); await flush(); });

@@ -42,9 +42,12 @@ describe('formatDropCountdown', () => {
 });
 
 describe('formatDropDate', () => {
-  it('formats month, padded day and 24h time', () => {
+  it('formats month, unpadded day and 12-hour time', () => {
     const iso = new Date(2026, 8, 5, 9, 7).toISOString();
-    expect(formatDropDate(iso)).toBe('Sep 05 · 09:07');
+    expect(formatDropDate(iso)).toBe('Sep 5 · 9:07 AM');
+    expect(formatDropDate(new Date(2026, 8, 1, 16, 30).toISOString())).toBe('Sep 1 · 4:30 PM');
+    expect(formatDropDate(new Date(2026, 8, 1, 0, 5).toISOString())).toBe('Sep 1 · 12:05 AM');
+    expect(formatDropDate(new Date(2026, 8, 1, 12, 0).toISOString())).toBe('Sep 1 · 12:00 PM');
   });
   it('is null when missing or invalid', () => {
     expect(formatDropDate(undefined)).toBeNull();

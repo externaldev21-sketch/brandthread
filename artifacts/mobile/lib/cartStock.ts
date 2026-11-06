@@ -37,6 +37,7 @@ export function applyLiveStock(items: CartItem[], stockByVariantId: ReadonlyMap<
     if (item.isPreOrder || typeof stock !== 'number' || !Number.isInteger(stock) || stock < 0) return item;
     let updated: CartItem = item;
     if (item.maxQuantity !== stock) updated = { ...updated, maxQuantity: stock };
+    if (stock > 0 && item.quantity > stock) updated = { ...updated, quantity: stock };
     if (stock === 0 && item.isAvailable) {
       updated = { ...updated, isAvailable: false, unavailableReason: SOLD_OUT_REASON };
     } else if (stock > 0 && !item.isAvailable && item.unavailableReason === SOLD_OUT_REASON) {

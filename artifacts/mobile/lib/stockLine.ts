@@ -28,13 +28,14 @@ export function stockCounterText(info: StockInfo): string | null {
  * The selected size's stock line: 'low' ("Only N left in stock") at or under
  * the seller's threshold (else 5), 'in' / 'out' otherwise, and 'hidden' when
  * <StockCounter> already states the stock so the page doesn't say it twice.
- * An out-of-stock size still shows while the product as a whole has stock,
- * since "select another option" is a different fact.
+ * Nonpositive quantities have no stock line, regardless of availability.
  */
 export function variantStockLine(
   variant: { isAvailable: boolean; inventoryQuantity: number },
   info: StockInfo | null,
+  isPreOrder = false,
 ): { kind: 'low' | 'in' | 'out' | 'hidden'; text: string } {
+  if (isPreOrder || !(variant.inventoryQuantity > 0)) return { kind: 'hidden', text: '' };
   const counterShown = info ? stockCounterText(info) !== null : false;
   if (counterShown && (variant.isAvailable || info?.soldOut)) return { kind: 'hidden', text: '' };
   if (!variant.isAvailable) return { kind: 'out', text: 'Out of stock — select another option' };

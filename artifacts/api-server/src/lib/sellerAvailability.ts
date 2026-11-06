@@ -1,5 +1,17 @@
 import { db, users } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { calendarDateKey, calendarDayStart, resolveUserTimezone } from "./userTimezone";
+
+export async function getSellerTimezone(sellerId: string): Promise<string> {
+  const [seller] = await db.select({ userTimezone: users.timezone, quietHoursTimezone: users.quietHoursTimezone })
+    .from(users).where(eq(users.clerkId, sellerId)).limit(1);
+  return resolveUserTimezone(seller ?? {});
+}
+
+/** Normalize legacy midnight-UTC dates as well as newly stored local midnights. */
+export function vacationReturnAt(date: Date, timeZone: string): Date {
+  return calendarDayStart(calendarDateKey(date, timeZone), timeZone);
+}
 
 export interface SellerVacationStatus {
   active: boolean;
@@ -19,16 +31,19 @@ export async function getSellerVacationStatus(
       vacationMode: users.vacationMode,
       vacationMessage: users.vacationMessage,
       vacationUntil: users.vacationUntil,
+      userTimezone: users.timezone,
+      quietHoursTimezone: users.quietHoursTimezone,
     })
     .from(users)
     .where(eq(users.clerkId, sellerId))
     .limit(1);
 
+  const until = seller?.vacationUntil ? vacationReturnAt(seller.vacationUntil, resolveUserTimezone(seller)) : null;
   if (!seller?.vacationMode) {
-    return { active: false, message: "", until: seller?.vacationUntil ?? null };
+    return { active: false, message: "", until };
   }
 
-  if (seller.vacationUntil && seller.vacationUntil.getTime() <= now.getTime()) {
+  if (until && until.getTime() <= now.getTime()) {
     await db
       .update(users)
       .set({ vacationMode: false, vacationUntil: null, updatedAt: now })
@@ -39,6 +54,6 @@ export async function getSellerVacationStatus(
   return {
     active: true,
     message: seller.vacationMessage?.trim() || DEFAULT_VACATION_MESSAGE,
-    until: seller.vacationUntil,
+    until,
   };
 }

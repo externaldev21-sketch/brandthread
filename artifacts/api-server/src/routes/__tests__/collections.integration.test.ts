@@ -71,6 +71,20 @@ afterAll(async () => {
 });
 
 describe("saved collections route", () => {
+  it("chooses the most recently saved item for the automatic cover", async () => {
+    auth.userId = buyer;
+    const response = await request("/api/buyer/collections", "POST", { name: "Latest cover" });
+    const collection = await json<{ id: string }>(response);
+    createdCollectionIds.push(collection.id);
+    const rows = await db.insert(savedItems).values([
+      { userId: buyer, collectionId: collection.id, itemType: "brand", targetId: "older-brand", accentColor: "#111111", createdAt: new Date("2026-01-01") },
+      { userId: buyer, collectionId: collection.id, itemType: "brand", targetId: "newer-brand", accentColor: "#eeeeee", createdAt: new Date("2026-01-02") },
+    ]).returning({ id: savedItems.id });
+    createdItemIds.push(...rows.map(row => row.id));
+    const list = await json<Array<{ id: string; coverImageUrl: string }>>(await request("/api/buyer/collections"));
+    expect(list.find(row => row.id === collection.id)?.coverImageUrl).toBe("#eeeeee");
+  });
+
   it("persists the initial public choice atomically and keeps the private default", async () => {
     auth.userId = buyer;
     for (const isPublic of [true, false]) {

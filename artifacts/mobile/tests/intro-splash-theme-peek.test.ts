@@ -14,6 +14,22 @@ function fakeStorage(store: Record<string, string> = {}) {
 }
 
 describe('peekPersistedTheme', () => {
+  it('prefers the last signed-in user rather than the first key on the device', async () => {
+    const theme = await peekPersistedTheme(fakeStorage({
+      '@brandthread/app-theme:v1:other': 'gold',
+      '@brandthread/app-theme:v1:latest': 'navy',
+      '@brandthread/app-theme:last-user-key:v1': '@brandthread/app-theme:v1:latest',
+    }));
+    expect(theme.id).toBe('navy');
+  });
+
+  it('never treats a pending-sync marker as an account theme', async () => {
+    const theme = await peekPersistedTheme(fakeStorage({
+      '@brandthread/app-theme:v1:other:pending': 'gold',
+      '@brandthread/app-theme:v1:guest': 'navy',
+    }));
+    expect(theme.id).toBe('navy');
+  });
   it('falls back to the default theme when nothing is stored', async () => {
     const theme = await peekPersistedTheme(fakeStorage());
     expect(theme.id).toBe(DEFAULT_THEME.id);

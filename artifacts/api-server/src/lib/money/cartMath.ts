@@ -31,18 +31,19 @@ export type GroupAmounts = {
   shippingDiscountCents: number;
 };
 
-/** Spreads a discount across line amounts in proportion, exact to the cent (the last line takes the remainder). */
+/** Spreads a discount proportionally, carrying spare cents only into lines with room. */
 export function spreadDiscount(lineAmounts: number[], discountCents: number): number[] {
   const total = lineAmounts.reduce((sum, amount) => sum + amount, 0);
   if (discountCents <= 0 || total <= 0) return [...lineAmounts];
   const capped = Math.min(discountCents, total);
-  let left = capped;
-  return lineAmounts.map((amount, index) => {
-    if (index === lineAmounts.length - 1) return amount - left;
-    const share = Math.floor((capped * amount) / total);
-    left -= share;
-    return amount - share;
-  });
+  const shares = lineAmounts.map((amount) => Math.floor((capped * amount) / total));
+  let left = capped - shares.reduce((sum, share) => sum + share, 0);
+  for (let i = 0; i < shares.length && left > 0; i++) {
+    const extra = Math.min(lineAmounts[i] - shares[i], left);
+    shares[i] += extra;
+    left -= extra;
+  }
+  return lineAmounts.map((amount, index) => amount - shares[index]);
 }
 
 /**

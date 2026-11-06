@@ -3,7 +3,7 @@
  * buys the label (cost on the same ledger path as an outbound label), approval
  * holds the refund, and the carrier's first scan issues it exactly once.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../stripe", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../stripe")>();
@@ -118,6 +118,7 @@ describe("prepaid return labels", () => {
     expect(await handleReturnLabelTracking(label.id, "in_transit")).toEqual({ refunded: true });
     const [after] = await db.select().from(returns).where(eq(returns.id, returnId));
     expect(after.status).toBe("refunded");
+    expect((await db.select().from(orders).where(eq(orders.id, order.id)))[0].status).toBe("refunded");
     expect(after.refundAmountCents).toBeGreaterThan(0);
     expect(fake.state.refunds).toHaveLength(1);
 
@@ -128,7 +129,7 @@ describe("prepaid return labels", () => {
   });
 
   it("refunds the partial amount the seller chose when the label is first scanned", async () => {
-    const { seller, returnId } = await seedReturn();
+    const { seller, returnId, order } = await seedReturn();
     carrierSaysYes();
     const bought = await call(app.base, "POST", `/api/return-labels/${returnId}`, seller, { returnAddress: address, parcel, refundAmountCents: 2_000 });
     expect(bought.status).toBe(201);
@@ -139,6 +140,7 @@ describe("prepaid return labels", () => {
     expect(await handleReturnLabelTracking(label.id, "in_transit")).toEqual({ refunded: true });
     const [after] = await db.select().from(returns).where(eq(returns.id, returnId));
     expect(after).toMatchObject({ status: "refunded", refundAmountCents: 2_000 });
+    expect((await db.select().from(orders).where(eq(orders.id, order.id)))[0].status).toBe("delivered");
     await expectLedgerBalanced();
   });
 
@@ -172,10 +174,39 @@ describe("prepaid return labels", () => {
 
   it("approve with refundOnScan approves without refunding", async () => {
     const { seller, returnId } = await seedReturn();
+    carrierSaysYes();
+    const bought = await call(app.base, "POST", `/api/return-labels/${returnId}`, seller, { returnAddress: address, parcel });
+    expect(bought.status).toBe(201);
     const res = await call(app.base, "PATCH", `/api/returns/${returnId}/status`, seller, { status: "approved", refundOnScan: true });
     expect(res.status).toBe(200);
     const [row] = await db.select().from(returns).where(eq(returns.id, returnId));
     expect(row).toMatchObject({ status: "approved", refundOnScan: true });
     expect(fake.state.refunds.filter((r: any) => r.metadata?.returnId === returnId)).toHaveLength(0);
+  });
+});
+
+describe("return approval order status", () => {
+  beforeEach(() => { fake.reset(); });
+
+  it.each(["shipped", "delivered"])("labels a fully refunded %s order Refunded, including retries", async (status) => {
+    const { seller, returnId, order } = await seedReturn();
+    await db.update(orders).set({ status }).where(eq(orders.id, order.id));
+    const approve = () => call(app.base, "PATCH", `/api/returns/${returnId}/status`, seller, { status: "approved" });
+    expect((await approve()).body.status).toBe("refunded");
+    expect((await db.select().from(orders).where(eq(orders.id, order.id)))[0].status).toBe("refunded");
+    expect((await approve()).status).toBe(200);
+    expect(fake.state.refunds).toHaveLength(1);
+    await expectLedgerBalanced();
+  });
+
+  it("leaves a delivered order's status unchanged after a partial return refund", async () => {
+    const { seller, returnId, order } = await seedReturn();
+    const approved = await call(app.base, "PATCH", `/api/returns/${returnId}/status`, seller, {
+      status: "approved", refundAmountCents: 1_000,
+    });
+    expect(approved.status).toBe(200);
+    expect(approved.body).toMatchObject({ status: "refunded", refundAmountCents: 1_000 });
+    expect((await db.select().from(orders).where(eq(orders.id, order.id)))[0].status).toBe("delivered");
+    await expectLedgerBalanced();
   });
 });

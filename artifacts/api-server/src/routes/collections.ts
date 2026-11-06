@@ -45,7 +45,8 @@ async function withCovers(userId: string, rows: (typeof savedCollections.$inferS
     createdAt: savedItems.createdAt,
   })
     .from(savedItems)
-    .where(and(eq(savedItems.userId, userId), inArray(savedItems.collectionId, collectionIds))));
+    .where(and(eq(savedItems.userId, userId), inArray(savedItems.collectionId, collectionIds)))
+    .orderBy(desc(savedItems.createdAt)));
 
   const productIds = items.filter((i) => i.itemType === "product").map((i) => i.targetId);
   const postIds = items.filter((i) => i.itemType === "post").map((i) => i.targetId);

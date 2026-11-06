@@ -33,11 +33,13 @@
  * without the Stripe module) does not apply it; the buyer stays eligible.
  */
 import type Stripe from "stripe";
+import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, firstOrderDiscounts, orders, users } from "@workspace/db";
 import { logger } from "./logger";
 import { postLedgerTransaction, type DbExecutor } from "./money/ledger";
 import { isFeatureEnabled } from "./threadCash/wallet";
+import { personKeyFor, personProfileIds } from "./accountProfiles";
 
 export const FIRST_ORDER_DISCOUNT_CENTS = 500;
 /** Merchandise (after any seller promo) must be at least this for the discount to apply. */
@@ -65,12 +67,42 @@ export function firstOrderDiscountForGroup(merchandiseCents: number): number {
 // ─── Eligibility + reservation ───────────────────────────────────────────────
 
 /** SQL: the buyer already has a paid order they kept (not cancelled or fully refunded). */
-const hasKeptPaidOrder = (buyerId: string) => sql`EXISTS (
+const hasKeptPaidOrder = (buyerIds: string[]) => sql`EXISTS (
   SELECT 1 FROM orders o
-  WHERE o.buyer_id = ${buyerId}
+  WHERE o.buyer_id IN (${sql.join(buyerIds.map((id) => sql`${id}`), sql`, `)})
     AND (o.paid_at IS NOT NULL OR o.stripe_checkout_session_id IS NOT NULL)
     AND o.status NOT IN ('cancelled', 'refund_pending')
     AND COALESCE(o.funds_state, '') <> 'refunded'
+)`;
+
+export type FirstOrderDiscountIdentity = {
+  sellerId: string;
+  /** Server-verified fingerprint of the card actually bound to this payment.
+   * Never accept this from client input or infer it from a different saved card.
+   * PaymentSheet currently chooses its card after pricing, so it cannot yet
+   * supply this proof: no discount may be quoted/reserved in that flow.
+   */
+  cardFingerprint?: string | null;
+};
+
+const fingerprintHash = (fingerprint: string) =>
+  createHash("sha256").update(fingerprint).digest("hex");
+
+async function identityFor(buyerId: string, identity?: FirstOrderDiscountIdentity) {
+  if (!identity?.sellerId || !identity.cardFingerprint?.trim()) return null;
+  const buyerIds = await personProfileIds(buyerId, { includeDeleted: true });
+  if (buyerIds.includes(identity.sellerId)) return null;
+  return {
+    buyerIds, personId: await personKeyFor(buyerId),
+    cardHash: fingerprintHash(identity.cardFingerprint),
+  };
+}
+
+const claimedIdentity = (identity: NonNullable<Awaited<ReturnType<typeof identityFor>>>, includeReserved: boolean) => sql`EXISTS (
+  SELECT 1 FROM first_order_discounts f
+  WHERE (f.buyer_id IN (${sql.join(identity.buyerIds.map((id) => sql`${id}`), sql`, `)})
+    OR f.person_id = ${identity.personId} OR f.card_fingerprint_hash = ${identity.cardHash})
+  AND (f.status = 'applied' OR (${includeReserved} AND f.status = 'reserved'))
 )`;
 
 /**
@@ -78,14 +110,17 @@ const hasKeptPaidOrder = (buyerId: string) => sql`EXISTS (
  * priced: the flag is on, they have no kept paid order, and the discount is
  * not already applied or held by another unfinished checkout.
  */
-export async function isFirstOrderDiscountEligible(buyerId: string | null | undefined, forReservation = false): Promise<boolean> {
+export async function isFirstOrderDiscountEligible(
+  buyerId: string | null | undefined, forReservation = false, identity?: FirstOrderDiscountIdentity,
+): Promise<boolean> {
   if (!buyerId) return false;
   if (!(await isFeatureEnabled(FIRST_ORDER_DISCOUNT_FLAG))) return false;
+  const resolved = await identityFor(buyerId, identity);
+  if (!resolved) return false;
   const [row] = rows<{ blocked: boolean }>(await db.execute(sql`
     SELECT (
-      EXISTS (SELECT 1 FROM first_order_discounts f WHERE f.buyer_id = ${buyerId}
-        AND (f.status = 'applied' OR (${!forReservation} AND f.status = 'reserved')))
-      OR ${hasKeptPaidOrder(buyerId)}
+      ${claimedIdentity(resolved, !forReservation)}
+      OR ${hasKeptPaidOrder(resolved.buyerIds)}
     ) AS blocked
   `));
   return row ? !row.blocked : false;
@@ -98,15 +133,36 @@ export async function isFirstOrderDiscountEligible(buyerId: string | null | unde
  */
 export async function reserveFirstOrderDiscount(
   tx: DbExecutor,
-  input: { buyerId: string; checkoutSessionId: string; amountCents: number },
+  input: { buyerId: string; checkoutSessionId: string; amountCents: number } & Partial<FirstOrderDiscountIdentity>,
 ): Promise<boolean> {
-  const [{ blocked }] = rows<{ blocked: boolean }>(await tx.execute(sql`SELECT ${hasKeptPaidOrder(input.buyerId)} AS blocked`));
+  if (!(await isFeatureEnabled(FIRST_ORDER_DISCOUNT_FLAG))) return false;
+  const resolved = await identityFor(input.buyerId, input.sellerId ? { sellerId: input.sellerId, cardFingerprint: input.cardFingerprint } : undefined);
+  if (!resolved) return false;
+  // Person/card-specific locks, never a platform-wide lock. Sorted keys avoid
+  // deadlocks, and the check runs after the locks to serialize racing claims.
+  for (const key of [`first-discount/person/${resolved.personId}`, `first-discount/card/${resolved.cardHash}`].sort()) {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  }
+  const [{ blocked }] = rows<{ blocked: boolean }>(await tx.execute(sql`SELECT (
+    ${hasKeptPaidOrder(resolved.buyerIds)} OR EXISTS (
+      SELECT 1 FROM first_order_discounts f
+      WHERE (f.buyer_id IN (${sql.join(resolved.buyerIds.map((id) => sql`${id}`), sql`, `)})
+        OR f.person_id = ${resolved.personId} OR f.card_fingerprint_hash = ${resolved.cardHash})
+        AND (f.status = 'applied' OR (f.status = 'reserved' AND NOT (
+          f.buyer_id = ${input.buyerId}
+          AND f.checkout_session_id IS NOT DISTINCT FROM ${input.checkoutSessionId}::uuid
+          AND f.card_fingerprint_hash IS NOT DISTINCT FROM ${resolved.cardHash}
+        )))
+    )
+  ) AS blocked`));
   if (blocked) return false;
   const reserved = rows<{ buyer_id: string }>(await tx.execute(sql`
-    INSERT INTO first_order_discounts (buyer_id, status, amount_cents, checkout_session_id, reserved_at, updated_at)
-    VALUES (${input.buyerId}, 'reserved', ${input.amountCents}, ${input.checkoutSessionId}::uuid, now(), now())
+    INSERT INTO first_order_discounts (buyer_id, person_id, card_fingerprint_hash, status, amount_cents, checkout_session_id, reserved_at, updated_at)
+    VALUES (${input.buyerId}, ${resolved.personId}, ${resolved.cardHash}, 'reserved', ${input.amountCents}, ${input.checkoutSessionId}::uuid, now(), now())
     ON CONFLICT (buyer_id) DO UPDATE SET
       status = 'reserved',
+      person_id = EXCLUDED.person_id,
+      card_fingerprint_hash = EXCLUDED.card_fingerprint_hash,
       amount_cents = EXCLUDED.amount_cents,
       checkout_session_id = EXCLUDED.checkout_session_id,
       order_id = NULL, seller_id = NULL, stripe_transfer_id = NULL,

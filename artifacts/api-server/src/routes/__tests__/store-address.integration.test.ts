@@ -65,6 +65,8 @@ const call = async (method: string, path: string, as: string | null, body?: unkn
 
 describe("store address on the server (BT-317)", () => {
   it("saves a new subdomain on the server, never claims it is live while hosting is off", async () => {
+    // This case asserts the canonical fallback, not the runner's preview host.
+    vi.stubEnv("REPLIT_DEV_DOMAIN", "");
     const r = await call("PATCH", "/api/store/slug", A, { slug: `North-${sfx}` });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ slug: `north-${sfx}`, subdomainHost: `north-${sfx}.brandthread.app`, subdomainsLive: false, customDomainsLive: false });

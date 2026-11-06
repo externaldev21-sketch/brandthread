@@ -31,8 +31,8 @@ export function padEditionNumber(n: number, size: number): string {
 /** "No. 014" or, for two units on one order, "No. 014–015". */
 export function editionNumberLabel(edition: PieceEdition): string {
   const first = padEditionNumber(edition.number, edition.size);
-  if (edition.quantity <= 1) return `No. ${first}`;
-  return `No. ${first}–${padEditionNumber(edition.number + edition.quantity - 1, edition.size)}`;
+  if (edition.quantity <= 1 || edition.number === edition.size) return `No. ${first}`;
+  return `No. ${first}–${padEditionNumber(Math.min(edition.number + edition.quantity - 1, edition.size), edition.size)}`;
 }
 
 /** "No. 014 of 200" */

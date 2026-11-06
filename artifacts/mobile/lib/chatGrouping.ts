@@ -33,11 +33,14 @@ export function formatDate(ts: number): string {
   const d = new Date(ts);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today.getTime() - 86400000);
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const msgDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   if (msgDay.getTime() === today.getTime()) return 'Today';
   if (msgDay.getTime() === yesterday.getTime()) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return d.toLocaleDateString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric',
+    year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+  });
 }
 
 export function formatTime(ts: number): string {

@@ -15,8 +15,8 @@ export function unitFor(kind: 'length' | 'weight', units: Units): LengthUnit | W
   return kind === 'length' ? units.length : units.weight;
 }
 
-export function toDisplay(kind: 'length' | 'weight', metric: number | undefined, units: Units): string {
-  if (metric === undefined) return '';
+export function toDisplay(kind: 'length' | 'weight', metric: number | null | undefined, units: Units): string {
+  if (metric == null) return '';
   const v = kind === 'length'
     ? (units.length === 'in' ? metric / CM_PER_IN : metric)
     : (units.weight === 'lb' ? metric / KG_PER_LB : metric);
@@ -30,5 +30,6 @@ export function toMetric(kind: 'length' | 'weight', text: string, units: Units):
   const metric = kind === 'length'
     ? (units.length === 'in' ? n * CM_PER_IN : n)
     : (units.weight === 'lb' ? n * KG_PER_LB : n);
-  return Math.round(metric * 10) / 10;
+  const precision = kind === 'weight' ? 100 : 10;
+  return Math.round(metric * precision) / precision;
 }

@@ -1,6 +1,6 @@
 /**
  * Seller orders "look less AI" items 75-78: status dot mapping, the Late
- * rule (48h boundary) and the money receipt arithmetic.
+ * rule (two-business-day boundary) and the money receipt arithmetic.
  */
 import { describe, expect, it } from 'vitest';
 import { orderStatusDot, statusDotColor } from '../lib/orderStatusDot';
@@ -48,11 +48,11 @@ describe('orderStatusDot (item 75)', () => {
 });
 
 describe('isOrderLate (item 76)', () => {
-  const paidAt = '2026-10-10T12:00:00.000Z';
+  const paidAt = '2026-10-12T12:00:00.000Z';
   const t0 = Date.parse(paidAt);
-  const base = { status: 'processing' as const, paymentStatus: 'paid', createdAt: '2026-10-10T11:00:00.000Z', paidAt };
+  const base = { status: 'processing' as const, paymentStatus: 'paid', createdAt: '2026-10-12T11:00:00.000Z', paidAt, sellerTimezone: 'UTC' };
 
-  it('is not late at exactly 48h, late one millisecond after', () => {
+  it('is not late at exactly two weekdays, late one millisecond after', () => {
     expect(LATE_AFTER_MS).toBe(48 * 3600 * 1000);
     expect(isOrderLate(base, t0 + LATE_AFTER_MS)).toBe(false);
     expect(isOrderLate(base, t0 + LATE_AFTER_MS + 1)).toBe(true);

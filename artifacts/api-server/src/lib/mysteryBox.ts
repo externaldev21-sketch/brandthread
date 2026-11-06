@@ -17,6 +17,19 @@ import type { SqlExecutor } from "./stockReservation";
 import { logger } from "./logger";
 
 export const MYSTERY_BOX_MAX_ITEMS = 50;
+
+/** Largest-remainder allocation: displayed basis points sum to exactly 10,000. */
+export function chanceBasisPoints(weights: readonly number[]): number[] {
+  if (!weights.length) return [];
+  if (weights.some(w => !Number.isInteger(w) || w < 1)) throw new RangeError("Invalid mystery box weight");
+  const total = weights.reduce((a, b) => a + b, 0);
+  const chances = weights.map(w => Math.floor(w * 10_000 / total));
+  const remaining = 10_000 - chances.reduce((a, b) => a + b, 0);
+  const order = weights.map((w, index) => ({ index, remainder: w * 10_000 % total }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (let i = 0; i < remaining; i++) chances[order[i].index]++;
+  return chances;
+}
 export type MysteryReveal = "at_purchase" | "on_delivery";
 export const MYSTERY_REVEALS: readonly MysteryReveal[] = ["at_purchase", "on_delivery"];
 
@@ -124,9 +137,11 @@ export async function resolveMysteryBoxPicks(
         SELECT pv.id AS variant_id, pv.stock, mi.weight
           FROM mystery_box_pool_items mi
           JOIN product_variants pv ON pv.id = mi.variant_id
+          JOIN products p ON p.id = pv.product_id
          WHERE mi.product_id = ${line.product_id}::uuid
+           AND p.status = 'active' AND p.deleted_at IS NULL
          ORDER BY pv.id
-           FOR UPDATE OF pv
+           FOR UPDATE OF pv FOR SHARE OF p
       `)).map((r) => ({ variantId: String(r.variant_id), stock: Number(r.stock), weight: Number(r.weight) }));
       const variantId = pickWeighted(candidates, rng);
       if (variantId) {

@@ -20,6 +20,7 @@
 
 /** Paths the app claims. Keep in sync with lib/shareLinks.ts parseShareLink. */
 const APP_LINK_PATHS = [
+  '/@*',
   '/p/*',
   '/post/*',
   '/s/*',

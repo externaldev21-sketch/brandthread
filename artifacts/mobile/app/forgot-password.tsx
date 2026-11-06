@@ -132,7 +132,13 @@ export default function ForgotPasswordScreen() {
               style={s.backBtn}
               accessibilityLabel="Go back"
               onPress={() => {
-                step === 'code' ? setStep('email') : goBackOr(router, '/sign-in');
+                if (step === 'code') {
+                  resendUntil.current = 0;
+                  setResendSeconds(0);
+                  setStep('email');
+                } else {
+                  goBackOr(router, '/sign-in');
+                }
               }}
             />
           )}
@@ -299,7 +305,7 @@ export default function ForgotPasswordScreen() {
                   </View>
                   <Text style={s.successTitle}>Password updated.</Text>
                   <Text style={s.successSub}>
-                    Your password has been reset successfully.{'\n'}Sign in with your new password.
+                    Your password has been reset successfully.{'\n'}Sign in with your new password.{'\n\n'}For your security, you've been signed out on your other devices.
                   </Text>
                 </LinearGradient>
               </View>
@@ -329,8 +335,9 @@ function mapError(err: any): string {
       case 'INVALID_CODE':
         return "That code isn't right. Check your email and try again.";
       case 'CODE_EXPIRED':
-      case 'TOO_MANY_ATTEMPTS':
         return 'That code has expired. Tap Resend to get a new one.';
+      case 'TOO_MANY_ATTEMPTS':
+        return 'Too many tries. Tap Resend to get a new code.';
       case 'PASSWORD_REJECTED':
       case 'WEAK_PASSWORD':
         return err.message?.replace(/^API \d+: /, '') || 'Choose a stronger password.';
@@ -413,7 +420,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>['theme']) => StyleSh
   // Success card
   successCard: {
     borderRadius: 16, borderWidth: 1,
-    borderColor: `${theme.success}40`, overflow: 'hidden', marginBottom: 28,
+    borderColor: `${theme.text}26`, overflow: 'hidden', marginBottom: 28,
   },
   successGrad: { padding: 28, alignItems: 'center' },
   successIconWrap: { marginBottom: 20 },

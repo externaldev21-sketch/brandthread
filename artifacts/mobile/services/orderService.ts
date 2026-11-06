@@ -669,6 +669,7 @@ function mapBuyerFulfillmentStatus(dbStatus: string): FulfillmentStatus {
 
 /** Line item of a GET /api/buyer/orders row (only the fields read here). */
 export interface BuyerOrderItemApiRow {
+  id?: string;
   productId?: unknown;
   productName?: string | null;
   name?: string | null;
@@ -747,6 +748,7 @@ export function mapApiBuyerOrder(raw: BuyerOrderApiRow | Record<string, unknown>
     paymentStatus:     o.stripePaymentIntentId ? 'paid' : 'pending',
     fulfillmentStatus: mapBuyerFulfillmentStatus(o.status ?? 'pending'),
     lineItems:         (o.items ?? []).map((item: BuyerOrderItemApiRow) => ({
+      lineItemId: item.id,
       productName: item.productName ?? item.name ?? '',
       variant:     item.variantLabel ?? '',
       quantity:    item.quantity     ?? 1,

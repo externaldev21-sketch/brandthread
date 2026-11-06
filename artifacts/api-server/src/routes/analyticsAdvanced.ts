@@ -12,11 +12,17 @@ function num(value: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** The last `count` calendar months (UTC) ending at `now`, oldest first, as "YYYY-MM". */
-export function lastMonthKeys(now: Date, count = ADVANCED_MONTHS): string[] {
+/** The last `count` local calendar months (UTC by default), oldest first, as "YYYY-MM". */
+export function lastMonthKeys(now: Date, count = ADVANCED_MONTHS, zone: number | string = 0): string[] {
+  const local = typeof zone === "number" ? new Date(now.getTime() + zone * 60_000) : now;
+  const parts = typeof zone === "string"
+    ? new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "numeric" }).formatToParts(now)
+    : null;
+  const year = parts ? Number(parts.find(p => p.type === "year")!.value) : local.getUTCFullYear();
+  const month = parts ? Number(parts.find(p => p.type === "month")!.value) - 1 : local.getUTCMonth();
   const keys: string[] = [];
   for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const d = new Date(Date.UTC(year, month - i, 1));
     keys.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
   }
   return keys;
@@ -27,8 +33,9 @@ export function buildAdvancedAnalyticsResponse(
   monthRows: readonly DbRow[],
   lifetimeRows: readonly DbRow[],
   now: Date = new Date(),
+  zone: number | string = 0,
 ) {
-  const months = lastMonthKeys(now);
+  const months = lastMonthKeys(now, ADVANCED_MONTHS, zone);
   const cohortByMonth = new Map(cohortRows.map((r) => [String(r.cohort), r]));
   const orderByMonth = new Map(monthRows.map((r) => [String(r.month), r]));
   const life = lifetimeRows[0] ?? {};

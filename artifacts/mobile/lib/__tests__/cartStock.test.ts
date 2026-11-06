@@ -33,6 +33,21 @@ describe('lineQuantityCap', () => {
 });
 
 describe('applyLiveStock', () => {
+  it('clamps quantity to positive live stock even when maxQuantity already matches', () => {
+    const original = line({ quantity: 5, maxQuantity: 2 });
+    const { items, changed } = applyLiveStock([original], new Map([['v1', 2]]));
+    expect(items[0]).toMatchObject({ quantity: 2, maxQuantity: 2 });
+    expect(changed).toBe(true);
+    expect(original.quantity).toBe(5);
+  });
+
+  it('preserves requested quantity for zero, unknown and preorder stock', () => {
+    const original = line({ quantity: 5 });
+    expect(applyLiveStock([original], new Map([['v1', 0]])).items[0].quantity).toBe(5);
+    expect(applyLiveStock([original], new Map()).items[0].quantity).toBe(5);
+    expect(applyLiveStock([line({ quantity: 5, isPreOrder: true })], new Map([['v1', 2]])).items[0].quantity).toBe(5);
+  });
+
   it('updates the count from live stock', () => {
     const { items, changed } = applyLiveStock([line({ maxQuantity: 8 })], new Map([['v1', 2]]));
     expect(changed).toBe(true);

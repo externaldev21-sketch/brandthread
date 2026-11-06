@@ -182,7 +182,23 @@ export function isRefundEligible(orderStatus: string | undefined): boolean {
 
 /** An active request blocks a new one (the server answers 409); a declined one doesn't. */
 export function activeReturnFor<T extends { orderId?: string; status?: string }>(rows: T[], orderId: string): T | null {
-  return rows.find(row => row.orderId === orderId && row.status !== 'denied') ?? null;
+  return rows.find(row => row.orderId === orderId && (row.status === 'pending' || row.status === 'approved')) ?? null;
+}
+
+/** Remaining original units, excluding completed returns but not denied ones. */
+export function remainingReturnQuantity(
+  line: { lineItemId?: string; quantity: number },
+  history: Array<{ orderId?: string; status?: string; requestedItems?: Array<{ lineItemId?: string; quantity?: number }> }>,
+  orderId: string,
+): number {
+  if (!line.lineItemId) return 0;
+  const returned = history.filter(row => row.orderId === orderId && row.status === 'refunded')
+    .reduce((sum, row) => {
+      if (!row.requestedItems?.length) return sum + line.quantity;
+      return sum + row.requestedItems.filter(item => item.lineItemId === line.lineItemId)
+        .reduce((quantity, item) => quantity + (item.quantity ?? line.quantity), 0);
+    }, 0);
+  return Math.max(0, line.quantity - returned);
 }
 
 export function statusLabel(status: ReturnStatusKey): string {

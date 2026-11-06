@@ -12,6 +12,11 @@
 import crypto from "node:crypto";
 import type { Request, Response } from "express";
 import { verifyStorePassword } from "./storeSettingsSecurity";
+import { consumeRateLimitBucket } from "../middlewares/rateLimit";
+import { db, storefronts } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { publishNotification } from "../routes/notifications-feed";
+import { logger } from "./logger";
 
 type GatedStorefront = { id: string; title?: string | null; storePasswordHash?: string | null; storeSettings?: unknown };
 
@@ -82,6 +87,7 @@ export function sendStorePasswordPage(res: Response, sf: GatedStorefront, status
 export async function handleStoreUnlock(req: Request, res: Response, sf: GatedStorefront): Promise<void> {
   const password = typeof req.body?.password === "string" ? req.body.password : "";
   if (!storePasswordRequired(sf)) { res.redirect(303, req.originalUrl); return; }
+  if (!(await allowStoreUnlock(req, res, sf))) return;
   if (!password || !(await verifyStorePassword(password, sf.storePasswordHash))) {
     sendStorePasswordPage(res, sf, 401, "That password isn't right. Try again.");
     return;
@@ -89,6 +95,40 @@ export async function handleStoreUnlock(req: Request, res: Response, sf: GatedSt
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   res.setHeader("Set-Cookie", `${cookieName(sf)}=${encodeURIComponent(unlockValue(sf))}; Path=/; Max-Age=${COOKIE_MAX_AGE_SECONDS}; HttpOnly; SameSite=Lax${secure}`);
   res.redirect(303, req.originalUrl);
+}
+
+/** Shared across HTML and JSON unlock routes; counters survive process restarts. */
+export async function allowStoreUnlock(req: Request, res: Response, sf: GatedStorefront, json = false): Promise<boolean> {
+  const windowMs = 15 * 60 * 1000;
+  const ip = crypto.createHash("sha256").update(req.ip || req.socket?.remoteAddress || "unknown").digest("hex");
+  try {
+    const policy = { id: "authentication" as const, windowMs, limit: 10, message: "Too many attempts. Try again later." };
+    const [visitor, store] = await Promise.all([
+      consumeRateLimitBucket(`store-unlock:${sf.id}:ip:${ip}`, policy),
+      consumeRateLimitBucket(`store-unlock:${sf.id}:all`, { ...policy, limit: 10_000 }),
+    ]);
+    // This counter is an alert, never a shared lockout an attacker can trigger.
+    if (store.count === 10_001) {
+      await (async () => {
+        const [owner] = await db.select({ ownerId: storefronts.ownerId }).from(storefronts).where(eq(storefronts.id, sf.id)).limit(1);
+        if (owner) await publishNotification({
+          userId: owner.ownerId, category: "security", type: "store_unlock_activity",
+          title: "High store access activity",
+          body: "Your password-protected store received unusually many access attempts. Individual visitors remain rate limited.",
+          targetType: "store", targetId: sf.id,
+        });
+      })().catch(err => logger.warn({ err, storeId: sf.id }, "Store access alert failed"));
+    }
+    const exceeded = visitor.count > 10 ? visitor : null;
+    if (!exceeded) return true;
+    res.setHeader("Retry-After", Math.max(1, Math.ceil((exceeded.resetAt.getTime() - Date.now()) / 1000)));
+    if (json) res.status(429).json({ error: policy.message });
+    else sendStorePasswordPage(res, sf, 429, policy.message);
+  } catch {
+    if (json) res.status(503).json({ error: "Store unlock is temporarily unavailable. Try again." });
+    else sendStorePasswordPage(res, sf, 503, "Store unlock is temporarily unavailable. Try again.");
+  }
+  return false;
 }
 
 /** The value a client that unlocked the store sends as `x-store-unlock` (JSON API). */

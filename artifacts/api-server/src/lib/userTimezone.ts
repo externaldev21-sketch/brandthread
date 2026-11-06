@@ -10,7 +10,31 @@
  *   5. FALLBACK_TIMEZONE              documented default
  */
 
+import { zonedMidnight } from "./admin/reportCalendar";
+
 export const FALLBACK_TIMEZONE = "America/New_York";
+
+/** Date-only database values retain their written calendar day, not UTC's offset. */
+export function calendarDateKey(date: Date, timeZone: string): string {
+  return date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0
+    ? date.toISOString().slice(0, 10) : localDateKey(date, timeZone);
+}
+
+export function calendarDayStart(day: string, timeZone: string): Date {
+  const parsed = new Date(`${day}T00:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) {
+    throw new RangeError("Invalid calendar date");
+  }
+  return zonedMidnight(parsed.getUTCFullYear(), parsed.getUTCMonth() + 1, parsed.getUTCDate(), timeZone);
+}
+
+/** The boundary after a seller's entire promised calendar day (DST-safe). */
+export function afterCalendarDay(date: Date, timeZone: string): Date {
+  const next = new Date(`${calendarDateKey(date, timeZone)}T00:00:00.000Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return calendarDayStart(next.toISOString().slice(0, 10), timeZone);
+}
+
 
 /** True for a timezone name the runtime's Intl accepts (e.g. "Europe/London"). */
 export function isValidTimeZone(tz: unknown): tz is string {

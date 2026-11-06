@@ -233,6 +233,14 @@ describe("seller messaging tools", () => {
       expect((await enable({ timezone: "Nope/Nope" })).status).toBe(400);
       const got = await (await call("GET", "/api/seller/away-message")).json() as { enabled: boolean };
       expect(got.enabled).toBe(false);
+      expect((got as unknown as { configured: boolean }).configured).toBe(false);
+      const saved = await call("PUT", "/api/seller/away-message", {
+        enabled: false, message: "", mode: "outside_hours", timezone: "Pacific/Auckland",
+        openDays: 62, openMinute: 540, closeMinute: 1020,
+      });
+      expect(saved.status).toBe(200);
+      const reloaded = await (await call("GET", "/api/seller/away-message")).json();
+      expect(reloaded).toMatchObject({ configured: true, enabled: false, message: "", timezone: "Pacific/Auckland" });
     });
   });
 

@@ -62,6 +62,7 @@ vi.mock("@workspace/db", () => {
         : { ...r });
     };
     const builder: any = {
+      innerJoin: () => builder,
       where: (c: unknown) => { cond = c; return builder; },
       orderBy: (o: unknown) => { order = o; return builder; },
       limit: (n: number) => { limit = n; return builder; },
@@ -197,6 +198,11 @@ async function placeCall(mode = "voice") {
   state.events = [];
   return r.body.call.id as string;
 }
+
+it("does not mint legacy tokens for social DMs; they must use the permission-checked DM flow", async () => {
+  const result = await api("POST", "/token", { conversationId: CONV, mode: "voice" }, "caller-user");
+  expect(result.status).toBe(403);
+});
 
 function seedCall(overrides: Record<string, unknown>) {
   const row = {

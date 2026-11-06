@@ -16,7 +16,7 @@ import {
   floorToLocalStep,
   floorToLocalWeek,
   floorToLocalYear,
-  parseTzOffsetMinutes,
+  parseAnalyticsTimezone, addLocalDays, analyticsBuckets, type AnalyticsTimezone,
   previousPeriod,
   ROLLING_DAY_RANGES,
   rollingDayWindow,
@@ -27,8 +27,8 @@ const router = Router();
 router.use(requireAuth);
 
 /** Start of the seller's local day, `n` days ago (tz = minutes offset, as /home). */
-function localDaysAgo(n: number, tzOffsetMinutes: number, now = new Date()): Date {
-  return new Date(floorToLocalStep(now, DAY_MS, tzOffsetMinutes).getTime() - n * DAY_MS);
+function localDaysAgo(n: number, tzOffsetMinutes: AnalyticsTimezone, now = new Date()): Date {
+  return addLocalDays(floorToLocalStep(now, DAY_MS, tzOffsetMinutes), -n, tzOffsetMinutes);
 }
 
 /**
@@ -42,7 +42,7 @@ const NET_REVENUE = sql`coalesce(sum(${orders.totalCents} - coalesce(${orders.re
 // GET /api/analytics/dashboard
 router.get("/dashboard", async (req, res) => {
   const ownerId = (req as any).clerkUserId as string;
-  const tz = parseTzOffsetMinutes(req.query.tz);
+  const tz = parseAnalyticsTimezone(req.query.timeZone, req.query.tz);
   const todayStart = localDaysAgo(0, tz);
   const weekStart  = localDaysAgo(6, tz);
 
@@ -157,7 +157,7 @@ router.get("/home", async (req, res) => {
   const range: HomeRange = (HOME_RANGES as readonly string[]).includes(String(req.query.range))
     ? (String(req.query.range) as HomeRange)
     : "today";
-  const tzOffsetMinutes = parseTzOffsetMinutes(req.query.tz);
+  const tzOffsetMinutes = parseAnalyticsTimezone(req.query.timeZone, req.query.tz);
   const now = new Date();
   const HOUR_MS = 60 * 60 * 1000;
   const WEEK_MS = 7 * DAY_MS;
@@ -165,8 +165,8 @@ router.get("/home", async (req, res) => {
   // Local-midnight-anchored boundaries, so "today"/"yesterday"/"this week" match the
   // seller's own calendar day rather than the server's timezone.
   const today = floorToLocalStep(now, DAY_MS, tzOffsetMinutes);
-  const tomorrow = new Date(today.getTime() + DAY_MS);
-  const yesterday = new Date(today.getTime() - DAY_MS);
+  const tomorrow = addLocalDays(today, 1, tzOffsetMinutes);
+  const yesterday = addLocalDays(today, -1, tzOffsetMinutes);
   // Rounded to a clean 10-minute mark so bucket boundaries (and their labels) never
   // land on an arbitrary minute like ":53" — the last live bucket covers up to the
   // most recent completed 10-minute window.
@@ -183,7 +183,7 @@ router.get("/home", async (req, res) => {
   // Monday-first convention), capped at the end of today so future days
   // within the current week are never drawn.
   const weekStart = floorToLocalWeek(now, tzOffsetMinutes);
-  const weekEnd = capEndAtNow(new Date(weekStart.getTime() + WEEK_MS), now, { stepMs: DAY_MS, tzOffsetMinutes });
+  const weekEnd = capEndAtNow(addLocalDays(weekStart, 7, tzOffsetMinutes), now, { stepMs: DAY_MS, tzOffsetMinutes });
 
   // Month: the true calendar month (1st through the last day), bucketed by
   // date-of-month — NOT a rolling 30-day window — capped at the end of today
@@ -274,8 +274,13 @@ router.get("/home", async (req, res) => {
   // would compare this morning against YESTERDAY EVENING (at 10:20, today
   // 00:00–11:00 vs yesterday 13:00–24:00). Shift it by exactly one day instead.
   const { start: previousStart, end: previousEnd } = range === "today"
-    ? { start: yesterday, end: new Date(yesterday.getTime() + (end.getTime() - start.getTime())) }
-    : previousPeriod(start, end);
+    ? { start: yesterday, end: addLocalDays(end, -1, tzOffsetMinutes) }
+    : previousPeriod(start, end, range === "live" ? 0 : tzOffsetMinutes);
+
+  const buckets = analyticsBuckets(start, end, step, tzOffsetMinutes);
+  const bucketSeries = buckets.length
+    ? sql`(VALUES ${sql.join(buckets.map((b) => sql`(${b.start}::timestamp, ${b.end}::timestamp)`), sql`, `)})`
+    : sql`(SELECT NULL::timestamp, NULL::timestamp WHERE false)`;
 
   const [salesRow, visitorRow, fulfillRow, captureRow, previousSalesRow, previousVisitorRow, sourceRows, threadCashRow] = await Promise.all([
     db.select({
@@ -405,19 +410,11 @@ router.get("/home", async (req, res) => {
              coalesce(sum(o.total_cents), 0)::int AS total_cents,
              coalesce(sum(o.total_cents - coalesce(o.refunded_cents, 0)), 0)::int AS net_cents,
              count(o.id)::int AS order_count
-      FROM generate_series(
-        ${start}::timestamp,
-        -- Every bucket that STARTS before end. end can be capped mid-bucket
-        -- ("all" ends at the current hour while stepping by day); end - step
-        -- then dropped the current bucket and the chart summed to less than
-        -- the headline.
-        ${end}::timestamp - interval '1 microsecond',
-        ${sql.raw(`interval '${step}'`)}
-      ) AS series(bucket)
+      FROM ${bucketSeries} AS series(bucket, bucket_end)
       LEFT JOIN orders o
         ON o.owner_id = ${ownerId}
         AND o.created_at >= series.bucket
-        AND o.created_at < series.bucket + ${sql.raw(`interval '${step}'`)}
+        AND o.created_at < series.bucket_end
         AND o.created_at >= ${start}
         AND o.created_at < ${end}
         AND o.status != 'cancelled'
@@ -428,15 +425,11 @@ router.get("/home", async (req, res) => {
     db.execute(sql`
       SELECT series.bucket,
              count(v.id)::int AS visitor_count
-      FROM generate_series(
-        ${start}::timestamp,
-        ${end}::timestamp - interval '1 microsecond',
-        ${sql.raw(`interval '${step}'`)}
-      ) AS series(bucket)
+      FROM ${bucketSeries} AS series(bucket, bucket_end)
       LEFT JOIN storefront_visits v
         ON v.seller_id = ${ownerId}
         AND v.created_at >= series.bucket
-        AND v.created_at < series.bucket + ${sql.raw(`interval '${step}'`)}
+        AND v.created_at < series.bucket_end
         AND v.created_at >= ${start}
         AND v.created_at < ${end}
       GROUP BY series.bucket
@@ -510,7 +503,7 @@ router.get("/home", async (req, res) => {
 router.get("/revenue", async (req, res) => {
   const ownerId = (req as any).clerkUserId as string;
   const period  = (req.query.period as string) ?? "last30";
-  const tz = parseTzOffsetMinutes(req.query.tz);
+  const tz = parseAnalyticsTimezone(req.query.timeZone, req.query.tz);
   const now = new Date();
   const thisMonth = floorToLocalMonth(now, tz);
 
@@ -541,7 +534,9 @@ router.get("/revenue", async (req, res) => {
 
   // One row per local day that had sales (no 10-row cap: a 90-day chart
   // needs up to 90). `day` is the seller's local date, YYYY-MM-DD.
-  const local = sql`(${orders.createdAt} + make_interval(mins => ${tz}))`;
+  const local = typeof tz === "string"
+    ? sql`(${orders.createdAt} AT TIME ZONE 'UTC' AT TIME ZONE ${tz})`
+    : sql`(${orders.createdAt} + make_interval(mins => ${tz}))`;
   // Newest 400 days (an "all" window can be longer), returned oldest first.
   const dailyDesc = await db
     .select({
@@ -788,8 +783,13 @@ router.get("/customers", featureGate("advanced_analytics"), async (req, res) => 
 // free; only this additional module is plan-gated.
 router.get("/advanced", featureGate("advanced_analytics"), async (req, res) => {
   const ownerId = (req as any).clerkUserId as string;
+  const zone = parseAnalyticsTimezone(req.query.timeZone, req.query.tz);
+  const now = new Date();
+  const localTime = (column: ReturnType<typeof sql>) => typeof zone === "string"
+    ? sql`(${column} AT TIME ZONE 'UTC' AT TIME ZONE ${zone})`
+    : sql`(${column} + make_interval(mins => ${zone}))`;
   try {
-    const since = sql`date_trunc('month', now()) - make_interval(months => ${ADVANCED_MONTHS - 1})`;
+    const since = addLocalMonths(floorToLocalMonth(now, zone), -(ADVANCED_MONTHS - 1), zone);
     const cohorts = await db.execute(sql`
       WITH b AS (
         SELECT buyer_id, MIN(created_at) AS first_at, COUNT(*)::int AS order_count,
@@ -798,7 +798,7 @@ router.get("/advanced", featureGate("advanced_analytics"), async (req, res) => {
         WHERE owner_id = ${ownerId} AND status != 'cancelled' AND paid_at IS NOT NULL AND buyer_id IS NOT NULL
         GROUP BY buyer_id
       )
-      SELECT to_char(date_trunc('month', first_at), 'YYYY-MM') AS cohort,
+      SELECT to_char(date_trunc('month', ${localTime(sql`first_at`)}), 'YYYY-MM') AS cohort,
              COUNT(*)::int AS customers,
              SUM(CASE WHEN order_count > 1 THEN 1 ELSE 0 END)::int AS repeat_customers,
              COALESCE(SUM(total_cents), 0)::bigint AS revenue_cents
@@ -807,7 +807,7 @@ router.get("/advanced", featureGate("advanced_analytics"), async (req, res) => {
       GROUP BY 1
     `);
     const monthly = await db.execute(sql`
-      SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS month,
+      SELECT to_char(date_trunc('month', ${localTime(sql`created_at`)}), 'YYYY-MM') AS month,
              COUNT(*)::int AS orders,
              COALESCE(SUM(total_cents - COALESCE(refunded_cents, 0)), 0)::bigint AS revenue_cents
       FROM orders
@@ -820,7 +820,7 @@ router.get("/advanced", featureGate("advanced_analytics"), async (req, res) => {
       FROM orders
       WHERE owner_id = ${ownerId} AND status != 'cancelled' AND paid_at IS NOT NULL AND buyer_id IS NOT NULL
     `);
-    res.json(buildAdvancedAnalyticsResponse(cohorts.rows, monthly.rows, lifetime.rows));
+    res.json(buildAdvancedAnalyticsResponse(cohorts.rows, monthly.rows, lifetime.rows, now, zone));
   } catch (err) {
     req.log.error({ err }, "Failed to load advanced analytics");
     res.status(500).json({ error: "Failed to load advanced analytics" });

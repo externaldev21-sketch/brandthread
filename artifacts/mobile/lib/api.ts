@@ -19,6 +19,7 @@ import type { SellerMilestone } from '@/lib/milestones';
 import type { DropHype } from '@/lib/dropHype';
 import type { LiveMapToday } from '@/lib/liveMap/liveMap';
 import type { ProfileSong } from '@/lib/profileSong';
+import { deviceTimeZone } from '@/lib/deviceTimeZone';
 import type {
   AccountDeletionCheck, AccountSession, BlockedAccount, CommentThread, CreatedComment, ThreadComment,
   ModerationAction, ModerationQueue, MutedWord, ReportReasonId, ReportTargetType,
@@ -997,6 +998,9 @@ async function uploadVideo<T = any>(
 export { coverQuery, type ProfileBanner, type ProfileBannerCrop } from './profileBannerApi';
 export type MysteryRevealTiming = 'at_purchase' | 'on_delivery';
 export interface MysteryBoxPool {
+  catalogNextOffset?: number | null;
+  selectedCatalog?: MysteryBoxPool['catalog'];
+  excludedItems?: Array<{ variantId: string; name: string; reason: string }>;
   isMysteryBox: boolean;
   reveal: MysteryRevealTiming;
   showOdds: boolean;
@@ -1650,6 +1654,8 @@ export interface PostAnalyticsResponse {
 // ── Seller messaging tools types ─────────────────────────────────────────────
 export interface SellerQuickReply { id: string; title: string; body: string; shortcut: string | null; updatedAt: string }
 export interface SellerAwaySettings {
+  /** Read-only: distinguishes an unsaved default from a saved UTC timezone. */
+  configured?: boolean;
   enabled: boolean;
   message: string;
   mode: 'always' | 'outside_hours';
@@ -2156,13 +2162,13 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
         post<any>(`/api/drops/${encodeURIComponent(dropId)}/cancel`, confirm ? { confirm } : {}),
     },
     analytics: {
-      dashboard:  () => get(`/api/analytics/dashboard?tz=${-new Date().getTimezoneOffset()}`),
+      dashboard:  () => get(`/api/analytics/dashboard?tz=${-new Date().getTimezoneOffset()}&timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`),
       /** Seller widget numbers (iOS Home / Lock Screen); `{ enabled: false }` while the nativeSurfaces flag is off. */
       widgetSummary: () =>
         get<
           | { enabled: false }
           | { enabled: true; salesTodayCents: number; ordersToday: number; toShipCount: number; currency: string; asOf: string }
-        >(`/api/analytics/widget-summary?tz=${-new Date().getTimezoneOffset()}`),
+        >(`/api/analytics/widget-summary?tz=${-new Date().getTimezoneOffset()}&timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`),
       home: (range: 'live' | 'today' | 'yesterday' | 'week' | 'month' | 'year' | 'all' | '7d' | '30d' | '90d') =>
         get<{
           range: string;
@@ -2190,11 +2196,11 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
           buckets: Array<{ bucket: string; totalCents: number; netCents: number; orderCount: number; visitorCount: number }>;
           // `tz` is minutes east of UTC (-Date#getTimezoneOffset()) so day/hour
           // buckets land on the seller's local calendar day, not the server's.
-        }>(`/api/analytics/home?range=${range}&tz=${-new Date().getTimezoneOffset()}`).then((home) => {
+        }>(`/api/analytics/home?range=${range}&tz=${-new Date().getTimezoneOffset()}&timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`).then((home) => {
           if (range === 'today') saveSiriSalesSnapshot(home);
           return home;
         }),
-      revenue: (period: string) => get(`/api/analytics/revenue?period=${period}&tz=${-new Date().getTimezoneOffset()}`),
+      revenue: (period: string) => get(`/api/analytics/revenue?period=${period}&tz=${-new Date().getTimezoneOffset()}&timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`),
       products:   () => get<any[]>('/api/analytics/products'),
       /** Top customers by spend + repeat-buyer stats — derived from real orders */
       customers:  (limit = 10) => get<{
@@ -2211,7 +2217,7 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
         cohorts: Array<{ month: string; customers: number; repeatCustomers: number; repeatRate: number; revenueCents: number }>;
         orderValue: Array<{ month: string; orders: number; revenueCents: number; averageOrderCents: number }>;
         lifetime: { customers: number; revenueCents: number; averageLifetimeValueCents: number };
-      }>('/api/analytics/advanced'),
+      }>(`/api/analytics/advanced?tz=${-new Date().getTimezoneOffset()}&timeZone=${encodeURIComponent(deviceTimeZone() ?? '')}`),
     },
     inventory: {
       list:   () => get<any[]>('/api/inventory'),
@@ -4518,6 +4524,8 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
     giveaways: {
       liveForSeller: (sellerId: string) => get<{ giveaway: any | null }>(`/api/giveaways/seller/${encodeURIComponent(sellerId)}/live`),
       get: (code: string) => get<any>(`/api/giveaways/${encodeURIComponent(code)}`),
+      claim: (code: string, shippingAddress: Record<string, string>) =>
+        post<{ claimedAt: string }>(`/api/giveaways/${encodeURIComponent(code)}/claim`, { shippingAddress }),
     },
     /** Returns — buyer-initiated return requests */
     returns: {
@@ -4765,8 +4773,8 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
     },
     /** Mystery boxes — a product whose units resolve to one pool item when paid. */
     mysteryBoxes: {
-      get: (productId: string) =>
-        freshGet<MysteryBoxPool>(`/api/mystery-boxes/${encodeURIComponent(productId)}`),
+      get: (productId: string, options?: { offset?: number; search?: string }) =>
+        freshGet<MysteryBoxPool>(`/api/mystery-boxes/${encodeURIComponent(productId)}${options ? `?${new URLSearchParams({ offset: String(options.offset ?? 0), q: options.search ?? '' })}` : ''}`),
       save: (productId: string, body: { enabled: boolean; reveal?: MysteryRevealTiming; showOdds?: boolean; items?: Array<{ variantId: string; weight?: number }> }) =>
         put<MysteryBoxPool>(`/api/mystery-boxes/${encodeURIComponent(productId)}`, body),
       /** Public (works signed out). */
@@ -5492,7 +5500,7 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
         saveSettings: (body: { enabled?: boolean; denominations?: number[]; allowCustom?: boolean; expiryMonths?: number | null }) =>
           put<GiftCardSettings>('/api/gift-cards/seller/settings', body),
         cards: () => freshGet<{ cards: GiftCard[]; outstandingCents: number }>('/api/gift-cards/seller/cards'),
-        issue: (body: { amountCents: number; recipientEmail: string; recipientName?: string; message?: string }) =>
+        issue: (body: { amountCents: number; recipientEmail: string; recipientName?: string; message?: string; expiryMonths?: number | null }) =>
           post<{ card: GiftCard; code: string; emailed: boolean }>('/api/gift-cards/seller/issue', body),
         void: (id: string) => post<{ card: GiftCard }>(`/api/gift-cards/seller/cards/${encodeURIComponent(id)}/void`, {}),
       },

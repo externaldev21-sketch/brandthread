@@ -31,7 +31,7 @@ async function livePins(tx: Tx | typeof db, userId: string) {
   return tx.select({ postId: postPins.postId, pinnedAt: postPins.pinnedAt })
     .from(postPins)
     .innerJoin(posts, eq(posts.id, postPins.postId))
-    .where(and(eq(postPins.userId, userId), eq(posts.userId, userId), eq(posts.postStatus, "published")))
+    .where(and(eq(postPins.userId, userId), eq(posts.userId, userId), eq(posts.postStatus, "published"), eq(posts.moderationStatus, "visible")))
     .orderBy(desc(postPins.pinnedAt), asc(postPins.postId));
 }
 
@@ -39,7 +39,7 @@ async function ownedPost(req: Request, res: Response) {
   const me = (req as any).clerkUserId as string;
   const id = param(req.params.id);
   if (!UUID_RE.test(id)) { notFound(res); return null; }
-  const [post] = await db.select({ id: posts.id, userId: posts.userId, postStatus: posts.postStatus })
+  const [post] = await db.select({ id: posts.id, userId: posts.userId, postStatus: posts.postStatus, moderationStatus: posts.moderationStatus })
     .from(posts).where(eq(posts.id, id)).limit(1);
   if (!post || post.postStatus === "deleted") { notFound(res); return null; }
   if (post.userId !== me) {
@@ -61,6 +61,7 @@ router.post("/:id/pin", requireAuth, async (req: Request, res: Response) => {
   if (post.postStatus !== "published") {
     return res.status(400).json({ error: "Only published posts can be pinned.", code: "POST_NOT_PUBLISHED" });
   }
+  if (post.moderationStatus !== "visible") return notFound(res);
   const replaceOldest = (req.body as { replaceOldest?: unknown } | undefined)?.replaceOldest === true;
   const result = await db.transaction(async (tx) => {
     // Serialise pin changes per author so two quick pins can't both pass the cap.
@@ -68,7 +69,8 @@ router.post("/:id/pin", requireAuth, async (req: Request, res: Response) => {
     // Pins left on posts that are no longer published don't count and are cleared.
     await tx.execute(sql`
       DELETE FROM post_pins pp USING posts p
-      WHERE pp.post_id = p.id AND pp.user_id = ${post.userId} AND p.post_status <> 'published'`);
+      WHERE pp.post_id = p.id AND pp.user_id = ${post.userId}
+        AND (p.post_status <> 'published' OR p.moderation_status <> 'visible')`);
     const existing = await livePins(tx, post.userId);
     const plan = planPin(existing, post.id, replaceOldest);
     if (plan.action === "limit") return plan;

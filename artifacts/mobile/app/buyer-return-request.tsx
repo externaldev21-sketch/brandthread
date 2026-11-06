@@ -52,7 +52,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { UnavailableScreen, isMissingParam } from '@/components/ui/UnavailableScreen';
 import { Button } from '@/components/ui';
 import { useApi } from '@/hooks/useApi';
-import { activeReturnFor, isReturnEligible, resolutionForRefundMethod, returnSubmitError, type RefundMethodKey } from '@/lib/returns';
+import { activeReturnFor, isReturnEligible, remainingReturnQuantity, resolutionForRefundMethod, returnSubmitError, type RefundMethodKey } from '@/lib/returns';
 import { openReturnWindow } from '@/lib/returnWindow';
 import { classifyOrderLoadError, isInvalidOrderId, ORDER_LOAD_FALLBACK } from '@/lib/orderLoadError';
 import { isBuyerDevPreview, isSellerDevPreview } from '@/lib/devPreview';
@@ -138,6 +138,8 @@ export default function BuyerReturnRequestScreen() {
   const [loadErrorMessage, setLoadErrorMessage] = useState(ORDER_LOAD_FALLBACK);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [order, setOrder] = useState<BuyerOrderView | null>(null);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [availableQuantities, setAvailableQuantities] = useState<Record<string, number>>({});
   const [existingReturnId, setExistingReturnId] = useState<string | null>(null);
   const [createdReturnId, setCreatedReturnId] = useState<string | null>(null);
   const [reason, setReason] = useState<BuyerReturnReason | ''>('');
@@ -160,7 +162,12 @@ export default function BuyerReturnRequestScreen() {
     try {
       const [loaded, existing, options] = await Promise.all([
         getBuyerOrder(orderId),
-        api.returns.listBuyer().then(rows => activeReturnFor(Array.isArray(rows) ? rows : [], orderId)).catch(() => null),
+        api.returns.listBuyer().catch(error => {
+          // Preview orders have no real buyer history. Real accounts must not
+          // silently ignore a history failure and reoffer returned units.
+          if (isBuyerDevPreview() || isSellerDevPreview()) return [];
+          throw error;
+        }),
         api.returns.refundOptions().catch(() => null),
       ]);
       if (options && Array.isArray(options.methods) && options.methods.includes('original')) setRefundMethods(options.methods);
@@ -184,7 +191,14 @@ export default function BuyerReturnRequestScreen() {
         if (!resolved) { setPhase('not_found'); return; }
       }
       setOrder(resolved);
-      if (existing?.id) { setExistingReturnId(existing.id); setPhase('existing'); return; }
+      const history = Array.isArray(existing) ? existing : [];
+      const active = activeReturnFor(history, orderId);
+      if (active?.id) { setExistingReturnId(active.id); setPhase('existing'); return; }
+      const available = Object.fromEntries(resolved.lineItems
+        .filter(item => item.lineItemId)
+        .map(item => [item.lineItemId!, remainingReturnQuantity(item, history, orderId)]));
+      setAvailableQuantities(available);
+      setQuantities(available);
       setPhase(isReturnEligible(resolved.status) ? 'form' : 'ineligible');
     } catch (err) {
       const failure = classifyOrderLoadError(err);
@@ -225,6 +239,8 @@ export default function BuyerReturnRequestScreen() {
   async function handleSubmit() {
     setAttempted(true);
     if (!order || reasonMissing || submitting) return;
+    const selectedItems = order.lineItems.filter(item => item.lineItemId && (quantities[item.lineItemId] ?? 0) > 0);
+    if (!selectedItems.length) { setSubmitError('Choose at least one item to return.'); return; }
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -232,11 +248,11 @@ export default function BuyerReturnRequestScreen() {
         orderId: order.id,
         orderNumber: order.orderNumber,
         sellerName: order.sellerName,
-        items: order.lineItems.map((item, idx) => ({
-          lineItemId: `item_${idx}`,
+        items: selectedItems.map(item => ({
+          lineItemId: item.lineItemId!,
           productName: item.productName,
           variantTitle: item.variant,
-          quantity: item.quantity,
+          quantity: quantities[item.lineItemId!],
           unitPriceCents: item.unitPriceCents,
           reason: reason as BuyerReturnReason,
         })),
@@ -373,7 +389,7 @@ export default function BuyerReturnRequestScreen() {
   }
 
   const items = order?.lineItems ?? [];
-  const itemsTotal = items.reduce((sum, i) => sum + i.unitPriceCents * i.quantity, 0);
+  const itemsTotal = items.reduce((sum, item) => sum + item.unitPriceCents * (quantities[item.lineItemId ?? ''] ?? 0), 0);
   // From delivery when known (else the order date); hidden once it has passed.
   const returnWindow = openReturnWindow(order);
 
@@ -401,8 +417,39 @@ export default function BuyerReturnRequestScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={s.itemName}>{item.productName}</Text>
                 <Text style={s.itemVariant}>{[item.variant, `×${item.quantity}`].filter(Boolean).join(', ')}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SP.xs }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Return fewer ${item.productName}`}
+                    testID={`return-quantity-minus-${idx}`}
+                    disabled={!item.lineItemId || !(quantities[item.lineItemId] > 0)}
+                    style={{ padding: SP.sm }}
+                    onPress={() => {
+                      if (!item.lineItemId) return;
+                      haptics.selection();
+                      setQuantities(prev => ({ ...prev, [item.lineItemId!]: Math.max(0, (prev[item.lineItemId!] ?? 0) - 1) }));
+                    }}
+                  >
+                    <Icon name="minus" size={16} color={(quantities[item.lineItemId ?? ''] ?? 0) > 0 ? theme.text : theme.subtle} />
+                  </TouchableOpacity>
+                  <Text style={s.itemVariant} testID={`return-quantity-${idx}`}>Return {quantities[item.lineItemId ?? ''] ?? 0}</Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Return more ${item.productName}`}
+                    testID={`return-quantity-plus-${idx}`}
+                    disabled={!item.lineItemId || (quantities[item.lineItemId] ?? 0) >= (availableQuantities[item.lineItemId] ?? 0)}
+                    style={{ padding: SP.sm }}
+                    onPress={() => {
+                      if (!item.lineItemId) return;
+                      haptics.selection();
+                      setQuantities(prev => ({ ...prev, [item.lineItemId!]: Math.min(availableQuantities[item.lineItemId!] ?? 0, (prev[item.lineItemId!] ?? 0) + 1) }));
+                    }}
+                  >
+                    <Icon name="plus" size={16} color={(quantities[item.lineItemId ?? ''] ?? 0) < (availableQuantities[item.lineItemId ?? ''] ?? 0) ? theme.text : theme.subtle} />
+                  </TouchableOpacity>
+                </View>
               </View>
-              <Text style={s.itemPrice}>{formatCents(item.unitPriceCents * item.quantity)}</Text>
+              <Text style={s.itemPrice}>{formatCents(item.unitPriceCents * (quantities[item.lineItemId ?? ''] ?? 0))}</Text>
             </View>
           ))}
         </Section>

@@ -1481,7 +1481,7 @@ export default function BuyerProductDetailScreen() {
   const justSoldOut = isJustSoldOut(variant?.id);
   const inStock = variant ? variant.isAvailable && variant.inventoryQuantity > 0 && !justSoldOut : true;
   const maxQty = variant ? Math.max(1, variant.inventoryQuantity) : 10;
-  const stockLine = variant ? variantStockLine(variant, stockInfo) : null;
+  const stockLine = variant ? variantStockLine(variant, stockInfo, product?.isPreOrder) : null;
   const paymentUnavailable = sellerPaymentReady === false;
   // GOAT: the size is picked in a sheet (price under each size), not chips.
   const sizeOption = primaryOption(product);

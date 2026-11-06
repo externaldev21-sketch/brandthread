@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq, inArray } from "drizzle-orm";
-import { db, posts, storefronts, users } from "@workspace/db";
+import { db, posts, storefronts, users, liveStreams } from "@workspace/db";
 
 const suffix = crypto.randomBytes(6).toString("hex");
 const author = `sp-author-${suffix}`;
@@ -49,6 +49,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db.delete(liveStreams).where(inArray(liveStreams.sellerId, ids));
   await db.delete(storefronts).where(inArray(storefronts.ownerId, ids));
   await db.delete(posts).where(inArray(posts.userId, ids));
   await db.delete(users).where(inArray(users.clerkId, ids));
@@ -56,6 +57,21 @@ afterAll(async () => {
 });
 
 describe("GET /public/posts/:id/share-preview", () => {
+  it("hides live previews when the host is deleted", async () => {
+    const [stream] = await db.insert(liveStreams).values({
+      sellerId: author, title: "Live preview", status: "live", channelName: `preview-${suffix}`,
+    }).returning({ id: liveStreams.id });
+    const path = `/api/v1/public/live/${stream.id}/share-preview`;
+    expect((await get(path)).status).toBe(200);
+    await db.update(users).set({ deletedAt: new Date() }).where(eq(users.clerkId, author));
+    try {
+      const hidden = await get(path);
+      expect(hidden.status).toBe(404);
+      expect(hidden.headers.get("cache-control") ?? "").not.toContain("public");
+    } finally {
+      await db.update(users).set({ deletedAt: null }).where(eq(users.clerkId, author));
+    }
+  });
   it("returns a minimal allow-listed payload for a public post", async () => {
     const r = await get(`/api/v1/public/posts/${postIds["Public drop  \n  fit check"]}/share-preview`);
     expect(r.status).toBe(200);

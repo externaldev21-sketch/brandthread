@@ -133,7 +133,7 @@ describe('pre-launch landing page content', () => {
   });
 
   it('posts {email, source} and shows the exact success copy; errors are announced with retry', () => {
-    expect(WAITLIST_SUCCESS).toBe("You're on the list.");
+    expect(WAITLIST_SUCCESS).toBe("Check your email to confirm your launch notification.");
     expect(script).toContain(`var SUCCESS=${JSON.stringify(WAITLIST_SUCCESS)}`);
     expect(script).toContain("method:'POST'");
     expect(script).toContain('JSON.stringify({email:email,source:SOURCE})');
@@ -195,7 +195,7 @@ describe('pre-launch landing page content', () => {
     respond = { ok: true, status: 200 };
     form.fire('submit');
     await new Promise((r) => setTimeout(r, 0));
-    expect(status.textContent).toBe("You're on the list.");
+    expect(status.textContent).toBe("Check your email to confirm your launch notification.");
     expect(form.hidden).toBe(true);
   });
 

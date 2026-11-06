@@ -9,7 +9,7 @@
  * Pure helpers only — no DB access — so the rules are unit-testable.
  */
 
-import { isReservedPublicIdentity, RESERVED_PUBLIC_IDENTITY_NAMES } from "./reservedPublicIdentity";
+import { isReservedPublicIdentity, RESERVED_PUBLIC_IDENTITY_NAMES, brandRequiringApproval } from "./reservedPublicIdentity";
 
 export const SUBDOMAIN_MIN_LENGTH = 3;
 export const SUBDOMAIN_MAX_LENGTH = 63;
@@ -24,10 +24,11 @@ export type SubdomainValidationError =
   | "invalid_characters"
   | "hyphen_edge"
   | "reserved";
+// Kept distinct so callers can explain the approval requirement.
 
 export type SubdomainValidation =
   | { ok: true; subdomain: string }
-  | { ok: false; error: SubdomainValidationError; message: string };
+  | { ok: false; error: SubdomainValidationError | "approval_required"; message: string };
 
 const MESSAGES: Record<SubdomainValidationError, string> = {
   required: "Enter a subdomain.",
@@ -47,7 +48,7 @@ function fail(error: SubdomainValidationError): SubdomainValidation {
  * (subdomains are case-insensitive); everything else must already match
  * a-z, 0-9 and "-".
  */
-export function validateSubdomain(input: unknown): SubdomainValidation {
+export function validateSubdomain(input: unknown, options: { brandApproved?: boolean } = {}): SubdomainValidation {
   if (typeof input !== "string") return fail("required");
   const value = input.trim().toLowerCase();
   if (!value) return fail("required");
@@ -56,6 +57,9 @@ export function validateSubdomain(input: unknown): SubdomainValidation {
   if (value.length > SUBDOMAIN_MAX_LENGTH) return fail("too_long");
   if (value.startsWith("-") || value.endsWith("-")) return fail("hyphen_edge");
   if (isReservedPublicIdentity(value)) return fail("reserved");
+  if (brandRequiringApproval(value) && !options.brandApproved) {
+    return { ok: false, error: "approval_required", message: "This brand name requires Brandthread admin approval. Contact support." };
+  }
   return { ok: true, subdomain: value };
 }
 

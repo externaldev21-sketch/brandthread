@@ -85,7 +85,7 @@ const addressBodySchema = z.object({
   street: requestPrimitives.shortText,
   line2: z.string().trim().max(160).nullable().optional(),
   city: requestPrimitives.shortText,
-  state: requestPrimitives.shortText,
+  state: requestPrimitives.shortText.or(z.string().trim().length(0)),
   postalCode: z.string().trim().min(2).max(20),
   country: z.string().trim().length(2).default("US"),
   phone: z.string().trim().min(7).max(32).nullable().optional(),
@@ -169,7 +169,7 @@ function normalizeAddress(input: AddressInput) {
     street: cleanAddressText(input.street, "street")!,
     line2: cleanAddressText(input.line2, "line2", false),
     city: cleanAddressText(input.city, "city")!,
-    state: cleanAddressText(input.state, "state")!,
+    state: cleanAddressText(input.state, "state", ["US", "CA", "AU"].includes(country)) ?? "",
     postalCode, country, phone,
   };
 }

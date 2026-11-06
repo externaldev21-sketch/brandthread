@@ -8,9 +8,10 @@
  * relies solely on the other.
  */
 export function middleTruncate(text: string, maxLength = 28): string {
-  if (text.length <= maxLength) return text;
+  const characters = Array.from(text);
+  if (characters.length <= maxLength) return text;
   const keep = maxLength - 1; // reserve one character for the ellipsis
   const front = Math.ceil(keep * 0.6);
   const back = keep - front;
-  return `${text.slice(0, front)}…${text.slice(text.length - back)}`;
+  return `${characters.slice(0, front).join('')}…${characters.slice(characters.length - back).join('')}`;
 }

@@ -11,6 +11,7 @@
  * shares the store link that works today (brandthread.app/store/<username>).
  */
 import { getWebOrigin } from "./webOrigin";
+import { isReservedPublicIdentity, brandRequiringApproval } from "./reservedPublicIdentity";
 
 export type StoreHostingFlags = { subdomainsLive: boolean; customDomainsLive: boolean; cnameTarget: string | null };
 
@@ -30,13 +31,14 @@ export const RESERVED_STORE_SLUGS = new Set([
 export type SlugCheck = { ok: true; slug: string } | { ok: false; error: string };
 
 /** A store subdomain: 3–40 lowercase letters, digits or hyphens, not starting/ending with a hyphen. */
-export function normalizeStoreSlug(raw: unknown): SlugCheck {
+export function normalizeStoreSlug(raw: unknown, options: { brandApproved?: boolean } = {}): SlugCheck {
   if (typeof raw !== "string") return { ok: false, error: "Enter a store address." };
   const slug = raw.trim().toLowerCase().replace(/\.brandthread\.app$/, "");
   if (slug.length < 3 || slug.length > 40) return { ok: false, error: "Use 3 to 40 characters." };
   if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug)) return { ok: false, error: "Use lowercase letters, numbers and hyphens." };
   if (slug.includes("--")) return { ok: false, error: "Use single hyphens." };
-  if (RESERVED_STORE_SLUGS.has(slug)) return { ok: false, error: "That address is reserved." };
+  if (RESERVED_STORE_SLUGS.has(slug) || isReservedPublicIdentity(slug)) return { ok: false, error: "That address is reserved." };
+  if (brandRequiringApproval(slug) && !options.brandApproved) return { ok: false, error: "This brand name requires Brandthread admin approval. Contact support." };
   return { ok: true, slug };
 }
 

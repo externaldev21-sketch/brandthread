@@ -10,10 +10,10 @@ export type MetricChange = {
 
 export function computeMetricChange(current: number, previous: number): MetricChange {
   if (current === previous) return { direction: 'flat', percent: 0 };
-  if (previous === 0) return { direction: 'up', percent: null };
-  const percent = ((current - previous) / previous) * 100;
+  if (previous === 0) return { direction: current > previous ? 'up' : 'down', percent: null };
+  const percent = ((current - previous) / Math.abs(previous)) * 100;
   return {
-    direction: percent > 0 ? 'up' : 'down',
+    direction: current > previous ? 'up' : 'down',
     percent: Math.round(percent * 10) / 10,
   };
 }

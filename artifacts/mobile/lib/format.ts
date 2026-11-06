@@ -75,8 +75,10 @@ function formatVoiceMoney(cents: number): string {
  * Short date: "Aug 18, 2026"
  * Use for order dates, created-at stamps.
  */
-export function fmtDate(iso: string | Date): string {
+export function fmtDate(iso?: string | Date | null): string {
+  if (!iso) return '';
   const d = typeof iso === 'string' ? new Date(iso) : iso;
+  if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
@@ -84,16 +86,20 @@ export function fmtDate(iso: string | Date): string {
  * Long date: "August 18, 2026"
  * Use for estimated ship dates, deadlines.
  */
-export function fmtDateLong(iso: string | Date): string {
+export function fmtDateLong(iso?: string | Date | null): string {
+  if (!iso) return '';
   const d = typeof iso === 'string' ? new Date(iso) : iso;
+  if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 /**
  * Date + time: "Aug 18, 2026 at 3:42 PM"
  */
-export function fmtDateTime(iso: string | Date): string {
+export function fmtDateTime(iso?: string | Date | null): string {
+  if (!iso) return '';
   const d = typeof iso === 'string' ? new Date(iso) : iso;
+  if (Number.isNaN(d.getTime())) return '';
   const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
   return `${date} at ${time}`;
@@ -102,9 +108,12 @@ export function fmtDateTime(iso: string | Date): string {
 /**
  * Relative time: "2 hours ago", "3 days ago", "just now"
  */
-export function fmtRelative(iso: string | Date): string {
+export function fmtRelative(iso?: string | Date | null): string {
+  if (!iso) return '';
   const d = typeof iso === 'string' ? new Date(iso) : iso;
+  if (Number.isNaN(d.getTime())) return '';
   const diffMs = Date.now() - d.getTime();
+  if (diffMs < 0) return fmtDate(d);
   const diffMin = Math.floor(diffMs / 60_000);
   if (diffMin < 1) return 'just now';
   if (diffMin < 60) return `${diffMin}m ago`;
@@ -228,6 +237,7 @@ export function formatDateTime(value: DateInput, locale?: string): string {
 export function formatRelative(value: DateInput, now: number = Date.now(), locale?: string): string {
   const d = toDate(value);
   if (Number.isNaN(d.getTime())) return '';
+  if (d.getTime() > now) return formatDate(d, SHORT_DATE, locale);
   const diffMin = Math.floor((now - d.getTime()) / 60_000);
   const loc = locale ?? getDeviceLocale();
   const Rtf = typeof Intl !== 'undefined' ? Intl.RelativeTimeFormat : undefined;
@@ -295,8 +305,9 @@ export function fmtPercent(value: number, decimals = 1): string {
  * @example fmtChangePct(3.5) → "+3.5%"   fmtChangePct(-2) → "-2.0%"
  */
 export function fmtChangePct(value: number, decimals = 1): string {
-  const sign = value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(decimals)}%`;
+  const rounded = Number(value.toFixed(decimals));
+  const sign = rounded > 0 ? '+' : '';
+  return `${sign}${(rounded === 0 ? 0 : rounded).toFixed(decimals)}%`;
 }
 
 // ─── Compact numbers ──────────────────────────────────────────────────────────
@@ -330,7 +341,7 @@ export function getInitials(name: string | undefined | null, fallback = '?'): st
   if (!trimmed) return fallback;
   const initials = trimmed
     .split(/\s+/)
-    .map((part) => part[0] ?? '')
+    .map((part) => part.match(/[\p{L}\p{N}]/u)?.[0] ?? '')
     .filter(Boolean)
     .slice(0, 2)
     .join('')

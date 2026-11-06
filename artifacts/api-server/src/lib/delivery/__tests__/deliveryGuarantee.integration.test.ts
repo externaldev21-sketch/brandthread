@@ -58,6 +58,7 @@ import { sweepTransferOrders } from "../../money/cartTransfers";
 import { recoverLabelCost } from "../../money/escrow";
 import { applyDisputePause } from "../disputePause";
 import { runAutoRefundSweep, runDeadlineWarnings } from "../autoRefund";
+import { formatMoney } from "../../money/fees";
 import { applyShippoTrack } from "../trackingSync";
 import { recordDelivery, shipItems } from "../deliveryState";
 import { loadBuyerDelivery } from "../buyerView";
@@ -232,7 +233,7 @@ describe("15-day automatic refund (regular order)", () => {
 
     const toBuyer = await feed(buyer, "order_auto_refunded");
     expect(toBuyer).toHaveLength(1);
-    expect(toBuyer[0].title).toBe(`You've been refunded $${(order.totalCents / 100).toFixed(2)}`);
+    expect(toBuyer[0].title).toBe(`You've been refunded ${formatMoney(order.totalCents)}`);
     expect(await feed(seller, "order_auto_refunded_seller")).toHaveLength(1);
 
     // The buyer sees the refunded state.
@@ -544,7 +545,7 @@ describe("refund failure", () => {
 });
 
 describe("seller warnings", () => {
-  it("warns at 5 days, 2 days and 12 hours, once each, only while items have no tracking", async () => {
+  it("warns at 5 days, 2 days and 12 hours, once each, while items have no tracking", async () => {
     const { order, seller } = await place();
     vi.setSystemTime(at(9));
     expect(await runDeadlineWarnings(at(9))).toBe(0); // 6 days left
@@ -559,15 +560,46 @@ describe("seller warnings", () => {
     expect((await reloadOrder(order.id)).deadlineWarningLevel).toBe(3);
   });
 
-  it("sends one warning (the current tier) if the job was down, and none once shipped", async () => {
+  it("sends the current tier after downtime and also warns about an unscanned label", async () => {
     const { seller, order } = await place();
     expect(await runDeadlineWarnings(at(14, 13))).toBe(1);
     expect(await feed(seller, "order_refund_warning")).toHaveLength(1);
 
     const shipped = await place({ seller });
     await ship(shipped.order.id);
-    expect(await runDeadlineWarnings(at(14, 13))).toBe(0);
+    expect(await runDeadlineWarnings(at(14, 13))).toBe(1);
+    expect((await feed(seller, "order_refund_warning")).some(n => n.body?.includes("hasn't been scanned by the carrier yet"))).toBe(true);
     expect(order.id).not.toBe(shipped.order.id);
+  });
+
+  it.each(["in_transit", "out_for_delivery", "delivered"])("does not warn for a carrier status of %s", async trackingStatus => {
+    const { order } = await place();
+    await ship(order.id);
+    await db.update(orders).set({ trackingStatus }).where(eq(orders.id, order.id));
+    await db.update(orderItems).set({ trackingStatus }).where(eq(orderItems.orderId, order.id));
+    expect(await runDeadlineWarnings(at(14, 13))).toBe(0);
+  });
+
+  it("warns when only the order-level label exists and the carrier has not scanned it", async () => {
+    const { order, seller } = await place();
+    await ship(order.id);
+    await db.update(orderItems).set({ trackingNumber: null }).where(eq(orderItems.orderId, order.id));
+    expect(await runDeadlineWarnings(at(14, 13))).toBe(1);
+    expect((await feed(seller, "order_refund_warning"))[0].body).toContain("Drop it off");
+    expect(await runDeadlineWarnings(at(14, 13))).toBe(0);
+  });
+
+  it("does not call a previously scanned label unscanned when its current status is unavailable", async () => {
+    const { order } = await place();
+    const tracking = `1Z${uid("history")}`;
+    await ship(order.id, tracking);
+    await applyShippoTrack(order.id, tracking, {
+      tracking_status: { status: "TRANSIT", status_details: "In transit", status_date: at(2).toISOString() },
+      tracking_history: [],
+    });
+    await db.update(orders).set({ trackingStatus: "accepted" }).where(eq(orders.id, order.id));
+    await db.update(orderItems).set({ trackingStatus: "accepted" }).where(eq(orderItems.orderId, order.id));
+    expect(await runDeadlineWarnings(at(14, 13))).toBe(0);
   });
 });
 

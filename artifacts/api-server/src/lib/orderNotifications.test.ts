@@ -26,11 +26,19 @@ import {
   orderShippedCopy,
   notifySellerOrderCancelledByBuyer,
   notifySellerReturnRequested,
+  notifySellerOrderOversold,
 } from "./orderNotifications";
 
 beforeEach(() => {
   published.length = 0;
   profiles.clear();
+});
+
+it.each([{ refundedCents: 8900, amount: "$89" }, { refundedCents: 8950, amount: "$89.50" }, { refundedCents: 124000, amount: "$1,240" }])("uses notification money formatting for oversold refunds ($refundedCents)", async ({ refundedCents, amount }) => {
+  await notifySellerOrderOversold({
+    sellerId: "seller", orderId: "o1", orderNumber: "BT-7", refundedCents, productNames: ["Jacket"],
+  });
+  expect(published[0].body).toContain(`refunded ${amount}.`);
 });
 
 describe("order lifecycle notifications", () => {

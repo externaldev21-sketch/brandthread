@@ -36,6 +36,7 @@ import { estimateProcessingFeeCents } from "../money/fees";
 import { postLedgerTransaction, type DbExecutor } from "../money/ledger";
 import { payoutMayRelease, payoutReleasableSql } from "../delivery/payoutGate";
 import { refundForOrder, settledRedemptions } from "./service";
+import { claimCreditOperation, finishCreditOperation, failCreditPayoutIfDefinitive } from "../money/creditOperations";
 
 type StripeTransfers = Pick<Stripe, "transfers">;
 
@@ -58,8 +59,8 @@ export function purchaseFeeShareCents(input: { redeemedCents: number; cardInitia
 export type GiftCardPayoutPart = { cardId: string; amountCents: number; feeCents: number };
 
 /** Settled redemptions on the order of cards a buyer paid for (seller-issued cards excluded). */
-export async function purchasedRedemptions(exec: DbExecutor, orderId: string): Promise<GiftCardPayoutPart[]> {
-  const settled = await settledRedemptions(exec, orderId);
+export async function purchasedRedemptions(exec: DbExecutor, orderId: string, netRefunds = false): Promise<GiftCardPayoutPart[]> {
+  const settled = await settledRedemptions(exec, orderId, netRefunds);
   if (settled.length === 0) return [];
   const cards = await exec.select({ id: giftCards.id, source: giftCards.source, initialCents: giftCards.initialCents })
     .from(giftCards).where(inArray(giftCards.id, settled.map((r) => r.cardId)));
@@ -93,14 +94,13 @@ export async function payoutSellerForOrder(
     disputePausedAt: orders.disputePausedAt,
   }).from(orders).where(eq(orders.id, orderId)).limit(1);
   if (!order) return "none";
-  const parts = await purchasedRedemptions(db, orderId);
-  const amount = parts.reduce((sum, p) => sum + p.amountCents, 0);
-  if (amount <= 0) return "none";
-  const fee = Math.min(amount, parts.reduce((sum, p) => sum + p.feeCents, 0));
-  const net = amount - fee;
   const [done] = await db.select({ id: ledgerTransactions.id }).from(ledgerTransactions)
     .where(eq(ledgerTransactions.idempotencyKey, payoutKey(orderId))).limit(1);
-  if (done) return "already";
+  if (done) {
+    await finishCreditOperation(db, payoutKey(orderId));
+    return "already";
+  }
+  if (!(await purchasedRedemptions(db, orderId, true)).length) return "none";
   // Cancelled / refunded orders give the card back instead (refunds.ts).
   if (order.status === "cancelled" || order.status === "refund_pending" || order.fundsState === "refunded") return "not_ready";
   // Hold-until-delivered: the gift card part leaves with the rest of the order's money.
@@ -115,18 +115,32 @@ export async function payoutSellerForOrder(
     logger.error({ orderId }, "Gift card seller payout could not run: seller has no Stripe account");
     return "failed";
   }
+  const snapshot = await claimCreditOperation(orderId, payoutKey(orderId), "gift_payout", async tx => {
+    const parts = await purchasedRedemptions(tx, orderId, true);
+    const amount = parts.reduce((sum, p) => sum + p.amountCents, 0);
+    if (amount <= 0) return null;
+    const fee = Math.min(amount, parts.reduce((sum, p) => sum + p.feeCents, 0));
+    const original = await settledRedemptions(tx, orderId);
+    return {
+      amount, fee, net: amount - fee, destination: seller.stripeAccountId!,
+      parts: parts.map(p => ({ ...p, returnedBefore: (original.find(r => r.cardId === p.cardId)?.amountCents ?? p.amountCents) - p.amountCents })),
+    };
+  });
+  if (!snapshot) return "not_ready";
+  const { amount, fee, net } = snapshot;
   let transfer: Stripe.Transfer | null = null;
   if (net > 0) {
     try {
       transfer = await stripeClient.transfers.create({
         amount: net,
         currency: "usd",
-        destination: seller.stripeAccountId,
+        destination: snapshot.destination,
         transfer_group: orderId,
         description: "Brandthread gift card redeemed at your store",
         metadata: { kind: "gift_card_seller_payout", orderId, sellerId: order.ownerId, processingFeeCents: String(fee) },
-      }, { idempotencyKey: payoutKey(orderId) });
+      }, { idempotencyKey: snapshot.providerKey });
     } catch (err) {
+      await failCreditPayoutIfDefinitive(payoutKey(orderId), err);
       logger.error({ err, orderId }, "Gift card seller payout transfer failed; the sweep retries it");
       return "failed";
     }
@@ -144,6 +158,7 @@ export async function payoutSellerForOrder(
       { account: "stripe_processing_fees", amountCents: fee },
     ],
   });
+  await finishCreditOperation(db, payoutKey(orderId));
   return "paid";
 }
 
@@ -157,7 +172,7 @@ export async function sweepGiftCardPayouts(stripeClient: StripeTransfers | null,
       AND o.status NOT IN ('cancelled', 'refund_pending')
       AND ${payoutReleasableSql(now)}
       AND NOT EXISTS (SELECT 1 FROM ledger_transactions l WHERE l.idempotency_key = 'gift-card-payout/' || t.order_id::text)
-      AND NOT EXISTS (SELECT 1 FROM gift_card_transactions r WHERE r.type = 'refund' AND r.order_id = t.order_id)
+      AND o.funds_state IS DISTINCT FROM 'refunded'
     LIMIT ${limit}
   `)) as unknown as { rows?: Array<{ order_id: string }> }).rows ?? [];
   let paid = 0;

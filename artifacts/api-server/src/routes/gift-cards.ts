@@ -201,7 +201,7 @@ const settingsSchema = z.object({
   enabled: z.boolean().optional(),
   denominations: z.array(z.coerce.number().int()).min(1).max(6).optional(),
   allowCustom: z.boolean().optional(),
-  expiryMonths: z.number().int().min(1).max(120).nullable().optional(),
+  expiryMonths: z.number().int().min(60).max(120).nullable().optional(),
 });
 
 router.get("/seller/settings", requirePermission("marketing"), async (req, res) => {
@@ -227,6 +227,7 @@ router.get("/seller/cards", requirePermission("marketing"), async (req, res) => 
 });
 
 const issueSchema = z.object({
+  expiryMonths: z.number().int().min(1).max(120).nullable().optional(),
   amountCents: z.coerce.number().int(),
   recipientEmail: requestPrimitives.email,
   recipientName: z.string().trim().max(80).optional(),
@@ -239,15 +240,14 @@ router.post("/seller/issue", requirePermission("marketing"), validateRequest({ b
   try {
     assertValidAmount(body.amountCents);
     await assertSellerMayIssue(sellerId);
-    const settings = await getGiftCardSettings(sellerId);
     const { card, code } = await db.transaction((tx) => issueSellerCard(tx, {
       sellerId,
       amountCents: body.amountCents,
       purchaserId: null,
       recipientEmail: body.recipientEmail,
       recipientName: body.recipientName ?? null,
-      message: body.message ?? null,
-      expiresAt: expiryFromMonths(settings.expiryMonths),
+      message: `Promotional gift card.${body.message ? ` ${body.message}` : ""}`,
+      expiresAt: expiryFromMonths(body.expiryMonths ?? null),
       actorId: sellerId,
     }));
     const emailed = await deliverGiftCard(card, code, null).catch((err) => {

@@ -28,6 +28,7 @@ describe('giveaway edit form', () => {
   it('prefills every field from the server giveaway', () => {
     expect(formFromGiveaway(giveaway())).toEqual({
       title: 'Win the jacket', prize: 'Nord jacket', winners: '4', days: '7', region: 'US',
+      prizeValue: '', sponsorAddress: '',
       eligibility: '18+', rules: 'Rules', postId: 'post1', productId: 'p1',
     });
   });

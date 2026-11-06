@@ -44,6 +44,8 @@ export * from './giftCards';
 export * from './productBulkSeo';
 export * from './promotions';
 export * from './firstOrderDiscounts';
+export * from './cartReminderHistory';
+export * from './publicIdentityApprovals';
 export * from './sellerPushGiveaways';
 export * from './aiConsent';
 export * from './admin';
@@ -1754,6 +1756,7 @@ export const reviews = pgTable('reviews', {
   orderId:   uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
   productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
   rating:    integer('rating').notNull(),
+  ratingRemovedAt: timestamp('rating_removed_at', { withTimezone: true }),
   body:      text('body'),
   sellerReply:     text('seller_reply'),
   sellerRepliedAt: timestamp('seller_replied_at', { withTimezone: true }),
@@ -3235,3 +3238,4 @@ export * from './closet';
 export * from './firstWeek';
 export * from './orderProblems';
 export * from './threadCashExpirySchedule';
+export * from './creditOperations';

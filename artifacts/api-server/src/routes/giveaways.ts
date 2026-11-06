@@ -6,6 +6,9 @@
  *                                            signed-in viewer's own entry status)
  */
 import { Router } from "express";
+import { z } from "zod";
+import { canRedrawGiveawayWinner, giveawayClaimDeadline } from "../lib/giveawayClaims";
+import { resolveUserTimezone } from "../lib/userTimezone";
 import { getAuth } from "@clerk/express";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import {
@@ -33,6 +36,7 @@ import {
   SHARE_BASE_URL,
   withPlatformDisclaimer,
   validateGiveawayInput,
+  withGiveawayDisclosures,
 } from "../lib/giveaways";
 import { stripRequiredFooter, withRequiredFooter } from "../lib/giveaways";
 
@@ -47,11 +51,13 @@ function serialize(g: GiveawayRow, now = new Date()) {
     sellerId: g.sellerId,
     title: g.title,
     prizeText: g.prizeText,
+    prizeRetailValueCents: g.prizeRetailValueCents,
+    sponsorBusinessAddress: g.sponsorBusinessAddress,
     productId: g.productId,
     postId: g.postId,
     startsAt: g.startsAt.toISOString(),
     endsAt: g.endsAt.toISOString(),
-    rulesText: withRequiredFooter(g.rulesText), // fixed Apple / Google / Brandthread disclaimer (5.3.3)
+    rulesText: withRequiredFooter(withGiveawayDisclosures(g.rulesText, g)),
     eligibility: g.eligibility,
     region: g.region,
     winnerCount: g.winnerCount,
@@ -123,16 +129,21 @@ sellerGiveawaysRouter.get("/rules-template", async (req, res) => {
       Object.entries(raw).filter(([, value]) => typeof value === "string"),
     ) as Record<string, string | undefined>;
     const profiles = await profileFor([sellerId]);
+    const [seller] = await db.select({ timezone: users.timezone, savedTimezone: users.quietHoursTimezone })
+      .from(users).where(eq(users.clerkId, sellerId)).limit(1);
     const startsAt = new Date(q.startsAt ?? Date.now());
     const endsAt = new Date(q.endsAt ?? Date.now() + 7 * 86_400_000);
     res.json({
       rulesText: buildRulesTemplate({
         sellerName: profiles.get(sellerId)?.name ?? "the brand",
         prizeText: (q.prizeText ?? "").trim() || "the prize described above",
+        prizeRetailValueCents: Number(q.prizeRetailValueCents) > 0 && Number(q.prizeRetailValueCents) <= 100_000_000 && Number.isSafeInteger(Number(q.prizeRetailValueCents)) ? Number(q.prizeRetailValueCents) : null,
+        sponsorBusinessAddress: q.sponsorBusinessAddress?.replace(/[\r\n]/g, " ").slice(0, 500),
         startsAt: Number.isNaN(startsAt.getTime()) ? new Date() : startsAt,
         endsAt: Number.isNaN(endsAt.getTime()) ? new Date(Date.now() + 7 * 86_400_000) : endsAt,
         winnerCount: Math.max(1, Math.min(50, Number.parseInt(q.winnerCount ?? "1", 10) || 1)),
         region: q.region, eligibility: q.eligibility, postEntry: q.postEntry === "1",
+        timezone: resolveUserTimezone({ userTimezone: seller?.timezone, quietHoursTimezone: seller?.savedTimezone }),
       }),
     });
   } catch (err) { sendError(res, req, err, "Failed to build rules template"); }
@@ -176,6 +187,7 @@ sellerGiveawaysRouter.post("/", rateLimit("mutation"), async (req, res) => {
       if (overlap) return null;
       const [row] = await tx.insert(giveaways).values({
         sellerId, shareCode: generateShareCode(), title: v.title, prizeText: v.prizeText,
+        prizeRetailValueCents: v.prizeRetailValueCents, sponsorBusinessAddress: v.sponsorBusinessAddress,
         productId: v.productId, postId: v.postId, startsAt: v.startsAt, endsAt: v.endsAt,
         rulesText: stripRequiredFooter(v.rulesText), eligibility: v.eligibility, region: v.region, winnerCount: v.winnerCount,
       }).returning();
@@ -189,7 +201,7 @@ sellerGiveawaysRouter.post("/", rateLimit("mutation"), async (req, res) => {
   } catch (err) { sendError(res, req, err, "Failed to create giveaway"); }
 });
 
-async function detail(g: GiveawayRow) {
+async function detail(g: GiveawayRow, includeAddress = false) {
   const phase = giveawayPhase(g);
   // Keep the entrant count honest while the giveaway is still running or awaiting a draw.
   if (g.status === "open") await materialiseAllEntries(g);
@@ -220,6 +232,9 @@ async function detail(g: GiveawayRow) {
       name: prof(w.userId).name, handle: prof(w.userId).handle, avatarUrl: prof(w.userId).avatarUrl,
       replacedReason: w.replacedReason, replacedAt: w.replacedAt?.toISOString() ?? null,
       notifiedAt: w.notifiedAt?.toISOString() ?? null, shippedAt: w.shippedAt?.toISOString() ?? null,
+      claimedAt: w.claimedAt?.toISOString() ?? null, claimDeadlineAt: giveawayClaimDeadline(w).toISOString(),
+      canRedraw: canRedrawGiveawayWinner(w),
+      shippingAddress: includeAddress ? w.shippingAddress : undefined,
     })),
     draws: draws.map((d) => ({
       id: d.id, drawNumber: d.drawNumber, eligibleCount: d.eligibleCount, eligibleHash: d.eligibleHash,
@@ -232,7 +247,7 @@ sellerGiveawaysRouter.get("/:id", async (req, res) => {
   try {
     const g = await loadOwned((req as any).clerkUserId, String(req.params.id));
     if (!g) { res.status(404).json({ error: "Giveaway not found" }); return; }
-    res.json(await detail(g));
+    res.json(await detail(g, getAuth(req).userId === g.sellerId));
   } catch (err) { sendError(res, req, err, "Failed to load giveaway"); }
 });
 
@@ -244,6 +259,7 @@ sellerGiveawaysRouter.patch("/:id", rateLimit("mutation"), async (req, res) => {
     if (g.status !== "open") { res.status(409).json({ error: "This giveaway can no longer be edited.", code: "NOT_EDITABLE" }); return; }
     const merged = {
       title: g.title, prizeText: g.prizeText, productId: g.productId, postId: g.postId,
+      prizeRetailValueCents: g.prizeRetailValueCents, sponsorBusinessAddress: g.sponsorBusinessAddress,
       startsAt: g.startsAt.toISOString(), endsAt: g.endsAt.toISOString(), rulesText: g.rulesText,
       eligibility: g.eligibility, region: g.region, winnerCount: g.winnerCount,
       ...(req.body ?? {}),
@@ -271,6 +287,7 @@ sellerGiveawaysRouter.patch("/:id", rateLimit("mutation"), async (req, res) => {
       if (overlap) return { overlap: true as const };
       const [row] = await tx.update(giveaways).set({
         title: v.title, prizeText: v.prizeText, productId: v.productId, postId: v.postId,
+        prizeRetailValueCents: v.prizeRetailValueCents, sponsorBusinessAddress: v.sponsorBusinessAddress,
         startsAt: v.startsAt, endsAt: v.endsAt, rulesText: stripRequiredFooter(v.rulesText), eligibility: v.eligibility,
         region: v.region, winnerCount: v.winnerCount, updatedAt: new Date(),
       }).where(and(eq(giveaways.id, g.id), eq(giveaways.status, "open"))).returning();
@@ -365,6 +382,7 @@ async function publicShape(g: GiveawayRow, viewerId: string | null) {
   }
   let winners: { name: string; handle: string | null; avatarUrl: string | null }[] = [];
   let youWon = false;
+  let yourPrize: { claimedAt: string | null; claimDeadlineAt: string } | null = null;
   if (g.status === "drawn") {
     const rows = await db.select().from(giveawayWinners)
       .where(and(eq(giveawayWinners.giveawayId, g.id), eq(giveawayWinners.status, "active")))
@@ -372,6 +390,8 @@ async function publicShape(g: GiveawayRow, viewerId: string | null) {
     const profiles = await profileFor(rows.map((w) => w.userId));
     winners = rows.map((w) => profiles.get(w.userId) ?? { name: "Member", handle: null, avatarUrl: null });
     youWon = !!viewerId && rows.some((w) => w.userId === viewerId);
+    const own = rows.find(w => w.userId === viewerId);
+    if (own) yourPrize = { claimedAt: own.claimedAt?.toISOString() ?? null, claimDeadlineAt: giveawayClaimDeadline(own).toISOString() };
   }
   let me: Record<string, unknown> | null = null;
   if (viewerId && viewerId !== g.sellerId) {
@@ -392,10 +412,42 @@ async function publicShape(g: GiveawayRow, viewerId: string | null) {
     requiresComment: !!g.postId,
     winners,
     youWon,
+    yourPrize,
     me,
     isOwner: viewerId === g.sellerId,
   };
 }
+
+const claimAddress = z.object({
+  name: z.string().trim().min(1).max(100),
+  line1: z.string().trim().min(1).max(200), line2: z.string().trim().max(200).optional(),
+  city: z.string().trim().min(1).max(100), region: z.string().trim().min(1).max(100),
+  postalCode: z.string().trim().min(1).max(20), country: z.string().trim().length(2).transform(v => v.toUpperCase()),
+}).strict();
+
+publicGiveawaysRouter.post("/:code/claim", requireAuth, rateLimit("mutation"), async (req, res) => {
+  const address = claimAddress.safeParse(req.body?.shippingAddress);
+  if (!address.success) { res.status(400).json({ error: "Enter a complete shipping address.", code: "INVALID_SHIPPING_ADDRESS" }); return; }
+  const userId = (req as any).clerkUserId as string;
+  try {
+    const result = await db.transaction(async tx => {
+      const [g] = await tx.select().from(giveaways).where(eq(giveaways.shareCode, String(req.params.code).toUpperCase())).limit(1);
+      if (!g || g.status !== "drawn") throw new GiveawayError(404, "NOT_FOUND", "Prize not found");
+      const [winner] = await tx.select().from(giveawayWinners).where(and(
+        eq(giveawayWinners.giveawayId, g.id), eq(giveawayWinners.userId, userId), eq(giveawayWinners.status, "active"),
+      )).limit(1).for("update");
+      if (!winner) throw new GiveawayError(403, "NOT_WINNER", "Only the selected winner can claim this prize.");
+      if (winner.claimedAt) return { claimedAt: winner.claimedAt.toISOString() };
+      const [account] = await tx.select({ ageBand: users.ageBand }).from(users).where(eq(users.clerkId, userId)).limit(1);
+      if (account?.ageBand !== "18_plus") throw new GiveawayError(403, "UNDER_AGE", "You must be at least 18 to claim a prize.");
+      const now = new Date();
+      if (now >= giveawayClaimDeadline(winner)) throw new GiveawayError(409, "CLAIM_EXPIRED", "The deadline to claim this prize has passed.");
+      await tx.update(giveawayWinners).set({ claimedAt: now, shippingAddress: address.data }).where(eq(giveawayWinners.id, winner.id));
+      return { claimedAt: now.toISOString() };
+    });
+    res.json(result);
+  } catch (err) { sendError(res, req, err, "Failed to claim prize"); }
+});
 
 // GET /api/giveaways/seller/:sellerId/live — the running giveaway for a profile, or null.
 publicGiveawaysRouter.get("/seller/:sellerId/live", rateLimit("public-read"), async (req, res) => {

@@ -6,6 +6,7 @@ import { finishListPage, parseListPage } from "../lib/pagination";
 import { executeOrderRelease, requestOrderRelease } from "../lib/money/escrow";
 import { withItemImageUrls, withItemProductIds } from "../lib/orderItemProducts";
 import { orderGrossCents, refundOrder, RefundError } from "../lib/money/refunds";
+import { creditOnlyFunding } from "../lib/money/creditOnlyRefund";
 import { loadOrderListThumbs, ORDER_LIST_THUMB_LIMIT, withItemImages, withOrderImage } from "../lib/orderItemImages";
 
 import { orderStatusMachine, type OrderStatus } from "../lib/money/stateMachines";
@@ -788,15 +789,17 @@ router.patch("/:id/status", requireRole("staff"), validateInput({ params: orderI
 });
 
 /** What can still be refunded (legacy rows only carry totalCents). */
-function refundableCentsOf(order: { grossChargedCents: number; totalCents: number; refundedCents: number }): number {
-  const gross = order.grossChargedCents > 0 ? order.grossChargedCents : order.totalCents;
+async function refundableCentsOf(order: { id: string; buyerId: string | null; stripePaymentIntentId: string | null; grossChargedCents: number; totalCents: number; refundedCents: number }): Promise<number> {
+  const gross = !order.stripePaymentIntentId
+    ? (await creditOnlyFunding(db, order.id, order.buyerId)).total
+    : order.grossChargedCents > 0 ? order.grossChargedCents : order.totalCents;
   return Math.max(0, gross - order.refundedCents);
 }
 
 // GET /api/orders/:id/refunds — refunds issued on this order (newest first)
 router.get("/:id/refunds", validateInput({ params: orderIdParams }), async (req, res) => {
   const ownerId = (req as any).clerkUserId as string;
-  const [order] = await db.select({ id: orders.id, refundedCents: orders.refundedCents, grossChargedCents: orders.grossChargedCents, totalCents: orders.totalCents })
+  const [order] = await db.select({ id: orders.id, buyerId: orders.buyerId, stripePaymentIntentId: orders.stripePaymentIntentId, refundedCents: orders.refundedCents, grossChargedCents: orders.grossChargedCents, totalCents: orders.totalCents })
     .from(orders)
     .where(and(eq(orders.id, req.params.id), eq(orders.ownerId, ownerId)))
     .limit(1);
@@ -813,7 +816,7 @@ router.get("/:id/refunds", validateInput({ params: orderIdParams }), async (req,
     .orderBy(desc(orderRefunds.createdAt));
   res.json({
     refundedCents: order.refundedCents,
-    refundableCents: refundableCentsOf(order),
+    refundableCents: await refundableCentsOf(order),
     refunds,
   });
 });
@@ -833,8 +836,15 @@ router.post("/:id/refund", requireRole("manager"), validateInput({ params: order
     .where(and(eq(orders.id, req.params.id), eq(orders.ownerId, ownerId)))
     .limit(1);
   if (!current) { res.status(404).json({ error: "Not found" }); return; }
-  const blocked = sellerRefundBlockedReason(current);
-  if (blocked) { res.status(409).json(blocked); return; }
+  const blocked = sellerRefundBlockedReason({ ...current, refundableCents: await refundableCentsOf(current) });
+  if (blocked) {
+    const [done] = blocked.code === "NOT_REFUNDABLE"
+      ? await db.select({ id: orderRefunds.id }).from(orderRefunds).where(and(
+        eq(orderRefunds.orderId, current.id), eq(orderRefunds.idempotencyKey, `seller-refund/${current.id}/${requestId}`),
+        eq(orderRefunds.state, "succeeded"),
+      )).limit(1) : [];
+    if (!done) { res.status(409).json(blocked); return; }
+  }
 
   const actor = reqActor(req);
   let result: Awaited<ReturnType<typeof refundOrder>>;
@@ -894,7 +904,7 @@ router.post("/:id/refund", requireRole("manager"), validateInput({ params: order
     refund: result,
     ...result,
     refundedCents: updated?.refundedCents ?? 0,
-    refundableCents: updated ? refundableCentsOf(updated) : 0,
+    refundableCents: updated ? await refundableCentsOf(updated) : 0,
   });
 });
 

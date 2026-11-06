@@ -65,6 +65,7 @@ export function sellerRefundBlockedReason(order: {
   status: string;
   autoRefundedAt?: Date | string | null;
   stripePaymentIntentId?: string | null;
+  refundableCents?: number;
 }): { error: string; code: string } | null {
   if (order.autoRefundedAt) {
     return { error: "This order was already refunded automatically because it wasn't delivered in time.", code: "AUTO_REFUNDED" };
@@ -72,8 +73,8 @@ export function sellerRefundBlockedReason(order: {
   if (order.status === "refund_pending") {
     return { error: "A refund is already in progress for this order.", code: "REFUND_IN_PROGRESS" };
   }
-  if (!order.stripePaymentIntentId) {
-    return { error: "This order has no card payment to refund.", code: "NOT_REFUNDABLE" };
+  if (!order.stripePaymentIntentId && (order.refundableCents ?? 0) <= 0) {
+    return { error: "This order has nothing left to refund.", code: "NOT_REFUNDABLE" };
   }
   return null;
 }

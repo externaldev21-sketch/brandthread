@@ -45,6 +45,7 @@ async function seedDeliveredOrder(sellerId: string, buyerId: string) {
   const [order] = await db.insert(orders).values({
     ownerId: sellerId, buyerId, orderNumber: uid("BT-W1RET"), status: "delivered",
     subtotalCents: 5_000, totalCents: 5_000,
+    deliveredAt: new Date(), deliveryConfirmedBy: "carrier",
   }).returning();
   await db.insert(orderItems).values({ orderId: order.id, productName: "Tee", quantity: 1, priceCents: 5_000 });
   return order;

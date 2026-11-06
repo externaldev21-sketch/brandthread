@@ -67,7 +67,7 @@ export async function profileLanding(req: Request, res: Response): Promise<void>
     const cover = storefrontCoverUrl(publicCoverFields(profile).profileBanner);
     const coverImage = cover && cover.startsWith("https://") ? cover : null;
 
-    const name = escapeHtml(profile.displayName || profile.name || `@${profile.username}`);
+    const name = escapeHtml(profile.displayName || `@${profile.username}`);
     const handle = escapeHtml(profile.username);
     const bio = escapeHtml(profile.bio ?? "");
     const avatar = [profile.profileImageUrl, profile.avatarUrl]

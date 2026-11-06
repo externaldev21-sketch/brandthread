@@ -117,15 +117,12 @@ export type MoneyTile = {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function buildMoneyTiles(summary: FinanceSummary): MoneyTile[] {
-  const activeDrops = summary.held.drops.filter((d) => d.heldCents > 0).length;
   return [
     {
       key: 'held',
       label: 'Held',
       value: formatCents(summary.held.amount),
-      caption: activeDrops > 0
-        ? `${plural(activeDrops, 'preorder drop')} · paid per order as each ships`
-        : 'Preorder money waiting to ship',
+      caption: 'Waiting for delivery and the payout buffer',
       tone: 'neutral',
       icon: 'lock',
     },
@@ -134,8 +131,8 @@ export function buildMoneyTiles(summary: FinanceSummary): MoneyTile[] {
       label: 'On the way',
       value: formatCents(summary.releasing.amount),
       caption: summary.releasing.count > 0
-        ? `${plural(summary.releasing.count, 'shipped order')} being transferred`
-        : 'Nothing in transit',
+        ? `${plural(summary.releasing.count, 'delivered order')} being paid out`
+        : 'No delivered orders being paid out',
       tone: 'neutral',
       icon: 'truck',
     },

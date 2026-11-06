@@ -107,6 +107,11 @@ export function startOfToday(now: Date = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
+/** Tomorrow's local calendar midnight, including month/year and DST changes. */
+export function startOfTomorrow(now: Date = new Date()): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+}
+
 /** Keep `d` inside [min, max]. */
 export function clampDate(d: Date, min?: Date | null, max?: Date | null): Date {
   if (validDate(min) && d.getTime() < min.getTime()) return new Date(min.getTime());

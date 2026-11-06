@@ -39,10 +39,12 @@ export default function GiftCardsManageScreen() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [amountText, setAmountText] = useState('');
+  const [expiryText, setExpiryText] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [issueAmount, setIssueAmount] = useState('');
   const [issueEmail, setIssueEmail] = useState('');
   const [issueName, setIssueName] = useState('');
+  const [issueExpiry, setIssueExpiry] = useState('');
   const [issuing, setIssuing] = useState(false);
   const [issueError, setIssueError] = useState<string | null>(null);
   const [issued, setIssued] = useState<{ code: string; emailed: boolean } | null>(null);
@@ -95,12 +97,17 @@ export default function GiftCardsManageScreen() {
     const cents = amountTextToCents(issueAmount);
     if (!cents) { setIssueError('Enter an amount like 25 or 50.00'); return; }
     if (!EMAIL_PATTERN.test(issueEmail.trim())) { setIssueError('Enter the recipient’s email'); return; }
+    const promoMonths = issueExpiry.trim() ? Number(issueExpiry) : null;
+    if (promoMonths != null && (!Number.isInteger(promoMonths) || promoMonths < 1 || promoMonths > 120)) {
+      setIssueError('Promotional expiry must be 1–120 months, or blank for no expiry.'); return;
+    }
     if (preview) return;
     setIssuing(true);
     setIssueError(null);
     try {
       const result = await api.giftCards.seller.issue({
-        amountCents: cents, recipientEmail: issueEmail.trim(), ...(issueName.trim() ? { recipientName: issueName.trim() } : {}),
+        amountCents: cents, recipientEmail: issueEmail.trim(), expiryMonths: promoMonths,
+        ...(issueName.trim() ? { recipientName: issueName.trim() } : {}),
       });
       setIssued({ code: result.code, emailed: result.emailed });
       setIssueAmount(''); setIssueEmail(''); setIssueName('');
@@ -175,7 +182,19 @@ export default function GiftCardsManageScreen() {
               {saveError ? <Text style={s.error}>{saveError}</Text> : null}
             </CheckoutSection>
 
-            <CheckoutSection title="Issue a gift card" style={s.section}>
+            <CheckoutSection title="Purchased card expiry" style={s.section}>
+              <Text style={s.fine}>{settings.expiryMonths == null ? 'No expiry' : `${settings.expiryMonths} months from issue`}. Applies to newly purchased cards only.</Text>
+              <Button label="No expiry" variant="secondary" onPress={() => void save({ expiryMonths: null })} />
+              <CheckoutField label="Expiry in months (60–120)" value={expiryText} onChangeText={setExpiryText} keyboardType="number-pad" placeholder="60" />
+              <Button label="Save expiry" variant="secondary" onPress={() => {
+                const months = Number(expiryText);
+                if (!Number.isInteger(months) || months < 60 || months > 120) { setSaveError('Choose 60–120 months, or no expiry.'); return; }
+                void save({ expiryMonths: months });
+              }} />
+              {saveError ? <Text style={s.error}>{saveError}</Text> : null}
+            </CheckoutSection>
+
+            <CheckoutSection title="Issue a promotional gift card" style={s.section}>
               {issued ? (
                 <View style={s.codeBox}>
                   <Text style={s.fine}>{issued.emailed ? 'Emailed to the recipient. The code is shown once.' : 'The email didn’t send. Share the code yourself. It’s shown once.'}</Text>
@@ -187,8 +206,9 @@ export default function GiftCardsManageScreen() {
               <CheckoutField label="Amount" value={issueAmount} onChangeText={setIssueAmount} keyboardType="decimal-pad" placeholder="25" />
               <CheckoutField label="Recipient email" value={issueEmail} onChangeText={setIssueEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" placeholder="maya@brand.co" />
               <CheckoutField label="Recipient name" value={issueName} onChangeText={setIssueName} placeholder="Maya Chen" autoCapitalize="words" autoComplete="name" textContentType="name" />
+              <CheckoutField label="Promotional expiry in months (optional)" value={issueExpiry} onChangeText={setIssueExpiry} keyboardType="number-pad" placeholder="No expiry" />
               {issueError ? <Text style={s.error}>{issueError}</Text> : null}
-              <Button label="Issue gift card" onPress={() => void issue()} loading={issuing} fullWidth />
+              <Button label="Issue promotional card" onPress={() => void issue()} loading={issuing} fullWidth />
             </CheckoutSection>
 
             <CheckoutSection title="Issued cards" style={s.section}>

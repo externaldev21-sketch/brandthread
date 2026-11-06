@@ -98,6 +98,24 @@ afterAll(async () => {
 });
 
 describe("pinning", () => {
+  it("excludes moderated pins from the limit and refuses to pin held or removed posts", async () => {
+    const rows = await db.insert(posts).values(Array.from({ length: 4 }, () => ({
+      userId: friend, mediaUrl: "https://cdn.test/pin.jpg", postStatus: "published", moderationStatus: "visible",
+    }))).returning({ id: posts.id });
+    try {
+      for (const row of rows.slice(0, 3)) expect((await pin(row.id, friend)).status).toBe(201);
+      for (const status of ["held", "removed"]) {
+        await db.update(posts).set({ moderationStatus: status }).where(eq(posts.id, rows[0].id));
+        expect((await pin(rows[0].id, friend)).status).toBe(404);
+        const mine = await call("GET", "/api/posts/pins/mine", friend);
+        expect(mine.body.pins.map((p: any) => p.postId)).not.toContain(rows[0].id);
+      }
+      expect((await pin(rows[3].id, friend)).status).toBe(201);
+    } finally {
+      await db.delete(posts).where(inArray(posts.id, rows.map(row => row.id)));
+    }
+  });
+
   it("only the owner, only published posts, only signed in", async () => {
     expect((await pin(sellerPosts[0], null)).status).toBe(401);
     const other = await pin(sellerPosts[0], buyer);

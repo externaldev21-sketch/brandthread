@@ -92,7 +92,7 @@ import { SellerPaywallHeadline } from '@/components/paywall/SellerPaywallHeadlin
 
 import { SellerPaywallBullets } from '@/components/paywall/SellerPaywallBullets';
 
-import { freeTrialDays, manageOrCancelLine } from '@/lib/trialOffer';
+import { freeTrialLabel, manageOrCancelLine } from '@/lib/trialOffer';
 
 import type { PlanPricing } from '@/components/paywall/SellerPlanSelector';
 import { SellerTrialTimeline, type TrialTimelineStep } from '@/components/paywall/SellerTrialTimeline';
@@ -120,11 +120,11 @@ const BENEFIT_BULLETS = [
 // trial_period_days = planCatalogue TRIAL_DAYS), which the shared plan config
 // (`trialDays`) carries. Native reads each store product's own intro offer.
 
-function trialSteps(days: number): TrialTimelineStep[] {
+function trialSteps(days: number | null, label: string): TrialTimelineStep[] {
   return [
     { key: 'today', label: 'Today', detail: 'Full access unlocked', icon: 'unlock' },
-    { key: 'remind', label: `Day ${Math.max(1, days - 1)}`, detail: "We remind you before your trial ends", icon: 'bell' },
-    { key: 'bill',  label: `Day ${days}`, detail: 'Billing starts', icon: 'credit-card' },
+    { key: 'remind', label: days == null ? 'Before your trial ends' : `Day ${Math.max(1, days - 1)}`, detail: "We remind you before your trial ends", icon: 'bell' },
+    { key: 'bill',  label: days == null ? `After your ${label} trial` : `Day ${days}`, detail: 'Billing starts', icon: 'credit-card' },
   ];
 }
 
@@ -187,7 +187,7 @@ export default function PlansScreen() {
   const isCurrentPlan = (planId: string) => planId === currentPlanId && currentPlanStatus !== 'none' && currentInterval === interval;
   // Whether the store actually returned a free-trial intro offer for this user
   // on ANY plan — used to avoid promising a trial that isn't really there.
-  // (The trial shown is the selected plan's own offer — see selectedTrialDays.)
+  // (The trial shown is the selected plan's own offer — see selectedTrialLabel.)
 
   // AppState ref to detect return from Stripe Checkout browser tab
   const checkoutOpenedRef = useRef(false);
@@ -488,10 +488,10 @@ export default function PlansScreen() {
   // Free-trial length for the SELECTED plan only: another plan having an
   // intro offer must not make this one promise a trial, and the length comes
   // from the store product rather than a hard-coded "5-day".
-  const selectedTrialDays = Platform.OS === 'web'
-    ? trialDays
-    : freeTrialDays(packages.find((pkg) => pkg.identifier === SELLER_PACKAGE_IDS[selectedPlan.id])?.product.introPrice as any);
-  const hasRealTrialOffer = selectedTrialDays != null;
+  const selectedTrialLabel = Platform.OS === 'web'
+    ? `${trialDays}-day`
+    : freeTrialLabel(packages.find((pkg) => pkg.identifier === SELLER_PACKAGE_IDS[selectedPlan.id])?.product.introPrice as any);
+  const hasRealTrialOffer = selectedTrialLabel != null;
   const selectedCtaDisabled = loadingId !== null
     || (!isOnboarding && isCurrentPlan(selectedPlan.id))
     || selectedPricing.failed;
@@ -575,7 +575,7 @@ export default function PlansScreen() {
               : isCurrentSelected
                 ? 'Current plan'
                 : hasRealTrialOffer
-                  ? `Start my ${selectedTrialDays}-day free trial`
+                  ? `Start my ${selectedTrialLabel} free trial`
                   : `Choose ${selectedPlan.name}`
           }
           onPress={() => handleSelect(selectedPlan)}
@@ -586,12 +586,12 @@ export default function PlansScreen() {
           subtext="No commitment. Cancel anytime."
           billingLine={
             hasRealTrialOffer && !selectedPricing.failed
-              ? `Free for ${selectedTrialDays} days, then ${selectedPricing.priceLabel ?? selectedPlan.priceLabel}/${interval === 'year' ? 'year' : 'month'}`
+              ? `${selectedTrialLabel} free trial, then ${selectedPricing.priceLabel ?? selectedPlan.priceLabel}/${interval === 'year' ? 'year' : 'month'}`
               : null
           }
         />
 
-        {selectedTrialDays != null && <SellerTrialTimeline theme={theme} steps={trialSteps(selectedTrialDays)} />}
+        {selectedTrialLabel != null && <SellerTrialTimeline theme={theme} steps={trialSteps(Platform.OS === 'web' ? trialDays : null, selectedTrialLabel)} />}
 
         {/* Commission disclosure — small print, not part of the primary pitch */}
         <Text style={styles.commissionNote}>
@@ -666,6 +666,7 @@ export default function PlansScreen() {
         selectedPlan={selectedPlan}
         hasRealTrialOffer={hasRealTrialOffer}
         trialDays={trialDays}
+        trialLabel={selectedTrialLabel}
         onStartTrial={handleExitDrawerStartTrial}
         loading={loadingId === selectedPlan.id}
         ctaDisabled={selectedCtaDisabled}

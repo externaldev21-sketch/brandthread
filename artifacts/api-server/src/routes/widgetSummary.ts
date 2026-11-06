@@ -17,7 +17,7 @@ import { Router, type Request } from "express";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db, orders } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
-import { DAY_MS, floorToLocalStep, parseTzOffsetMinutes } from "../lib/analyticsTime";
+import { DAY_MS, floorToLocalStep, parseAnalyticsTimezone } from "../lib/analyticsTime";
 import { isNativeSurfacesEnabled } from "../lib/nativeSurfaces";
 import { logger } from "../lib/logger";
 
@@ -74,7 +74,7 @@ export function createWidgetSummaryRouter(deps: WidgetSummaryDeps = dbWidgetSumm
         return;
       }
       const now = deps.now();
-      const midnight = floorToLocalStep(now, DAY_MS, parseTzOffsetMinutes(req.query.tz));
+      const midnight = floorToLocalStep(now, DAY_MS, parseAnalyticsTimezone(req.query.timeZone, req.query.tz));
       const [today, toShip] = await Promise.all([deps.today(ownerId, midnight), deps.toShip(ownerId)]);
       const body: WidgetSummary = {
         enabled: true,

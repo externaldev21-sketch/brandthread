@@ -53,17 +53,27 @@ export default function MysteryBoxEditScreen() {
   const [dirty, setDirty] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [catalog, setCatalog] = useState<CatalogRow[]>([]);
+  const [excludedItems, setExcludedItems] = useState<NonNullable<MysteryBoxPool['excludedItems']>>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [reveal, setReveal] = useState<MysteryRevealTiming>('at_purchase');
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
+  const [pickerCatalog, setPickerCatalog] = useState<CatalogRow[]>([]);
+  const [pickerOffset, setPickerOffset] = useState(0);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [pickerBusy, setPickerBusy] = useState(false);
+  const [pickerError, setPickerError] = useState(false);
+  const [pickerRetry, setPickerRetry] = useState(0);
   const demo = isPreviewDemoMode();
   const offline = isSellerDevPreview() && !demo;
 
   const apply = useCallback((pool: MysteryBoxPool) => {
     setEnabled(pool.isMysteryBox);
-    setCatalog(pool.catalog);
+    setCatalog([...new Map([...pool.catalog, ...(pool.selectedCatalog ?? [])].map(row => [row.variantId, row])).values()]);
+    setPickerCatalog(pool.catalog);
+    setNextOffset(pool.catalogNextOffset ?? null);
+    setExcludedItems(pool.excludedItems ?? []);
     setSelected(pool.items.map((i) => i.variantId));
     setReveal(pool.reveal);
   }, []);
@@ -93,6 +103,29 @@ export default function MysteryBoxEditScreen() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    if (!picking || demo || offline || !productId) return;
+    let cancelled = false;
+    setPickerBusy(true);
+    setPickerError(false);
+    if (pickerOffset === 0) setPickerCatalog([]);
+    setNextOffset(null);
+    const timer = setTimeout(() => {
+      void api.mysteryBoxes.get(productId, { offset: pickerOffset, search: query })
+        .then(pool => {
+          if (cancelled) return;
+          setPickerCatalog(previous => [...new Map([
+            ...(pickerOffset === 0 ? [] : previous), ...pool.catalog,
+          ].map(row => [row.variantId, row])).values()]);
+          setCatalog(previous => [...new Map([...previous, ...pool.catalog].map(row => [row.variantId, row])).values()]);
+          setNextOffset(pool.catalogNextOffset ?? null);
+        })
+        .catch(() => { if (!cancelled) setPickerError(true); })
+        .finally(() => { if (!cancelled) setPickerBusy(false); });
+    }, pickerOffset === 0 ? 200 : 0);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [api, demo, offline, picking, pickerOffset, pickerRetry, productId, query]);
+
   const byId = useMemo(() => new Map(catalog.map((c) => [c.variantId, c])), [catalog]);
   const poolRows = selected.map((id) => byId.get(id)).filter((r): r is CatalogRow => Boolean(r));
   const inStock = poolRows.filter((r) => r.stock > 0).length;
@@ -102,6 +135,7 @@ export default function MysteryBoxEditScreen() {
   const openPicker = () => {
     setDraft(new Set(selected));
     setQuery('');
+    setPickerOffset(0);
     setPicking(true);
   };
 
@@ -146,7 +180,8 @@ export default function MysteryBoxEditScreen() {
   };
 
   const q = query.trim().toLowerCase();
-  const filtered = catalog.filter((c) => `${c.name} ${variantLabel(c)}`.toLowerCase().includes(q));
+  const filtered = (demo ? catalog : pickerCatalog).filter((c) =>
+    c.active && (!demo || `${c.name} ${variantLabel(c)}`.toLowerCase().includes(q)));
 
   if (picking) {
     return (
@@ -160,7 +195,7 @@ export default function MysteryBoxEditScreen() {
           <Feather name="search" size={16} color={colors.mutedForeground} />
           <TextInput
             value={query}
-            onChangeText={setQuery}
+            onChangeText={value => { setQuery(value); setPickerOffset(0); }}
             placeholder="Search products"
             placeholderTextColor={colors.mutedForeground}
             style={s.searchInput}
@@ -169,6 +204,12 @@ export default function MysteryBoxEditScreen() {
           />
         </View>
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }} keyboardShouldPersistTaps="handled">
+          {pickerBusy ? <ActivityIndicator color={colors.foreground} /> : null}
+          {pickerError ? (
+            <TouchableOpacity style={s.retry} onPress={() => setPickerRetry(value => value + 1)} accessibilityRole="button">
+              <Text style={s.retryText}>Could not load items. Try again</Text>
+            </TouchableOpacity>
+          ) : null}
           {filtered.map((c) => {
             const checked = draft.has(c.variantId);
             const blocked = !checked && draft.size >= MAX_ITEMS;
@@ -194,7 +235,12 @@ export default function MysteryBoxEditScreen() {
               </TouchableOpacity>
             );
           })}
-          {filtered.length === 0 ? (
+          {nextOffset !== null && !pickerBusy ? (
+            <TouchableOpacity style={s.retry} onPress={() => setPickerOffset(nextOffset)} accessibilityRole="button">
+              <Text style={s.retryText}>Load more</Text>
+            </TouchableOpacity>
+          ) : null}
+          {!pickerBusy && !pickerError && filtered.length === 0 ? (
             <Text style={s.empty}>{catalog.length === 0 ? 'You have no other products.' : 'No products match your search.'}</Text>
           ) : null}
         </ScrollView>
@@ -218,6 +264,11 @@ export default function MysteryBoxEditScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
+          {excludedItems.length > 0 && (
+            <Text style={s.empty} testID="mystery-excluded-items">
+              Excluded from odds and picks: {excludedItems.map(item => `${item.name} (${item.reason})`).join(', ')}.
+            </Text>
+          )}
           <View style={s.sectionRow}>
             <Text style={s.sectionTitle}>Items</Text>
             <Text style={s.count}>{selected.length} of {MAX_ITEMS}</Text>

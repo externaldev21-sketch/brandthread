@@ -19,7 +19,7 @@ import { db, sellerGoalTargets, orders, users } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
 import { requireAuth, requirePlan } from "../middlewares/requireAuth";
 import { requirePermission } from "../middlewares/requireRole";
-import { parseTzOffsetMinutes } from "../lib/analyticsTime";
+import { parseAnalyticsTimezone, analyticsBuckets, type AnalyticsTimezone } from "../lib/analyticsTime";
 import { featureGate } from "../middlewares/featureGate";
 import {
   GOAL_METRICS,
@@ -66,12 +66,12 @@ async function allTimeAnchor(sellerId: string): Promise<Date | null> {
   return a ?? b;
 }
 
-interface Ctx { sellerId: string; tz: number; now: Date; window: RangeWindow }
+interface Ctx { sellerId: string; tz: AnalyticsTimezone; now: Date; window: RangeWindow }
 
 async function ctx(req: any, rangeRaw?: unknown, tzRaw?: unknown): Promise<Ctx> {
   const sellerId = req.clerkUserId as string;
   const range = parseInsightRange(rangeRaw ?? req.query?.range);
-  const tz = parseTzOffsetMinutes(tzRaw ?? req.query?.tz);
+  const tz = parseAnalyticsTimezone(req.query?.timeZone ?? req.body?.timeZone, tzRaw ?? req.query?.tz);
   const now = new Date();
   const anchor = range === "all" ? await allTimeAnchor(sellerId) : null;
   return { sellerId, tz, now, window: rangeWindow(range, now, tz, anchor) };
@@ -83,12 +83,14 @@ const windowJson = (w: RangeWindow) => ({ range: w.range, start: w.start.toISOSt
  * generate_series over the window: one row per bucket, LEFT JOINed by callers.
  * The step is one of four fixed literals (never user input).
  */
-function series(w: { start: Date; end: Date; step: BucketStep }) {
-  const step = sql.raw(`interval '${w.step}'`);
-  return sql`generate_series(${ts(w.start)}, ${ts(w.end)} - ${step}, ${step}) AS series(bucket)`;
+function series(w: { start: Date; end: Date; step: BucketStep; timezone?: AnalyticsTimezone }) {
+  const buckets = analyticsBuckets(w.start, w.end, w.step, w.timezone ?? 0);
+  return buckets.length
+    ? sql`(VALUES ${sql.join(buckets.map((b) => sql`(${ts(b.start)}, ${ts(b.end)})`), sql`, `)}) AS series(bucket, bucket_end)`
+    : sql`(SELECT NULL::timestamp, NULL::timestamp WHERE false) AS series(bucket, bucket_end)`;
 }
-const inBucket = (col: ReturnType<typeof sql>, step: BucketStep) =>
-  sql`${col} >= series.bucket AND ${col} < series.bucket + ${sql.raw(`interval '${step}'`)}`;
+const inBucket = (col: ReturnType<typeof sql>, _step: BucketStep) =>
+  sql`${col} >= series.bucket AND ${col} < series.bucket_end`;
 
 // ─── Product stats ───────────────────────────────────────────────────────────
 
@@ -419,7 +421,7 @@ async function goalActual(sellerId: string, metric: GoalMetric, w: { start: Date
   }
 }
 
-export async function loadGoals(sellerId: string, tz: number, now = new Date()) {
+export async function loadGoals(sellerId: string, tz: AnalyticsTimezone, now = new Date()) {
   const rows = await db.select().from(sellerGoalTargets).where(eq(sellerGoalTargets.sellerId, sellerId)).orderBy(sellerGoalTargets.createdAt);
   return Promise.all(rows.map(async (g) => {
     const metric = g.metric as GoalMetric;
@@ -633,7 +635,7 @@ const pct = (v: number | null) => (v === null ? "" : v);
 const day = (d: Date | string) => new Date(d).toISOString().slice(0, 10);
 const GOAL_LABEL: Record<GoalMetric, string> = { revenue: "Revenue", orders: "Orders", visits: "Visits", followers: "New followers", units: "Units sold" };
 
-export async function buildExportTables(sellerId: string, w: RangeWindow, tz: number, sections: ExportSectionKey[], now = new Date()): Promise<ExportTable[]> {
+export async function buildExportTables(sellerId: string, w: RangeWindow, tz: AnalyticsTimezone, sections: ExportSectionKey[], now = new Date()): Promise<ExportTable[]> {
   const tables: ExportTable[] = [];
   for (const key of EXPORT_SECTIONS.filter((s) => sections.includes(s))) {
     if (key === "orders") {

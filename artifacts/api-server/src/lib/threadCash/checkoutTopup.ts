@@ -27,9 +27,10 @@
  */
 import type Stripe from "stripe";
 import { eq, sql } from "drizzle-orm";
-import { db, orders, users } from "@workspace/db";
+import { db, orders, users, threadCashEntries } from "@workspace/db";
 import { logger } from "../logger";
 import { postLedgerTransaction } from "../money/ledger";
+import { claimCreditOperation, finishCreditOperation, failCreditPayoutIfDefinitive } from "../money/creditOperations";
 
 type StripeLike = Pick<Stripe, "transfers">;
 
@@ -60,7 +61,12 @@ export async function applyThreadCashSellerTopup(
     stripeThreadCashTransferId: orders.stripeThreadCashTransferId,
   }).from(orders).where(eq(orders.id, orderId)).limit(1);
 
-  if (!order || !topupDue(order)) return;
+  if (!order) return;
+  if (order.stripeThreadCashTransferId) {
+    await finishCreditOperation(db, `thread-cash-topup/${orderId}`);
+    return;
+  }
+  if (!topupDue(order)) return;
   if (!stripeClient) {
     logger.error({ orderId }, "Thread Cash seller top-up could not run: Stripe not configured");
     return;
@@ -72,16 +78,26 @@ export async function applyThreadCashSellerTopup(
     logger.error({ orderId }, "Thread Cash seller top-up could not run: seller has no Stripe account");
     return;
   }
+  const snapshot = await claimCreditOperation(orderId, `thread-cash-topup/${orderId}`, "thread_cash_payout", async tx => {
+    const returned = await tx.select({ amountCents: threadCashEntries.amountCents }).from(threadCashEntries)
+      .where(sql`${threadCashEntries.usedOrderId} = ${orderId}
+        AND ${threadCashEntries.source} = 'refund_credit'
+        AND ${threadCashEntries.referenceId} LIKE ${`refund:${orderId}%`}`);
+    const amount = Math.max(0, order.threadCashAppliedCents! - returned.reduce((sum, r) => sum + r.amountCents, 0));
+    return amount ? { amount, destination: seller.stripeAccountId! } : null;
+  });
+  if (!snapshot) return;
 
   let transfer: Stripe.Transfer;
   try {
     transfer = await stripeClient.transfers.create({
-      amount: order.threadCashAppliedCents!,
+      amount: snapshot.amount,
       currency: "usd",
-      destination: seller.stripeAccountId,
+      destination: snapshot.destination,
       metadata: { orderId, kind: "thread_cash_seller_topup" },
-    }, { idempotencyKey: `thread-cash-topup/${orderId}` });
+    }, { idempotencyKey: snapshot.providerKey });
   } catch (err) {
+    await failCreditPayoutIfDefinitive(`thread-cash-topup/${orderId}`, err);
     logger.error({ err, orderId }, "Thread Cash seller top-up transfer failed; will retry on next webhook delivery");
     return;
   }
@@ -101,10 +117,11 @@ export async function applyThreadCashSellerTopup(
       stripeObjectId: transfer.id,
       memo: "Platform-funded top-up so the seller receives the full item price",
       postings: [
-        { account: "thread_cash_seller_topup", amountCents: -order.threadCashAppliedCents! },
-        { account: "seller_paid_out", partyId: order.ownerId, amountCents: order.threadCashAppliedCents! },
+        { account: "thread_cash_seller_topup", amountCents: -snapshot.amount },
+        { account: "seller_paid_out", partyId: order.ownerId, amountCents: snapshot.amount },
       ],
     });
+    await finishCreditOperation(tx, `thread-cash-topup/${orderId}`);
   });
 }
 

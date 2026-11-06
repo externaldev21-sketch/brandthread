@@ -180,7 +180,7 @@ export async function refundReturn(returnId: string): Promise<"refunded" | "skip
         await tx.update(returns).set({ status: "refunded", refundAmountCents: amountCents, updatedAt: new Date() })
           .where(eq(returns.id, ret.id));
         if (order.refunded_cents + amountCents >= orderGrossCents(order)) {
-          await tx.update(orders).set({ status: "cancelled", updatedAt: new Date() })
+          await tx.update(orders).set({ status: "refunded", updatedAt: new Date() })
             .where(and(eq(orders.id, order.id), inArray(orders.status, ["shipped", "delivered", "pending", "processing", "fulfilled"])));
         }
         if (order.buyer_id) {

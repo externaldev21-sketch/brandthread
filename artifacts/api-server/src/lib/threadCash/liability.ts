@@ -70,11 +70,11 @@ export async function postThreadCashSpent(
 
 export async function postThreadCashSpendReturned(
   tx: DbExecutor,
-  input: { orderId: string; amountCents: number },
+  input: { orderId: string; amountCents: number; refundId?: string },
 ): Promise<void> {
   if (input.amountCents <= 0) return;
   await postLedgerTransaction(tx, {
-    idempotencyKey: `thread-cash-spend-returned/${input.orderId}`,
+    idempotencyKey: `thread-cash-spend-returned/${input.orderId}${input.refundId ? `/${input.refundId}` : ""}`,
     kind: "thread_cash_spend_returned",
     orderId: input.orderId,
     memo: "Thread Cash spent on a refunded order returned to the buyer",

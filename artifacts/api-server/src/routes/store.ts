@@ -1,5 +1,5 @@
 import dns from "dns/promises";
-import { handleStoreUnlock, sendStorePasswordPage, storeLockedFor, storePasswordRequired, storeUnlockToken } from "../lib/storePasswordGate";
+import { allowStoreUnlock, handleStoreUnlock, sendStorePasswordPage, storeLockedFor, storePasswordRequired, storeUnlockToken } from "../lib/storePasswordGate";
 import { applyStoreSettingsEffects, effectiveStoreSettings, storeAnalyticsEnabled } from "../lib/storeSettingsEffects";
 import express, { Router } from "express";
 import { rateLimit } from "../middlewares/rateLimit";
@@ -14,6 +14,7 @@ import { bodyObject, idParams, looseRecord, validateInput } from "../lib/commerc
 import { getWebOrigin } from "../lib/webOrigin";
 import { isUniqueViolation } from "../lib/dbErrors";
 import { buildSubdomainState, subdomainFromHandle, validateSubdomain } from "../lib/storeSubdomain";
+import { hasIdentityApproval, validateApprovedSubdomain } from "../lib/publicIdentityApproval";
 import crypto from "crypto";
 import { ATTRIBUTION_SCRIPT, buildPixelInjection, requestOptsOutOfTracking } from "../lib/growth/pixels";
 import { renderBuilderHtml, safePublicBuilderData } from "../lib/storefrontBuilderPublic";
@@ -924,6 +925,7 @@ router.get("/public/:slug", async (req, res): Promise<void> => {
 router.post("/public/:slug/unlock", rateLimit("authentication"), async (req, res): Promise<void> => {
   const sf = await publishedStorefrontForSlug(String(req.params.slug ?? ""));
   if (!sf) { res.status(404).json({ error: "Store not found" }); return; }
+  if (!(await allowStoreUnlock(req, res, sf, true))) return;
   const token = typeof req.body?.password === "string" ? await storeUnlockToken(sf, req.body.password) : null;
   if (!token) { res.status(401).json({ error: "That password isn't right.", code: "STORE_PASSWORD_INVALID" }); return; }
   res.json({ unlockToken: token });
@@ -1098,9 +1100,10 @@ router.put("/password", async (req, res): Promise<void> => {
 // Body: { slug }. 400 invalid/reserved, 409 taken by another store.
 router.put("/slug", async (req, res): Promise<void> => {
   const ownerId = (req as any).clerkUserId as string;
-  const result = validateStoreSlug(req.body?.slug);
-  if (!result.ok) { res.status(400).json({ error: result.error }); return; }
   const sf = await getOrCreateStorefront(ownerId);
+  if (typeof req.body?.slug === "string" && sf.slug === req.body.slug.trim().toLowerCase()) { res.json({ slug: sf.slug }); return; }
+  const result = validateStoreSlug(req.body?.slug, { brandApproved: await hasIdentityApproval(ownerId, "subdomain", String(req.body?.slug ?? "")) });
+  if (!result.ok) { res.status(400).json({ error: result.error }); return; }
   if (sf.slug === result.slug) { res.json({ slug: sf.slug }); return; }
   const [taken] = await db
     .select({ id: storefronts.id })
@@ -1509,12 +1512,15 @@ router.get("/subdomain", async (req, res) => {
 // GET /api/store/subdomain/availability?name=foo
 router.get("/subdomain/availability", async (req, res): Promise<void> => {
   const ownerId = (req as any).clerkUserId as string;
-  const check = validateSubdomain(req.query.name);
+  const sf = await getOrCreateStorefront(ownerId);
+  if (typeof req.query.name === "string" && sf.slug === req.query.name.trim().toLowerCase()) {
+    res.json({ subdomain: sf.slug, available: true }); return;
+  }
+  const check = await validateApprovedSubdomain(ownerId, req.query.name);
   if (!check.ok) {
     res.json({ subdomain: String(req.query.name ?? ""), available: false, reason: check.error, message: check.message });
     return;
   }
-  const sf = await getOrCreateStorefront(ownerId);
   const owner = await findSlugOwner(check.subdomain);
   const available = !owner || owner.id === sf.id;
   res.json({
@@ -1527,12 +1533,15 @@ router.get("/subdomain/availability", async (req, res): Promise<void> => {
 // PUT /api/store/subdomain — claim or change the subdomain. Body: { subdomain }
 router.put("/subdomain", async (req, res): Promise<void> => {
   const ownerId = (req as any).clerkUserId as string;
-  const check = validateSubdomain(req.body?.subdomain);
+  const sf = await getOrCreateStorefront(ownerId);
+  if (typeof req.body?.subdomain === "string" && sf.slug === req.body.subdomain.trim().toLowerCase()) {
+    res.json(buildSubdomainState(sf, null)); return;
+  }
+  const check = await validateApprovedSubdomain(ownerId, req.body?.subdomain);
   if (!check.ok) {
     res.status(400).json({ error: check.message, reason: check.error });
     return;
   }
-  const sf = await getOrCreateStorefront(ownerId);
   const owner = await findSlugOwner(check.subdomain);
   if (owner && owner.id !== sf.id) {
     res.status(409).json({ error: "That subdomain is already taken.", reason: "taken" });

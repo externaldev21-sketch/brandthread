@@ -8,7 +8,7 @@ Version: 2026-10-31
 - You need to be 13 or older to use Brandthread, and 18 or older to sell, get payouts or work with manufacturers.
 - Sellers, not Brandthread, sell the products in their stores. Seller policies and your legal rights apply. A not-received claim for a parcel still in transit or out for delivery allows one five-day extension of its original item deadline; see “Delivery deadlines and carrier delays” below.
 - Money for preorders and drops is held until the seller adds tracking for your order. If a drop is cancelled, fails to reach production, or the seller can’t ship your order, you get a full refund to your original payment method.
-- Sellers pay a 5% platform fee on each marketplace order’s subtotal, not counting shipping and sales tax.
+- Sellers pay a 5% platform fee on item prices after discounts plus shipping, excluding sales tax.
 - You own what you post and give Brandthread a license to show it. Break the Community Guidelines and we can remove content or suspend or close your account.
 - You can delete your account in Settings → Delete account. Questions: legal@brandthread.app.
 
@@ -69,7 +69,7 @@ Some products are sold as preorders or limited drops before they are made or shi
 
 ## Selling on Brandthread
 
-- Platform fee: Brandthread charges sellers 5% of each marketplace order’s subtotal (item prices, excluding shipping and sales tax). The fee is deducted automatically when the payment is made or when held drop funds are released.
+- Platform fee: Brandthread charges sellers 5% of item prices after discounts plus shipping, excluding sales tax. The fee is deducted automatically when the payment is made or when held drop funds are released.
 [LAWYER REVIEW] Confirm how Stripe processing fees are handled between Brandthread and sellers.
 - Payouts require a Stripe Connect account in good standing. Stripe may request identity, business, tax and bank details and may delay, hold or reverse payouts under its terms. You authorize Brandthread and Stripe to deduct refunds, chargebacks, disputes, platform fees and other amounts you owe from your balance.
 - Seller subscriptions give access to plan features and limits shown before you subscribe. Subscriptions renew automatically until cancelled. Billing is handled by Stripe or the app store you subscribed through; cancel there. Cancelling stops future renewals; access continues to the end of the paid period. Refunds follow the billing provider’s rules and the law.

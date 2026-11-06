@@ -6,7 +6,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { db, launchWaitlistSignups, pool } from '@workspace/db';
 import { eq } from 'drizzle-orm';
 import { resetRateLimitStateForTests } from '../../middlewares/rateLimit';
+import { confirmedLaunchRecipients } from '../../lib/launchWaitlist';
 
+const mails = vi.hoisted(() => [] as Array<{ to: string; html: string; headers?: Record<string, string> }>);
+vi.mock('../../lib/mailer', () => ({
+  sendRawEmail: vi.fn(async (mail) => { mails.push(mail); return { ok: true, messageId: 'test-email' }; }),
+}));
 vi.mock('@clerk/express', () => ({ getAuth: () => ({ userId: null }) }));
 import router from '../launch-waitlist';
 
@@ -24,6 +29,7 @@ async function submit(body: unknown, ip = `10.91.${Math.floor(ipSequence / 250)}
   return { status: res.status, body: await res.json(), retryAfter: res.headers.get('retry-after') };
 }
 beforeAll(async () => {
+  vi.stubEnv('SESSION_SECRET', 'test-only-launch-waitlist-signing-key');
   const app = express();
   app.set('trust proxy', true);
   app.use(express.json({ limit: '2kb' }));
@@ -41,13 +47,15 @@ describe('public launch waitlist', () => {
   it('stores only normalized email, signup time and source without authentication', async () => {
     const address = email('first');
     expect(await submit({ email: `  ${address.toUpperCase()}  `, source: 'instagram' })).toMatchObject({
-      status: 200, body: { ok: true, message: "You're on the list." },
+      status: 200, body: { ok: true, message: "Check your email to confirm your launch notification." },
     });
     const [row] = await db.select().from(launchWaitlistSignups).where(eq(launchWaitlistSignups.email, address));
     expect(row.email).toBe(address);
     expect(row.source).toBe('instagram');
     expect(row.createdAt).toBeInstanceOf(Date);
-    expect(Object.keys(row).sort()).toEqual(['createdAt', 'email', 'source']);
+    expect(row.confirmedAt).toBeNull();
+    expect(row.confirmationTokenHash).toHaveLength(64);
+    expect(row.unsubscribeTokenHash).toHaveLength(64);
   });
 
   it('accepts case-insensitive duplicates silently without replacing original signup data', async () => {
@@ -89,8 +97,41 @@ describe('public launch waitlist', () => {
     expect((await fetch(base)).status).toBe(404);
   });
 
+  it('keeps signups pending until confirmation, then supports one-click unsubscribe', async () => {
+    const address = email('confirm');
+    await submit({ email: address });
+    expect((await confirmedLaunchRecipients()).some(row => row.email === address)).toBe(false);
+    const mail = mails.find(mail => mail.to === address)!;
+    expect(mail).toBeTruthy();
+    const confirm = mail.html.match(/\/api\/launch-waitlist\/confirm\?token=([a-f0-9]{64})/)![1];
+    const unsubscribe = mail.html.match(/\/api\/launch-waitlist\/unsubscribe\?token=([a-f0-9]{64})/)![1];
+    expect(mail.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+    const scanner = await fetch(`${base}/confirm?token=${confirm}`);
+    expect(scanner.status).toBe(200);
+    expect(await scanner.text()).toContain('<form method="post"');
+    expect((await confirmedLaunchRecipients()).some(row => row.email === address)).toBe(false);
+    expect((await fetch(`${base}/confirm?token=${confirm}`, { method: 'POST' })).status).toBe(200);
+    expect((await confirmedLaunchRecipients()).some(row => row.email === address)).toBe(true);
+    const unsubscribeScanner = await fetch(`${base}/unsubscribe?token=${unsubscribe}`);
+    expect(await unsubscribeScanner.text()).toContain('<form method="post"');
+    expect((await confirmedLaunchRecipients()).some(row => row.email === address)).toBe(true);
+    expect((await fetch(`${base}/unsubscribe?token=${unsubscribe}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click',
+    })).status).toBe(200);
+    expect((await confirmedLaunchRecipients()).some(row => row.email === address)).toBe(false);
+    expect((await fetch(`${base}/confirm?token=${confirm}`, { method: 'POST' })).status).toBe(400);
+  });
+  it('rejects expired confirmation links', async () => {
+    const address = email('expired');
+    await submit({ email: address });
+    const token = mails.find(mail => mail.to === address)!.html.match(/\/confirm\?token=([a-f0-9]{64})/)![1];
+    await db.update(launchWaitlistSignups).set({ confirmationExpiresAt: new Date(Date.now() - 1) }).where(eq(launchWaitlistSignups.email, address));
+    expect((await fetch(`${base}/confirm?token=${token}`, { method: 'POST' })).status).toBe(400);
+    expect((await confirmedLaunchRecipients()).some(row => row.email === address)).toBe(false);
+  });
+
   it('reports storage failure rather than claiming a signup succeeded', async () => {
-    const insert = vi.spyOn(db, 'insert').mockImplementationOnce(() => { throw new Error('storage unavailable'); });
+    const insert = vi.spyOn(db, 'transaction').mockImplementationOnce(() => { throw new Error('storage unavailable'); });
     try {
       expect(await submit({ email: email('failure') })).toMatchObject({ status: 503, body: { code: 'WAITLIST_UNAVAILABLE' } });
     } finally { insert.mockRestore(); }

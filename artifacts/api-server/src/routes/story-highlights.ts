@@ -113,7 +113,7 @@ function cleanCoverUrl(v: unknown): string | null {
 }
 
 function titleRejected(title: string): string | null {
-  const d = evaluateContent(title, "dm");
+  const d = evaluateContent(title, "public");
   return d.action === "reject" ? d.reason : null;
 }
 
@@ -259,7 +259,7 @@ router.get("/highlights/:id", async (req, res) => {
       authorAccountType: author?.accountType ?? "buyer",
       media: i.media,
       repliesDisabled: true,
-      privacy: { visibility: "public", replyPermission: "everyone", hiddenFromUserIds: [], closeFriendsOnly: i.visibility !== "public" },
+      privacy: { visibility: "public", replyPermission: "everyone", hiddenFromUserIds: [], closeFriendsOnly: i.visibility === "close_friends" },
       viewers: [],
       likesCount: 0,
       viewsCount: 0,

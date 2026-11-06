@@ -14,3 +14,9 @@ Granular notification category switches control push delivery only. In-app notif
 **Why:** Disabling a disruptive device alert should not erase important order, payment, dispute, or message history inside the app.
 
 **How to apply:** Every new push-producing event must declare a logical event category and pass through the centralized preference-aware push helper. Feed labels such as `orders` are presentation categories, not push categories; pass the singular push category such as `order` explicitly. Do not send category pushes directly to stored device tokens.
+
+Returns are available only after confirmed delivery, for 30 days by default or the seller's explicit return window. A completed return must not prevent another return for units not already returned.
+
+**Why:** The owner explicitly rejected shipping-based eligibility, unlimited return periods, and permanent whole-order blocking after a partial return.
+
+**How to apply:** Use delivery evidence rather than the purchase date when enforcing eligibility. Keep selected units separate from refund amounts; a quantity selection does not authorize changing the refund calculation or original-tender rules.

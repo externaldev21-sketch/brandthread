@@ -5,7 +5,7 @@
  * "Clear all" disabled once it's gone. History is kept on the device
  * (lib/recentSearches) and merged with the signed-in server history.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/expo';
@@ -26,31 +26,44 @@ import { clearRecentSearches, loadRecentSearches, mergeRecent, removeRecentSearc
 export default function BuyerSearchHistoryScreen() {
   const router = useRouter();
   const api = useApi();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, userId } = useAuth();
   const { theme } = useAppTheme();
   const insets = useSafeAreaInsets();
 
-  const [terms, setTerms] = useState<string[]>([]);
+  const scope = isSignedIn ? userId : null;
+  const [storedTerms, setTerms] = useState<string[]>([]);
+  const [termsOwner, setTermsOwner] = useState(scope);
+  const terms = termsOwner === scope ? storedTerms : [];
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const loadGeneration = useRef(0);
 
   const load = useCallback(async () => {
-    const local = await loadRecentSearches();
+    const generation = ++loadGeneration.current;
+    const local = await loadRecentSearches(isSignedIn ? userId : null);
     try {
       const server = isSignedIn ? (await api.public.recent(30)).recent.map((r) => r.query) : [];
+      if (generation !== loadGeneration.current) return;
+      setTermsOwner(isSignedIn ? userId : null);
       setTerms(mergeRecent(local, server, 30));
       setFailed(false);
     } catch {
+      if (generation !== loadGeneration.current) return;
+      setTermsOwner(isSignedIn ? userId : null);
       // The on-device list still shows when the server history can't load.
       setTerms(local);
       setFailed(local.length === 0);
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [api, isSignedIn, userId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    setTerms([]);
+    setLoading(true);
+    void load();
+    return () => { loadGeneration.current += 1; };
+  }, [load]);
   const pull = usePullToRefresh(load);
 
   function submitTerm(term: string) {
@@ -59,7 +72,7 @@ export default function BuyerSearchHistoryScreen() {
 
   async function removeTerm(term: string) {
     setTerms((current) => current.filter((t) => t !== term));
-    await removeRecentSearch(term);
+    await removeRecentSearch(term, isSignedIn ? userId : null);
     if (isSignedIn) {
       try { await api.public.removeRecent(term); } catch { /* row already optimistically removed */ }
     }
@@ -79,9 +92,12 @@ export default function BuyerSearchHistoryScreen() {
           onPress: async () => {
             haptics.warning();
             setTerms([]);
-            await clearRecentSearches();
+            await clearRecentSearches(isSignedIn ? userId : null);
             if (isSignedIn) {
-              try { await api.public.clearRecent(); } catch { /* already cleared locally */ }
+              try { await api.public.clearRecent(); } catch {
+                Alert.alert('Couldn’t clear search history', 'Your searches were cleared on this device, but could not be cleared from your account. Please try again.');
+                await load();
+              }
             }
           },
         },

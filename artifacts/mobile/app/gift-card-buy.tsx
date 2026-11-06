@@ -278,13 +278,12 @@ function BuyForm({ info, signedIn, preview, previewDone }: { info: GiftCardStore
           <Text style={s.error}>{error}</Text>
         </View>
       ) : null}
-      {!signedIn ? <Text style={s.fine}>Sign in to buy a gift card.</Text> : null}
       {signedIn && issue && ((texting ? phone : email).length > 0 || amountCents === null) ? <Text style={s.fine}>{issue}</Text> : null}
 
       <Button
-        label={amountCents ? `Pay ${formatCents(amountCents)}` : 'Pay'}
-        onPress={() => void pay()}
-        disabled={!canPay}
+        label={!signedIn ? 'Sign in to buy' : amountCents ? `Pay ${formatCents(amountCents)}` : 'Pay'}
+        onPress={() => !signedIn ? router.push('/sign-in') : void pay()}
+        disabled={signedIn && !canPay}
         loading={paying}
         fullWidth
         style={{ marginTop: SP.md }}

@@ -31,6 +31,9 @@ export type ReviewRequestCandidate = {
   hasReview: boolean;
   /** A review request row already exists for this order. */
   alreadyRequested: boolean;
+  hasOpenReturn?: boolean;
+  hasOpenProblem?: boolean;
+  hasOpenDispute?: boolean;
   /** First line item's name, for the copy. */
   productName: string | null;
 };
@@ -43,6 +46,7 @@ export function isReviewRequestDue(c: ReviewRequestCandidate, now: Date): boolea
   const age = now.getTime() - c.deliveredAt.getTime();
   if (age < REVIEW_REQUEST_AFTER_MS || age > REVIEW_REQUEST_MAX_AGE_MS) return false;
   if (c.hasReview || c.alreadyRequested) return false;
+  if (c.hasOpenReturn || c.hasOpenProblem || c.hasOpenDispute) return false;
   if (c.autoRefundedAt) return false;
   if (c.totalCents > 0 && c.refundedCents >= c.totalCents) return false; // fully refunded
   return true;

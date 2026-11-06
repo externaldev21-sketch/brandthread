@@ -82,6 +82,20 @@ describe("buyer recently-viewed products", () => {
     expect(list[0].brand).toBe("RV Brand");
   });
 
+  it("falls back from empty brand names to display name and then Brand", async () => {
+    await request("/", { method: "POST", body: { productId: productIds[0] } });
+    try {
+      await db.update(users).set({ brandName: "", displayName: "Display Brand" }).where(eq(users.clerkId, seller));
+      const list = await request("/").then(r => r.json() as Promise<any[]>);
+      expect(list[0].brand).toBe("Display Brand");
+      await db.update(users).set({ displayName: "" }).where(eq(users.clerkId, seller));
+      const fallback = await request("/").then(r => r.json() as Promise<any[]>);
+      expect(fallback[0].brand).toBe("Brand");
+    } finally {
+      await db.update(users).set({ brandName: "RV Brand" }).where(eq(users.clerkId, seller));
+    }
+  });
+
   it("re-viewing the same product updates recency instead of duplicating", async () => {
     await request("/", { method: "POST", body: { productId: productIds[1] } });
     await request("/", { method: "POST", body: { productId: productIds[0] } }); // bump Alpha to newest again

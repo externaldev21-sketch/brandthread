@@ -1,0 +1,18 @@
+---
+name: Public identity reservation policy
+description: Approved impersonation and brand-name gates, grandfathering, and admin exceptions.
+---
+
+Apply the same risk-word edge matching and brand-approval policy to usernames
+and store addresses, including alternative store-slug mutation routes.
+Brand approval must be server-owned and limited to the exact account, spelling
+and surface. It must never override platform/impersonation reservations.
+Keep existing owners' current identities; audit rather than silently rename.
+
+**Why:** The owner explicitly approved stronger reservations and admin-reviewed
+brand names while preserving existing accounts. Joined impersonation words
+must be blocked, but short technical words must not overblock unrelated names.
+
+**How to apply:** When adding an identity write path, enforce the same approval
+lookup. Do not trust client approval flags or apply username grants to store
+addresses. Changing the reviewed brand policy needs deliberate review.

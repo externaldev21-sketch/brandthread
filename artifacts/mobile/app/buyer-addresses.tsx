@@ -209,7 +209,8 @@ export default function BuyerAddressesScreen() {
   const handleSave = async () => {
     const missing = [
       [label, 'label'], [recipientName, 'recipient name'], [street, 'street address'],
-      [city, 'city'], [state, 'state'], [postalCode, 'ZIP / postal code'], [country, 'country'],
+      [city, 'city'], ...(['US', 'CA', 'AU'].includes(normalizeCountry(country)) ? [[state, 'state']] : []),
+      [postalCode, 'ZIP / postal code'], [country, 'country'],
     ].filter(([value]) => !value.trim()).map(([, name]) => name);
     if (missing.length > 0) {
       showAlert('Missing fields', `Please add: ${missing.join(', ')}.`);
@@ -373,7 +374,7 @@ export default function BuyerAddressesScreen() {
               <View style={styles.row}>
                 <View style={[styles.field, { flex: 1 }]}>
                   <Text style={styles.label}>ZIP / postal code</Text>
-                  <TextInput value={postalCode} ref={(r) => { fieldRefs.current.postalCode = r; }} accessibilityLabel="ZIP / postal code" onChangeText={setPostalCode} style={styles.input} placeholder="90012" placeholderTextColor={palette.mutedForeground} keyboardType={country === 'US' ? 'number-pad' : 'default'} autoCapitalize="characters" autoCorrect={false} textContentType="postalCode" autoComplete="postal-code" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={focusField('phone')} />
+                  <TextInput value={postalCode} ref={(r) => { fieldRefs.current.postalCode = r; }} accessibilityLabel="ZIP / postal code" onChangeText={setPostalCode} style={styles.input} placeholder="90012" placeholderTextColor={palette.mutedForeground} keyboardType={country === 'US' ? 'numbers-and-punctuation' : 'default'} autoCapitalize="characters" autoCorrect={false} textContentType="postalCode" autoComplete="postal-code" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={focusField('phone')} />
                 </View>
                 <View style={[styles.field, { flex: 1, marginLeft: SPACING.sm }]}>
                   <Text style={styles.label}>Country</Text>
@@ -497,7 +498,7 @@ export default function BuyerAddressesScreen() {
                         <Text style={styles.addressText}>{addr.recipientName}</Text>
                         <Text style={styles.addressText}>{addr.street}</Text>
                         {!!addr.line2 && <Text style={styles.addressText}>{addr.line2}</Text>}
-                        <Text style={styles.addressText}>{addr.city}, {addr.state} {addr.postalCode}</Text>
+                        <Text style={styles.addressText}>{[addr.city, addr.state].filter(Boolean).join(', ')} {addr.postalCode}</Text>
                         <Text style={styles.addressText}>{countryName(addr.country)}</Text>
                         {!!addr.phone && <Text style={styles.addressText}>{addr.phone}</Text>}
                       </View>

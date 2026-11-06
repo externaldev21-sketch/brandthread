@@ -188,7 +188,7 @@ export default function HelpScreen() {
       { text: 'Email us', onPress: () => { Linking.openURL('mailto:support@brandthread.app').catch(() => {}); } },
     ]);
   }
-  // "Full Docs": the help center is these in-app articles, so clear any
+  // "All questions": the help center is these in-app articles, so clear any
   // search/filter and jump to the full list instead of reopening this page.
   function showAllArticles() {
     setQuery('');
@@ -326,7 +326,7 @@ export default function HelpScreen() {
           </TouchableOpacity>
           <TouchableOpacity style={s.contactBtn} onPress={showAllArticles} activeOpacity={0.8} testID="help-full-docs">
             <Icon name="book-open" size={ICON.md} color={theme.accent} />
-            <Text style={s.contactLabel}>Full Docs</Text>
+            <Text style={s.contactLabel}>All questions</Text>
           </TouchableOpacity>
         </View>
         {/* The address as text; "Email Us" above is the one mail control. */}

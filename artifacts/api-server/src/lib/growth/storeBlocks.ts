@@ -195,6 +195,7 @@ export type PublishCheck = {
   priceCents: number | null;
   shipBy: Date | null;
   now?: Date;
+  timeZone?: string;
 };
 
 /** Why a block can't go live yet, or null. Ship-by follows the pre-order refund window. */
@@ -203,7 +204,7 @@ export function publishProblem(b: PublishCheck): { field: string; error: string 
   if (b.priceCents == null || b.priceCents < 100) return { field: "priceCents", error: "Add a price" };
   if (b.kind === "preorder") {
     if (!b.shipBy) return { field: "shipBy", error: "Pick a ship date" };
-    const check = validateShipBy({ shipBy: b.shipBy, now: b.now });
+    const check = validateShipBy({ shipBy: b.shipBy, now: b.now, timeZone: b.timeZone });
     if (!check.ok) return { field: "shipBy", error: check.message };
   }
   return null;

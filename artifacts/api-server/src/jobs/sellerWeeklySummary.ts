@@ -7,6 +7,7 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { db, users } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { canReceiveReminder } from "../lib/reminderRecipient";
 import { sendBrandthreadEmail } from "../lib/brandthreadEmail";
 import { publishNotification } from "../routes/notifications-feed";
 import { claimLifecycleMessage, markLifecycleDelivered } from "../lib/sellerLifecycle/claims";
@@ -31,9 +32,11 @@ export async function runSellerWeeklySummary(now = new Date()): Promise<{ sent: 
       eq(users.onboardingComplete, true),
       isNull(users.deletedAt),
       isNull(users.suspendedAt),
+      isNull(users.deletionRequestedAt),
       sql`EXISTS (SELECT 1 FROM products p WHERE p.owner_id = ${users.clerkId} AND p.deleted_at IS NULL)`,
     ));
     for (const seller of sellers) {
+      if (!await canReceiveReminder(seller.clerkId)) continue;
       if (!isWeeklySummaryHour(now, seller.timeZone)) continue;
       const unsubscribeUrl = sellerTipsUnsubscribeUrl(seller.clerkId);
       const wantsEmail = !!seller.email && !!unsubscribeUrl && !!marketingMailingAddress() && sellerTipsEnabled(seller.preferences, "email");

@@ -48,7 +48,7 @@ export function calcPricing(pricing: ProductPricing): PricingResult {
 
   const isOnSale    = compare !== undefined && compare > retail;
   const discountPct = isOnSale && compare
-    ? Math.round(((compare - retail) / compare) * 100)
+    ? Math.max(1, Math.round(((compare - retail) / compare) * 100))
     : undefined;
 
   return {

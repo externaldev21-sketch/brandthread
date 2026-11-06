@@ -22,7 +22,8 @@ import { minHitSlop } from '@/lib/hitSlop';
 import { WEB_INPUT_RESET } from '@/lib/inputReset';
 import { friendlyError } from '@/lib/friendlyError';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
-import { GIVEAWAY_LIMITS, giveawayFormError } from '@/lib/giveawayFormValidation';
+import { GIVEAWAY_LIMITS, giveawayFormError, giveawayPrizeValueError, giveawayPrizeValueWarning } from '@/lib/giveawayFormValidation';
+import { parseDecimalToCents } from '@/lib/money';
 import {
   availableDurations, buildGiveawayPatch, canEditGiveaway, formFromGiveaway, isStartLocked, withCurrentOption,
   type ServerGiveaway,
@@ -93,6 +94,8 @@ export default function SellerGiveawayCreate() {
   const [loadState, setLoadState] = useState<'idle' | 'loading' | 'failed' | 'locked'>(editId ? 'loading' : 'idle');
   const [title, setTitle] = useState('');
   const [prize, setPrize] = useState('');
+  const [prizeValue, setPrizeValue] = useState('');
+  const [sponsorAddress, setSponsorAddress] = useState('');
   const [winners, setWinners] = useState('1');
   const [days, setDays] = useState('7');
   const [region, setRegion] = useState('');
@@ -126,6 +129,7 @@ export default function SellerGiveawayCreate() {
       const f = formFromGiveaway(g);
       setOriginal(g);
       setTitle(f.title); setPrize(f.prize); setWinners(f.winners); setDays(f.days);
+      setPrizeValue(f.prizeValue ?? ''); setSponsorAddress(f.sponsorAddress ?? '');
       setRegion(f.region); setEligibility(f.eligibility); setRules(f.rules); setRulesEdited(true);
       setPost(f.postId ? { id: f.postId, label: 'Selected post' } : null);
       setProduct(f.productId ? { id: f.productId, label: 'Selected product' } : null);
@@ -176,6 +180,7 @@ export default function SellerGiveawayCreate() {
     const q = new URLSearchParams({
       prizeText: prize, startsAt: start.toISOString(), endsAt: end.toISOString(), winnerCount: winners,
       region, eligibility, postEntry: post ? '1' : '0',
+      prizeRetailValueCents: String(parseDecimalToCents(prizeValue) ?? ''), sponsorBusinessAddress: sponsorAddress,
     }).toString();
     const t = setTimeout(() => {
       api.sellerGiveaways.rulesTemplate(q)
@@ -185,19 +190,20 @@ export default function SellerGiveawayCreate() {
         .catch(() => setTemplateFailed(true));
     }, 300);
     return () => clearTimeout(t);
-  }, [api, prize, winners, days, region, eligibility, post, rulesEdited, templateAttempt]);
+  }, [api, prize, prizeValue, sponsorAddress, winners, days, region, eligibility, post, rulesEdited, templateAttempt]);
 
   const complete = !!(title.trim() && prize.trim() && rules.trim());
   const formError = giveawayFormError(
     { title, prize, winners, days, region, eligibility, rules },
     { startsAt: original?.startsAt ?? null },
   );
-  const valid = complete && !formError;
+  const disclosureError = giveawayPrizeValueError(prizeValue, sponsorAddress);
+  const valid = complete && !formError && !disclosureError;
 
   // Unsaved-changes guard. The auto-filled rules template isn't a seller
   // edit, so rules only count once edited by hand. `leaveTo` is set after a
   // save lands; navigating from an effect lets the guard see dirty=false first.
-  const snapshot = JSON.stringify([title, prize, winners, days, region, eligibility, rulesEdited ? rules : '', post?.id ?? null, product?.id ?? null]);
+  const snapshot = JSON.stringify([title, prize, prizeValue, sponsorAddress, winners, days, region, eligibility, rulesEdited ? rules : '', post?.id ?? null, product?.id ?? null]);
   const baseline = useRef<string | null>(null);
   useEffect(() => {
     if (loadState === 'idle' && baseline.current === null) baseline.current = snapshot;
@@ -219,11 +225,12 @@ export default function SellerGiveawayCreate() {
     : DURATIONS;
 
   async function submit() {
+    if (!valid || busy) return;
     setBusy(true); setError(null);
     try {
       if (original) {
         await api.sellerGiveaways.update(original.id, buildGiveawayPatch(original, {
-          title, prize, winners, days, region, eligibility, rules, postId: post?.id ?? null, productId: product?.id ?? null,
+          title, prize, prizeValue, sponsorAddress, winners, days, region, eligibility, rules, postId: post?.id ?? null, productId: product?.id ?? null,
         }));
         // Back to the detail screen, which reloads on focus.
         setLeaveTo({ href: `/seller-giveaway-detail?id=${encodeURIComponent(original.id)}`, replace: false });
@@ -231,6 +238,7 @@ export default function SellerGiveawayCreate() {
       }
       const g = await api.sellerGiveaways.create({
         title: title.trim(), prizeText: prize.trim(), winnerCount: Number(winners),
+        prizeRetailValueCents: parseDecimalToCents(prizeValue), sponsorBusinessAddress: sponsorAddress.trim(),
         startsAt: new Date().toISOString(), endsAt: new Date(Date.now() + Number(days) * 86_400_000).toISOString(),
         postId: post?.id ?? null, productId: product?.id ?? null, region, eligibility, rulesText: rules,
       });
@@ -268,9 +276,15 @@ export default function SellerGiveawayCreate() {
         <ScrollView contentContainerStyle={{ padding: SP.md, paddingBottom: SP.xl }} keyboardShouldPersistTaps="handled">
           {field('Title', title, setTitle, { placeholder: 'Win the black jacket', maxLength: GIVEAWAY_LIMITS.title })}
           {field('Prize', prize, setPrize, { placeholder: 'The Nord jacket, any size', maxLength: GIVEAWAY_LIMITS.prize })}
+          {field('Approximate retail value per prize (USD)', prizeValue, setPrizeValue, { placeholder: '200.00', maxLength: 10 })}
+          {field('Sponsor business mailing address (public)', sponsorAddress, setSponsorAddress, { placeholder: 'Street address, city, region, postal code, country', maxLength: 500 })}
+          <Text style={[styles.note, { color: c.mutedForeground }]}>This business address appears in the public giveaway rules.</Text>
           <ListRow icon="shopping-bag" title="Prize product" value={product?.label ?? 'None'} chevron onPress={() => setSheet('product')} />
           <Text style={[styles.label, { color: c.mutedForeground }]}>Winners</Text>
           <ChipGroup options={winnerOptions} selectedIds={[winners]} onChange={(ids: string[]) => ids[0] && setWinners(ids[0])} chipHitSlop={WINNER_CHIP_HIT_SLOP} />
+          {giveawayPrizeValueWarning(prizeValue, winners) ? (
+            <Text testID="giveaway-prize-value-warning" style={[styles.note, { color: c.mutedForeground }]}>Total prize value exceeds $5,000. Registration or bonding requirements may apply. Review the requirements in each eligible region before starting.</Text>
+          ) : null}
           <Text style={[styles.label, { color: c.mutedForeground }]}>Runs for</Text>
           <ChipGroup options={durationOptions} selectedIds={[days]} onChange={(ids: string[]) => ids[0] && setDays(ids[0])} />
           <Text style={[styles.label, { color: c.mutedForeground }]}>How people enter</Text>
@@ -286,7 +300,7 @@ export default function SellerGiveawayCreate() {
           {rulesEdited ? <Button label="Reset rules to template" variant="tertiary" onPress={() => setRulesEdited(false)} /> : null}
           {error ? <Text style={[styles.error, { color: c.destructive }]}>{error}</Text> : null}
           {!complete ? <Text style={[styles.note, { color: c.mutedForeground, marginTop: SP.md }]}>Add a title, a prize and the official rules to start.</Text>
-            : formError ? <Text style={[styles.note, { color: c.mutedForeground, marginTop: SP.md }]}>{formError}</Text> : null}
+            : (formError || disclosureError) ? <Text style={[styles.note, { color: c.mutedForeground, marginTop: SP.md }]}>{formError || disclosureError}</Text> : null}
           <View style={{ height: SP.lg }} />
           <Button label={original ? 'Save changes' : 'Start giveaway'} fullWidth loading={busy} disabled={!valid} onPress={submit} />
         </ScrollView>

@@ -16,6 +16,13 @@ const row = (over: Partial<ReviewRequestCandidate> = {}): ReviewRequestCandidate
 });
 
 describe("isReviewRequestDue", () => {
+  it.each(["hasOpenReturn", "hasOpenProblem", "hasOpenDispute"] as const)(
+    "waits for %s to resolve, without extending the 30-day window", (field) => {
+      expect(isReviewRequestDue(row({ [field]: true }), now)).toBe(false);
+      expect(isReviewRequestDue(row({ [field]: false }), now)).toBe(true);
+      expect(isReviewRequestDue(row({ [field]: false, deliveredAt: ago(31 * DAY) }), now)).toBe(false);
+    },
+  );
   it("asks 3 days after delivery when there is no review and no prior request", () => {
     expect(REVIEW_REQUEST_AFTER_MS).toBe(3 * DAY);
     expect(isReviewRequestDue(row(), now)).toBe(true);

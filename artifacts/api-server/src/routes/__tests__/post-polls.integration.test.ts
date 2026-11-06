@@ -104,6 +104,13 @@ describe("creating a poll", () => {
     expect((await put(crypto.randomUUID(), author, { options: ["a", "b"] })).status).toBe(404);
   });
 
+  it("refuses held public poll text without saving it", async () => {
+    const response = await put(ids.plain, author, { options: ["fuck", "A safe answer"] });
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe("CONTENT_REJECTED");
+    expect(await db.select().from(postPolls).where(eq(postPolls.postId, ids.plain))).toHaveLength(0);
+  });
+
   it("can attach to a draft; nobody else can see or vote on it", async () => {
     expect((await put(ids.draft, author, { options: ["a", "b"], durationMinutes: 60 })).status).toBe(200);
     const mine = await get(ids.draft, author);

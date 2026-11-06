@@ -19,6 +19,7 @@ import { Router, type IRouter } from "express";
 const router: IRouter = Router();
 
 export const DEEP_LINK_PATHS = [
+  "/@*",
   "/u/*",
   "/c/*",
   // Growth links (BT-311): referral invites, community invites, live

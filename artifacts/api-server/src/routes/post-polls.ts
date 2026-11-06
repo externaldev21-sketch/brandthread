@@ -125,7 +125,7 @@ router.put("/:postId/poll", requireAuth, async (req: Request, res: Response) => 
   const input = validatePollInput(req.body);
   if (!input.ok) return res.status(400).json({ error: input.error, code: input.code });
   const decision = evaluateContent(input.options.join("\n"), "public");
-  if (decision.action === "reject") {
+  if (decision.action === "reject" || decision.action === "hold") {
     return res.status(422).json({ error: decision.reason, category: decision.category, code: "CONTENT_REJECTED" });
   }
   const [{ n }] = await db.select({ n: count() }).from(postPollVotes).where(eq(postPollVotes.postId, postId));

@@ -69,6 +69,16 @@ afterAll(async () => {
 });
 
 describe("scheduled drop broadcasts", () => {
+  it("refuses manual announcements before release without consuming the broadcast claim", async () => {
+    const response = await fetch(`${base}/api/drops/${dropId}/broadcast`, { method: "POST" });
+    expect(response.status).toBe(400);
+    const body = await response.json() as { error: string };
+    expect(body.error).toBe("You can announce this drop once its release time arrives.");
+    const claims = await db.select().from(dropBroadcasts).where(eq(dropBroadcasts.dropId, dropId));
+    expect(claims).toHaveLength(0);
+    const { deliverDropBroadcast } = await import("../../lib/dropBroadcast");
+    await expect(deliverDropBroadcast(dropId, TEST_OWNER)).rejects.toThrow("release time");
+  });
   it("only schedules the notification for the drop launch time", async () => {
     const inactive = await patchDrop({
       status: "closed",

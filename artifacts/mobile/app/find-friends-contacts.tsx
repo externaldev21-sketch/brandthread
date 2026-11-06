@@ -47,9 +47,9 @@ const DEMO_MATCHES: ContactMatch[] = [
 ];
 
 const POINTS = [
-  { icon: 'smartphone', text: 'Contacts are scrambled into codes on your phone.' },
-  { icon: 'upload-cloud', text: 'Only the codes are sent, never names or numbers.' },
-  { icon: 'eye-off', text: 'Nothing is stored, and people only see you if you opt in.' },
+  { icon: 'smartphone', text: 'Your contacts are turned into codes on your phone.' },
+  { icon: 'upload-cloud', text: "Codes are sent only to find friends who've turned on 'Let friends find me'." },
+  { icon: 'eye-off', text: "We don't keep the codes you send for matching." },
 ] as const;
 
 export default function FindFriendsContacts() {

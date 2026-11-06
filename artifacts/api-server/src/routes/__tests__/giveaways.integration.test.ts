@@ -3,12 +3,14 @@ import express from "express";
 import crypto from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { eq, inArray, like, or } from "drizzle-orm";
+import { and, eq, inArray, like, or } from "drizzle-orm";
 import {
-  blocks, db, follows, giveawayDraws, giveawayEntries, giveaways, giveawayWinners,
+  blocks, db, follows, giveawayDraws, giveawayEntries, giveaways, giveawayWinners, accountProfiles,
   notificationDeliveries, notificationsFeed, postComments, posts, pushTokens, users,
 } from "@workspace/db";
-import { hashEligible, drawGiveaway, generateShareCode, REQUIRED_RULES_FOOTER, PLATFORM_SPONSOR_DISCLAIMER } from "../../lib/giveaways";
+import { hashEligible, drawGiveaway, generateShareCode, REQUIRED_RULES_FOOTER, PLATFORM_SPONSOR_DISCLAIMER, withGiveawayDisclosures, notifyWinners } from "../../lib/giveaways";
+import { sendBrandthreadEmail } from "../../lib/brandthreadEmail";
+import { materialiseEntryFor, materialiseAllEntries } from "../../lib/giveaways";
 
 vi.mock("../../middlewares/requireAuth", () => ({
   requireAuth: (req: any, _res: any, next: () => void) => {
@@ -27,6 +29,10 @@ vi.mock("../../middlewares/rateLimit", () => ({
 }));
 
 const sfx = crypto.randomBytes(5).toString("hex");
+vi.mock("../../lib/brandthreadEmail", async importOriginal => ({
+  ...await importOriginal<typeof import("../../lib/brandthreadEmail")>(),
+  sendBrandthreadEmail: vi.fn(async () => true),
+}));
 const id = (n: string) => `gw-${sfx}-${n}`;
 const S = id("seller");
 const O = id("other");
@@ -42,10 +48,12 @@ let g1: any;
 let g1Winner: string;
 
 async function api(method: string, path: string, as: string | null, body?: unknown, prefix = "/api/seller/giveaways") {
+  const payload = method === "POST" && path === "/" && prefix === "/api/seller/giveaways"
+    ? { prizeRetailValueCents: 20_000, sponsorBusinessAddress: "123 Example Street, New York, NY 10001, USA", ...(body as object) } : body;
   const r = await fetch(`${base}${prefix}${path}`, {
     method,
     headers: { "Content-Type": "application/json", ...(as ? { "x-test-user-id": as } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: payload === undefined ? undefined : JSON.stringify(payload),
   });
   return { status: r.status, body: await r.json() as any };
 }
@@ -185,7 +193,7 @@ describe("buyer-facing entry", () => {
       + `\n${PLATFORM_SPONSOR_DISCLAIMER}\n${REQUIRED_RULES_FOOTER}`;
     await db.update(giveaways).set({ rulesText: legacy }).where(eq(giveaways.id, g1.id));
     const result = await pub(`/${g1.shareCode}`, id("u1"));
-    expect(result.body.rulesText).toBe(`NO PURCHASE NECESSARY.\nSponsor: Example.\n\n${REQUIRED_RULES_FOOTER}`);
+    expect(result.body.rulesText).toBe(`${withGiveawayDisclosures("NO PURCHASE NECESSARY.\nSponsor: Example.", g1)}\n\n${REQUIRED_RULES_FOOTER}`);
     expect((await api("GET", `/${g1.id}`, S)).body.rulesText).toBe(result.body.rulesText);
   });
 });
@@ -243,6 +251,8 @@ describe("draw", () => {
     const detail = (await api("GET", `/${g1.id}`, S)).body;
     const winnerRow = detail.winners[0];
     expect((await api("POST", `/${g1.id}/winners/${winnerRow.id}/redraw`, S, { reason: "" })).body.code).toBe("REASON_REQUIRED");
+    expect((await api("POST", `/${g1.id}/winners/${winnerRow.id}/redraw`, S, { reason: "Too early" })).body.code).toBe("PRIZE_NOT_REDRAWABLE");
+    await db.update(giveawayWinners).set({ claimDeadlineAt: new Date(Date.now() - 1000) }).where(eq(giveawayWinners.id, winnerRow.id));
     const r = await api("POST", `/${g1.id}/winners/${winnerRow.id}/redraw`, S, { reason: "Winner did not respond" });
     expect(r.status).toBe(201);
     const active = r.body.winners.filter((w: any) => w.status === "active");
@@ -257,6 +267,7 @@ describe("draw", () => {
     expect(pushed.some((token) => /minor13|minor17|unknownAge/.test(token))).toBe(false);
 
     // Nobody eligible is left: a further redraw is refused rather than repeating a winner.
+    await db.update(giveawayWinners).set({ claimDeadlineAt: new Date(Date.now() - 1000) }).where(eq(giveawayWinners.id, active[0].id));
     const again = await api("POST", `/${g1.id}/winners/${active[0].id}/redraw`, S, { reason: "Also unreachable" });
     expect(again.status).toBe(409);
     expect(again.body.code).toBe("NO_ELIGIBLE_ENTRIES");
@@ -280,6 +291,59 @@ describe("draw", () => {
   });
 });
 
+describe("giveaway prize claims", () => {
+  it.each(["A jacket", "A jacket.", "A jacket!", "A jacket?"])("punctuates the prize once: %s", async prizeText => {
+    const [winner] = await db.select().from(giveawayWinners).where(eq(giveawayWinners.giveawayId, g1.id)).limit(1);
+    await notifyWinners({ ...g1, prizeText }, [winner.id]);
+    const punctuation = /[.!?]$/.test(prizeText) ? "" : ".";
+    expect(vi.mocked(sendBrandthreadEmail).mock.calls.at(-1)?.[0]).toMatchObject({
+      subject: `You won a giveaway from ${S}`,
+      html: expect.stringContaining(`${prizeText}${punctuation} Claim your prize`),
+    });
+  });
+  it("emails the selected winner with the claim deadline and prize link", async () => {
+    await vi.waitFor(() => expect(sendBrandthreadEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: `${g1Winner}@test.local`,
+      subject: `You won a giveaway from ${S}`,
+      html: expect.stringContaining("Claim your prize and add your shipping address by"),
+    })));
+  });
+  it("claims only the selected adult winner, stores their address privately, and prevents redraw", async () => {
+    const [g] = await db.insert(giveaways).values({
+      sellerId: S, title: "Claim test", prizeText: "A jacket", winnerCount: 1,
+      startsAt: new Date(Date.now() - 3600_000), endsAt: new Date(Date.now() - 1000),
+      status: "drawn", shareCode: generateShareCode(), rulesText: "No purchase necessary",
+    }).returning();
+    const [draw] = await db.insert(giveawayDraws).values({
+      giveawayId: g.id, drawNumber: 1, eligibleCount: 1, eligibleHash: "claim-test",
+      winnerIds: [id("u1")], drawnBy: S,
+    }).returning();
+    const [winner] = await db.insert(giveawayWinners).values({
+      giveawayId: g.id, drawId: draw.id, userId: id("u1"), position: 1,
+    }).returning();
+    expect(winner.claimDeadlineAt.getTime() - winner.createdAt.getTime()).toBe(72 * 3600_000);
+    const address = { name: "Test Winner", line1: "45 Test Avenue", city: "Austin", region: "TX", postalCode: "78701", country: "US" };
+    const claim = (as: string, shippingAddress: unknown) => api("POST", `/${g.shareCode}/claim`, as, { shippingAddress }, "/api/giveaways");
+    expect((await claim(O, address)).body.code).toBe("NOT_WINNER");
+    expect((await claim(id("u1"), {})).body.code).toBe("INVALID_SHIPPING_ADDRESS");
+    expect((await claim(id("u1"), address)).status).toBe(200);
+    expect((await claim(id("u1"), address)).status).toBe(200);
+    const [stored] = await db.select().from(giveawayWinners).where(eq(giveawayWinners.id, winner.id));
+    expect(stored.claimedAt).toBeInstanceOf(Date);
+    expect(stored.shippingAddress).toMatchObject(address);
+    expect((await pub(`/${g.shareCode}`, O)).body.yourPrize).toBeNull();
+    expect(JSON.stringify((await pub(`/${g.shareCode}`, O)).body)).not.toContain(address.line1);
+    const own = (await pub(`/${g.shareCode}`, id("u1"))).body;
+    expect(own.yourPrize.claimedAt).toBeTruthy();
+    const seller = (await api("GET", `/${g.id}`, S)).body;
+    expect(seller.winners[0]).toMatchObject({ canRedraw: false, shippingAddress: address });
+    await db.update(giveawayWinners).set({ claimDeadlineAt: new Date(Date.now() - 1000) }).where(eq(giveawayWinners.id, winner.id));
+    expect((await api("POST", `/${g.id}/winners/${winner.id}/redraw`, S, { reason: "Already claimed" })).body.code).toBe("PRIZE_NOT_REDRAWABLE");
+    await db.update(giveawayWinners).set({ claimedAt: null, shippingAddress: null }).where(eq(giveawayWinners.id, winner.id));
+    expect((await claim(id("u1"), address)).body.code).toBe("CLAIM_EXPIRED");
+  });
+});
+
 describe("large giveaway candidate pools", () => {
   it("draws successfully from 40,000 followers, merging age and both-direction block signals across batches", async () => {
     const candidateId = (index: number) => `${loadPrefix}${String(index).padStart(5, "0")}`;
@@ -292,7 +356,9 @@ describe("large giveaway candidate pools", () => {
         ageBand: clerkId === candidateId(39_999) ? "13_17" : "18_plus",
         role: "buyer", accountType: "buyer",
       })));
-      await db.insert(follows).values(ids.map((followerId) => ({ followerId, followingId: loadSeller })));
+      await db.insert(follows).values(ids.map((followerId) => ({
+        followerId, followingId: loadSeller, createdAt: new Date(Date.now() - 2 * 86_400_000),
+      })));
     }
     await db.insert(blocks).values([
       { blockerId: loadSeller, blockedId: candidateId(4_999) },
@@ -336,5 +402,29 @@ describe("concurrent draws", () => {
     expect(new Set(winners.map((w) => w.userId)).size).toBe(2);
     const draws = await db.select().from(giveawayDraws).where(eq(giveawayDraws.giveawayId, created.body.id));
     expect(draws).toHaveLength(1);
+  });
+
+  it("deduplicates linked profiles on both individual views and whole-pool materialisation", async () => {
+    const [source] = await db.select().from(giveaways).where(eq(giveaways.id, g1.id));
+    const [giveaway] = await db.insert(giveaways).values({
+      ...source!, id: crypto.randomUUID(), shareCode: crypto.randomBytes(8).toString("hex"),
+      status: "open", postId: null, startsAt: new Date("2020-01-01"), endsAt: new Date("2099-01-01"),
+    }).returning();
+    await db.insert(accountProfiles).values([
+      { loginClerkId: id("u1"), profileClerkId: id("u1"), role: "buyer" },
+      { loginClerkId: id("u1"), profileClerkId: id("u2"), role: "seller" },
+    ]);
+    try {
+      await db.update(follows).set({ createdAt: new Date("2026-01-01") })
+        .where(and(eq(follows.followerId, id("u1")), eq(follows.followingId, S)));
+      await db.update(follows).set({ createdAt: new Date("2026-02-01") })
+        .where(and(eq(follows.followerId, id("u2")), eq(follows.followingId, S)));
+      expect(await materialiseEntryFor(giveaway!, id("u2"))).toMatchObject({ eligible: false, excludedReason: "duplicate_person" });
+      expect(await materialiseEntryFor(giveaway!, id("u1"))).toMatchObject({ eligible: true });
+      const decisions = await materialiseAllEntries(giveaway!);
+      expect(decisions.filter(entry => [id("u1"), id("u2")].includes(entry.userId) && entry.eligible)).toHaveLength(1);
+    } finally {
+      await db.delete(accountProfiles).where(eq(accountProfiles.loginClerkId, id("u1")));
+    }
   });
 });

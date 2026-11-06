@@ -59,7 +59,7 @@ export function unavailableReasonLabel(reason: ReorderUnavailableReason): string
   switch (reason) {
     case 'out_of_stock': return 'Sold out';
     case 'discontinued': return 'No longer sold';
-    case 'variant_removed': return 'This size or colour is no longer offered';
+    case 'variant_removed': return 'This size or color is no longer offered';
     default: return 'Unavailable';
   }
 }

@@ -215,7 +215,7 @@ export async function resolveReportTarget(type: ReportTargetType, rawId: string)
  * Remove reported content. Removal is final for the content itself; the
  * report row keeps the excerpt as the audit record.
  */
-export async function removeReportedContent(type: ReportTargetType, id: string, moderatorId: string): Promise<boolean> {
+export async function removeReportedContent(type: ReportTargetType, id: string, moderatorId: string, removeRating = false): Promise<boolean> {
   const now = new Date();
   switch (type) {
     case "post":
@@ -248,7 +248,16 @@ export async function removeReportedContent(type: ReportTargetType, id: string, 
       // Removing a profile's content resets the public, member-authored fields.
       // Suspension is the separate action for removing the person.
       const rows = await db.update(users)
-        .set({ bio: null, website: null, avatarUrl: null, profileImageUrl: null, updatedAt: now })
+        .set({
+          bio: null, website: null, avatarUrl: null, profileImageUrl: null,
+          coverVideoUrl: null, coverPosterUrl: null, coverImageUrl: null,
+          coverMediaType: null, coverVideoModerationStatus: "removed",
+          bannerUrl: null, logoUrl: null, socialLinks: {}, profileSong: null,
+          avatarVideoUrl: null, avatarPosterUrl: null,
+          displayName: sql`CASE WHEN username IS NOT NULL AND username <> '' THEN '@' || username ELSE 'Brandthread member' END`,
+          brandName: sql`CASE WHEN username IS NOT NULL AND username <> '' THEN '@' || username ELSE 'Brandthread member' END`,
+          updatedAt: now,
+        })
         .where(eq(users.clerkId, id)).returning({ id: users.id });
       return rows.length > 0;
     }
@@ -272,9 +281,9 @@ export async function removeReportedContent(type: ReportTargetType, id: string, 
       return rows.length > 0;
     }
     case "review": {
-      // The rating stays (it feeds the product average) — only the text goes.
+      // Keep legitimate ratings unless the moderator explicitly excludes one.
       const rows = await db.update(reviews)
-        .set({ body: null, updatedAt: now })
+        .set({ body: null, photos: [], ...(removeRating ? { ratingRemovedAt: now } : {}), updatedAt: now })
         .where(eq(reviews.id, id)).returning({ id: reviews.id });
       return rows.length > 0;
     }

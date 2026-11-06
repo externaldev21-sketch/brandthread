@@ -38,7 +38,7 @@ import { isSellerDevPreview } from '@/lib/devPreview';
 
 import { NativeDateTimeField } from '@/components/ui/NativeDateTimeField';
 
-import { dateToYmd, startOfToday, ymdToDate } from '@/lib/dateTimeField';
+import { dateToYmd, startOfToday, startOfTomorrow, ymdToDate } from '@/lib/dateTimeField';
 
 import { crispPx } from '@/lib/crispPixel';
 
@@ -89,7 +89,8 @@ export default function VacationModeScreen() {
   async function handleSave() {
     if (loading || loadError || skipProtectedReads) return;
     
-    const dateError = vacationMode ? futureDateInputError(returnDate) : null;
+    const dateError = vacationMode ? futureDateInputError(returnDate)
+      || (returnDate.trim() === dateToYmd(startOfToday()) ? 'Choose a return date after today.' : null) : null;
     if (dateError) { setReturnDateError(dateError); return; }
     setSaving(true);
     try {
@@ -106,7 +107,7 @@ export default function VacationModeScreen() {
         [{ text: 'Done', onPress: () => goBackOr(router) }],
       );
     } catch (e: any) {
-      Alert.alert("Couldn't save", e?.message ?? 'Try again.');
+      Alert.alert("Couldn't save", (e?.message ?? 'Try again.').replace(/^API \d+: /, ''));
     } finally {
       setSaving(false);
     }
@@ -123,7 +124,7 @@ export default function VacationModeScreen() {
   if (loadError) {
     return (
       <View style={s.root}>
-        <ScreenHeader title="Vacation Mode" />
+        <ScreenHeader title="Vacation mode" />
         <ErrorState message="Couldn't load your vacation settings." onRetry={load} />
       </View>
     );
@@ -185,13 +186,13 @@ export default function VacationModeScreen() {
               value={ymdToDate(returnDate)}
               onChange={(d) => { setReturnDate(dateToYmd(d)); setReturnDateError(null); }}
               onClear={() => setReturnDate('')}
-              minimumDate={startOfToday()}
+              minimumDate={startOfTomorrow()}
               style={{ marginTop: SP.sm }}
               testID="vacation-return-date"
             />
             {returnDateError
               ? <Text style={[s.fieldHint, { color: RED }]} accessibilityLiveRegion="polite">{returnDateError}</Text>
-              : <Text style={s.fieldHint}>Vacation mode auto-clears when this date passes.</Text>}
+              : <Text style={s.fieldHint}>Your store reopens on this date.</Text>}
           </View>
         )}
 
@@ -201,6 +202,7 @@ export default function VacationModeScreen() {
           {[
             { icon: 'alert-triangle', text: 'Buyers see an "Away" banner on your storefront', color: MUTED },
             { icon: 'x-circle',       text: 'New orders cannot be placed while active',       color: MUTED },
+            { icon: 'message-circle', text: 'Buyers cannot start conversations or send new messages while active', color: MUTED },
             { icon: 'check-circle',   text: 'Your products and listings stay visible',        color: MUTED },
             { icon: 'package',        text: 'Existing orders are completely unaffected',      color: MUTED },
             { icon: 'bell-off',       text: 'Drop announcements are paused automatically',    color: MUTED },

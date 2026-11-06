@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, integer, timestamp } from 'drizzle-orm/pg-core';
+import { sql } from "drizzle-orm";
+import { pgTable, uuid, text, integer, timestamp, index } from 'drizzle-orm/pg-core';
 
 // ─── First-order platform discount (migration 271) ───────────────────────────
 // Brandthread-funded $ off a signed-in buyer's first paid order. ONE row per
@@ -14,6 +15,8 @@ import { pgTable, uuid, text, integer, timestamp } from 'drizzle-orm/pg-core';
 // this row is the per-buyer claim. See api-server lib/promotions/firstOrderDiscount.ts.
 export const firstOrderDiscounts = pgTable('first_order_discounts', {
   buyerId:           text('buyer_id').primaryKey(),
+  personId:          text('person_id'),
+  cardFingerprintHash: text('card_fingerprint_hash'),
   status:            text('status').notNull(),
   amountCents:       integer('amount_cents').notNull(),
   checkoutSessionId: uuid('checkout_session_id'),
@@ -25,4 +28,7 @@ export const firstOrderDiscounts = pgTable('first_order_discounts', {
   reversedAt:        timestamp('reversed_at', { withTimezone: true }),
   createdAt:         timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt:         timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [
+  index("first_order_discounts_person_claim_idx").on(table.personId).where(sql`${table.status} IN ('reserved', 'applied')`),
+  index("first_order_discounts_card_claim_idx").on(table.cardFingerprintHash).where(sql`${table.status} IN ('reserved', 'applied')`),
+]);

@@ -42,7 +42,7 @@ const resolveReportBody = looseBody({ action: cappedUnknown(100), note: cappedUn
 router.use(requireAuth);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const MODERATION_ACTIONS = ["dismiss", "remove_content", "suspend_user", "warn", "ban"] as const;
+export const MODERATION_ACTIONS = ["dismiss", "remove_content", "remove_review_rating", "suspend_user", "warn", "ban"] as const;
 /** Lines of DM context shown either side of a reported message. */
 export const DM_CONTEXT_LINES = 3;
 export type ModerationAction = typeof MODERATION_ACTIONS[number];
@@ -181,8 +181,11 @@ router.post("/reports/:id/resolve", validateBody(resolveReportBody), async (req,
     let suspendedUser: string | null = null;
     if (action === "dismiss") {
       await releaseHeldContent(targetType as ReportTargetType, report.targetId, moderatorId);
-    } else if (action === "remove_content") {
-      await removeReportedContent(targetType as ReportTargetType, report.targetId, moderatorId);
+    } else if (action === "remove_content" || action === "remove_review_rating") {
+      if (action === "remove_review_rating" && targetType !== "review") {
+        return res.status(400).json({ error: "Only review reports can remove a rating." });
+      }
+      await removeReportedContent(targetType as ReportTargetType, report.targetId, moderatorId, action === "remove_review_rating");
     } else {
       if (!ownerId || ownerId.startsWith("deleted")) {
         return res.status(422).json({ error: action === "warn" ? "There is no account to warn for this report." : "There is no account to suspend for this report." });

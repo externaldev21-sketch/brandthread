@@ -23,6 +23,7 @@ export type GiftCard = {
   recipientEmail?: string | null;
   recipientPhoneLast4?: string | null;
   message: string | null;
+  promotional?: boolean;
 };
 
 export type GiftCardStoreInfo = {

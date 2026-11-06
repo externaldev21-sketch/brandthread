@@ -5,7 +5,7 @@
  * only shows status and sends people to the follow / comment actions.
  */
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Icon } from '@/components/ui/Icon';
 import { RetryRow } from '@/components/ui/RetryRow';
@@ -30,6 +30,22 @@ export default function GiveawayScreen() {
   const [failed, setFailed] = useState<null | 'missing' | 'error'>(null);
   const [reload, setReload] = useState(0);
   const [rules, setRules] = useState(false);
+  const [shippingAddress, setShippingAddress] = useState<Record<string, string>>({
+    name: '', line1: '', line2: '', city: '', region: '', postalCode: '', country: '',
+  });
+  const [claimBusy, setClaimBusy] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const claimPrize = async () => {
+    if (!code || claimBusy) return;
+    setClaimBusy(true); setClaimError(null);
+    try {
+      const result = await api.giveaways.claim(code, shippingAddress);
+      setG((previous: any) => previous ? { ...previous, yourPrize: { ...previous.yourPrize, claimedAt: result.claimedAt } } : previous);
+      setShippingAddress({ name: '', line1: '', line2: '', city: '', region: '', postalCode: '', country: '' });
+    } catch (error: any) {
+      setClaimError(error?.message || "Couldn't claim your prize. Please try again.");
+    } finally { setClaimBusy(false); }
+  };
   const { isSignedIn, goToSignIn } = useSignInGate();
 
   useFocusEffect(useCallback(() => {
@@ -70,7 +86,7 @@ export default function GiveawayScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScreenHeader title="Giveaway" />
-      <ScrollView contentContainerStyle={{ padding: SP.md, paddingBottom: insets.bottom + 140 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: SP.md, paddingBottom: insets.bottom + 140 }}>
         <Text style={[styles.meta, { color: c.mutedForeground }]}>
           {g.phase === 'live' ? timeLeft(g.endsAt) : g.phase === 'drawn' ? 'Winners drawn' : g.phase === 'upcoming' ? `Starts ${formatDay(g.startsAt)}` : 'Ended'} · {g.winnerCount === 1 ? '1 winner' : `${g.winnerCount} winners`}
         </Text>
@@ -107,6 +123,33 @@ export default function GiveawayScreen() {
           </Text>
         ) : null}
 
+        {g.youWon && g.yourPrize ? (
+          <View testID="giveaway-prize-claim">
+            <Text style={[styles.section, { color: c.foreground }]}>Claim prize</Text>
+            {g.yourPrize.claimedAt ? <Text style={[styles.note, { color: c.foreground }]}>Prize claimed. The seller has your shipping address.</Text>
+              : Date.now() >= new Date(g.yourPrize.claimDeadlineAt).getTime()
+                ? <Text style={[styles.note, { color: c.mutedForeground }]}>The claim deadline has passed.</Text>
+                : <>
+                  <Text style={[styles.note, { color: c.mutedForeground }]}>Add your shipping address by {new Date(g.yourPrize.claimDeadlineAt).toLocaleString()}.</Text>
+                  {([
+                    ['name', 'Full name'], ['line1', 'Street address'], ['line2', 'Apartment or unit (optional)'],
+                    ['city', 'City'], ['region', 'State or region'], ['postalCode', 'Postal code'], ['country', 'Country code (e.g. US)'],
+                  ] as const).map(([field, label]) => <TextInput
+                    key={field} accessibilityLabel={label} placeholder={label} placeholderTextColor={c.mutedForeground}
+                    testID={`prize-address-${field}`} value={shippingAddress[field]}
+                    onChangeText={value => setShippingAddress(previous => ({ ...previous, [field]: value }))}
+                    autoCapitalize={field === 'country' ? 'characters' : 'words'}
+                    maxLength={field === 'country' ? 2 : field === 'postalCode' ? 20 : 200}
+                    returnKeyType={field === 'country' ? 'done' : 'next'}
+                    onSubmitEditing={field === 'country' ? claimPrize : undefined}
+                    style={{ color: c.foreground, borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SP.sm, fontFamily: FONT.regular, fontSize: FS.base }}
+                  />)}
+                  {claimError ? <Text accessibilityRole="alert" style={[styles.note, { color: c.foreground }]}>{claimError}</Text> : null}
+                  <Button label="Claim prize" loading={claimBusy} disabled={claimBusy || ['name', 'line1', 'city', 'region', 'postalCode', 'country'].some(field => !shippingAddress[field]?.trim())}
+                    onPress={claimPrize} />
+                </>}
+          </View>
+        ) : null}
         {g.winners.length > 0 ? (
           <>
             <Text style={[styles.section, { color: c.foreground }]}>Winners</Text>

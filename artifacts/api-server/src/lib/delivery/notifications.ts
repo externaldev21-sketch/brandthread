@@ -10,7 +10,8 @@ import type { DbExecutor } from "../money/ledger";
 import { publishNotification } from "../../routes/notifications-feed";
 import { logger } from "../logger";
 import { withOrderImage } from "../orderItemImages";
-import { buyerEmailOf, formatOrderCents } from "../orderNotifications";
+import { buyerEmailOf } from "../orderNotifications";
+import { formatMoney } from "../money/fees";
 import { sendOrderDeliveredEmail } from "../brandthreadEmail";
 import { formatDeadline, warningLabel } from "./policy";
 import { carrierTrackingUrl } from "./trackingUrl";
@@ -26,29 +27,47 @@ async function send(input: Notify): Promise<void> {
   }
 }
 
-async function timeZoneOf(userId: string | null): Promise<string | null> {
-  if (!userId) return null;
-  const [row] = await db.select({ tz: users.quietHoursTimezone }).from(users)
+async function timeZoneOf(userId: string | null, executor: DbExecutor = db): Promise<string> {
+  if (!userId) return "UTC";
+  const [row] = await executor.select({ timezone: users.timezone, quietHoursTimezone: users.quietHoursTimezone }).from(users)
     .where(eq(users.clerkId, userId)).limit(1);
-  return row?.tz ?? null;
+  for (const timezone of [row?.timezone, row?.quietHoursTimezone]) {
+    if (!timezone?.trim()) continue;
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format();
+      return timezone;
+    } catch { /* Try the legacy timezone before falling back to UTC. */ }
+  }
+  return "UTC";
 }
 
 type OrderRef = { id: string; orderNumber: string; buyerId: string | null; ownerId: string };
+
+function transitExtensionCopy(order: OrderRef, userId: string, deadline: string, tracking: string) {
+  return userId === order.ownerId
+    ? {
+      title: "Order delivery deadline extended",
+      body: `Order #${order.orderNumber} is still in transit. The delivery deadline was extended once to ${deadline}. Track it: ${tracking}`,
+    }
+    : {
+      title: "Your package is still moving",
+      body: `Order #${order.orderNumber} is still on its way. The delivery deadline has been extended once to ${deadline}. If it hasn't arrived by then, it will be refunded automatically. Track it: ${tracking}`,
+    };
+}
 
 export async function enqueueTransitExtension(
   tx: DbExecutor,
   order: OrderRef,
   item: { id: string; deliver_by: Date; tracking_number: string; carrier: string | null },
 ): Promise<void> {
-  const deadline = formatDeadline(new Date(item.deliver_by), null);
   const tracking = carrierTrackingUrl(item.carrier, item.tracking_number);
   for (const userId of new Set([order.buyerId, order.ownerId].filter((id): id is string => !!id))) {
+    const deadline = formatDeadline(new Date(item.deliver_by), await timeZoneOf(userId, tx));
     await tx.insert(deliveryNotificationIntents).values({
       orderId: order.id, eventKey: `transit-extension/${item.id}`, userId, nextAttemptAt: new Date(),
       payload: {
         userId, category: "orders", pushCategory: "order",
-        type: "order_delivery_extended", title: "Your package is still moving",
-        body: `Order #${order.orderNumber} is still on its way. The delivery deadline has been extended once to ${deadline}. If it hasn't arrived by then, it will be refunded automatically. Track it: ${tracking}`,
+        type: "order_delivery_extended", ...transitExtensionCopy(order, userId, deadline, tracking),
         targetId: order.id, targetType: userId === order.ownerId ? "order" : "buyer_order",
       },
     }).onConflictDoNothing();
@@ -71,13 +90,12 @@ export async function notifyTransitExtension(
   order: OrderRef,
   item: { deliver_by: Date; tracking_number: string; carrier: string | null },
 ): Promise<void> {
-  const deadline = formatDeadline(new Date(item.deliver_by), null);
   const tracking = carrierTrackingUrl(item.carrier, item.tracking_number);
   for (const userId of [order.buyerId, order.ownerId].filter((id): id is string => !!id)) {
+    const deadline = formatDeadline(new Date(item.deliver_by), await timeZoneOf(userId));
     await send({
       userId, category: "orders", pushCategory: "order",
-      type: "order_delivery_extended", title: "Your package is still moving",
-      body: `Order #${order.orderNumber} is still on its way. The delivery deadline has been extended once to ${deadline}. If it hasn't arrived by then, it will be refunded automatically. Track it: ${tracking}`,
+      type: "order_delivery_extended", ...transitExtensionCopy(order, userId, deadline, tracking),
       targetId: order.id, targetType: userId === order.ownerId ? "order" : "buyer_order",
     });
   }
@@ -141,7 +159,7 @@ export async function notifyBuyerDelivered(
 }
 
 export async function notifyAutoRefunded(order: OrderRef & { refundedCents: number; partial: boolean; windowDays: number }): Promise<void> {
-  const amount = formatOrderCents(order.refundedCents);
+  const amount = formatMoney(order.refundedCents);
   if (order.buyerId) {
     await send({
       userId: order.buyerId, category: "orders", pushCategory: "order",
@@ -160,14 +178,16 @@ export async function notifyAutoRefunded(order: OrderRef & { refundedCents: numb
   });
 }
 
-export async function notifySellerDeadlineWarning(order: OrderRef & { deliverBy: Date }, level: number): Promise<void> {
+export async function notifySellerDeadlineWarning(order: OrderRef & { deliverBy: Date; unscannedLabel?: boolean }, level: number): Promise<void> {
   const tz = await timeZoneOf(order.ownerId);
   await send({
     userId: order.ownerId, category: "orders", pushCategory: "order",
     type: "order_refund_warning",
     title: `Order #${order.orderNumber} will be auto-refunded in ${warningLabel(level)}`,
-    body: `Ship and add tracking or this order will be auto-refunded. It must be delivered by ${formatDeadline(order.deliverBy, tz)}.`,
-    targetId: order.id, targetType: "order", cta: "Add tracking",
+    body: order.unscannedLabel
+      ? `Your label for order #${order.orderNumber} hasn't been scanned by the carrier yet. Drop it off or this order will be refunded on ${formatDeadline(order.deliverBy, tz)}.`
+      : `Ship and add tracking or this order will be auto-refunded. It must be delivered by ${formatDeadline(order.deliverBy, tz)}.`,
+    targetId: order.id, targetType: "order", cta: order.unscannedLabel ? "View tracking" : "Add tracking",
   });
 }
 

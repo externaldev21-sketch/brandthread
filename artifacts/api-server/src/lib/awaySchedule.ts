@@ -107,11 +107,11 @@ function dayIsOpen(mask: number, weekday: number): boolean {
 interface Interval { start: number; end: number }
 
 /** Business-hour intervals (UTC ms) that start on the local days surrounding
- *  `now` (three days back through one day ahead covers overnight spill). */
+ *  `now` (seven days back covers weekly schedules and overnight spill). */
 function businessIntervals(s: AwaySettings, now: Date): Interval[] {
   const today = localParts(now, s.timezone);
   const out: Interval[] = [];
-  for (let back = 3; back >= -1; back--) {
+  for (let back = 7; back >= -1; back--) {
     // Calendar-day arithmetic on the local date via a UTC-noon anchor.
     const anchor = new Date(Date.UTC(today.year, today.month - 1, today.day, 12) - back * DAY_MS);
     const y = anchor.getUTCFullYear();

@@ -218,7 +218,10 @@ export default function BuyerSearchScreen() {
   const [followOverrides, setFollowOverrides] = useState<Record<string, boolean>>({});
   const [followPending, setFollowPending] = useState<Record<string, boolean>>({});
   const [searching, setSearching] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const recentScope = isSignedIn ? userId : null;
+  const [storedRecentSearches, setRecentSearches] = useState<string[]>([]);
+  const [recentOwner, setRecentOwner] = useState(recentScope);
+  const recentSearches = recentOwner === recentScope ? storedRecentSearches : [];
   const [filters, setFiltersState] = useState<SearchFilters>(sessionFilters);
   const [facets, setFacets] = useState<SearchFacets | null>(null);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
@@ -264,22 +267,31 @@ export default function BuyerSearchScreen() {
   }, []);
 
   // Recent searches: on-device list first, then the signed-in server history.
+  const recentGeneration = useRef(0);
   const loadRecent = useCallback(async () => {
+    const generation = ++recentGeneration.current;
     const [local, server] = await Promise.all([
-      loadRecentSearches(),
+      loadRecentSearches(isSignedIn ? userId : null),
       isSignedIn
         ? api.public.recent(10).then(({ recent }) => recent.map((r) => r.query)).catch(() => [] as string[])
         : Promise.resolve([] as string[]),
     ]);
-    setRecentSearches(mergeRecent(local, server));
-  }, [api, isSignedIn]);
+    if (generation === recentGeneration.current) {
+      setRecentOwner(isSignedIn ? userId : null);
+      setRecentSearches(mergeRecent(local, server));
+    }
+  }, [api, isSignedIn, userId]);
 
-  useEffect(() => { void loadRecent(); }, [loadRecent]);
+  useEffect(() => {
+    setRecentSearches([]);
+    void loadRecent();
+    return () => { recentGeneration.current += 1; };
+  }, [loadRecent]);
 
   function removeRecent(term: string) {
     hapticSelection();
     setRecentSearches((current) => current.filter((t) => t !== term));
-    void removeRecentSearch(term);
+    void removeRecentSearch(term, isSignedIn ? userId : null);
     if (isSignedIn) api.public.removeRecent(term).catch(() => {});
   }
 
@@ -498,7 +510,7 @@ export default function BuyerSearchScreen() {
     setFieldFocused(false);
     inputRef.current?.blur();
     setRecentSearches((current) => mergeRecent([trimmed], current));
-    void addRecentSearch(trimmed);
+    void addRecentSearch(trimmed, isSignedIn ? userId : null);
     if (isSignedIn) api.public.log(trimmed).catch(() => {});
   }
 

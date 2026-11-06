@@ -9,6 +9,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const published = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+const sentEmails = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 
 vi.mock("../notifications-feed", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../notifications-feed")>()),
@@ -16,7 +17,7 @@ vi.mock("../notifications-feed", async (importOriginal) => ({
 }));
 vi.mock("../../lib/brandthreadEmail", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/brandthreadEmail")>()),
-  sendReturnStatusEmail: async () => true,
+  sendReturnStatusEmail: async (input: Record<string, unknown>) => { sentEmails.push(input); return true; },
 }));
 vi.mock("../../middlewares/requireAuth", () => ({
   requireAuth: (req: any, _res: unknown, next: () => void) => {
@@ -25,7 +26,9 @@ vi.mock("../../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, orderItems, orders } from "@workspace/db";
+import { db, orderItems, orders, returns, users } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { assertReturnDeliveryWindow, sellerReturnWindowDays } from "../../lib/returnEligibility";
 import returnsRouter, { evidencePrefix } from "../returns";
 import { call, seedBuyer, seedSeller, startApp, uid, waitFor } from "../../lib/money/__tests__/moneyHarness";
 
@@ -34,7 +37,7 @@ beforeAll(async () => {
   app = await startApp((server) => server.use("/api/returns", returnsRouter));
 });
 afterAll(async () => { await app?.close(); });
-beforeEach(() => { published.length = 0; });
+beforeEach(() => { published.length = 0; sentEmails.length = 0; });
 
 async function seedDeliveredOrder(sellerId: string, buyerId: string) {
   const [order] = await db.insert(orders).values({
@@ -42,6 +45,8 @@ async function seedDeliveredOrder(sellerId: string, buyerId: string) {
     buyerId,
     orderNumber: uid("BT-RET"),
     status: "delivered",
+    deliveredAt: new Date(),
+    deliveryConfirmedBy: "carrier",
     subtotalCents: 14_800,
     shippingCents: 1_200,
     totalCents: 16_000,
@@ -65,7 +70,7 @@ describe("POST /api/returns (buyer return request)", () => {
       notes: "Seam split on the left sleeve.",
       evidenceUrls: [photo],
       // A client-sent price is ignored: the order's own line is the truth.
-      requestedItems: [{ lineItemId: "item_0", productName: "Hoodie", unitPriceCents: 1, quantity: 9 }],
+      requestedItems: [{ lineItemId: line.id, productName: "Hoodie", unitPriceCents: 1, quantity: 1 }],
     });
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({ status: "pending", reason: "damaged", resolutionRequested: "refund" });
@@ -119,7 +124,7 @@ describe("POST /api/returns (buyer return request)", () => {
     expect(published).toHaveLength(0);
   });
 
-  it("only the buyer of a shipped/delivered order can request a return", async () => {
+  it("only the buyer of a delivered order can request a return", async () => {
     const seller = await seedSeller("ret-c");
     const buyer = await seedBuyer("ret-c");
     const { order } = await seedDeliveredOrder(seller, buyer);
@@ -128,5 +133,140 @@ describe("POST /api/returns (buyer return request)", () => {
       ownerId: seller, buyerId: buyer, orderNumber: uid("BT-RET"), status: "pending", subtotalCents: 1_000, totalCents: 1_000,
     }).returning();
     expect((await call(app.base, "POST", "/api/returns", buyer, { orderId: pending.id, reason: "damaged" })).status).toBe(400);
+  });
+
+  it.each(["shipped", "fulfilled", "delivered"])("rejects %s orders without a delivery confirmation date", async (status) => {
+    const seller = await seedSeller("ret-before");
+    const buyer = await seedBuyer("ret-before");
+    const { order } = await seedDeliveredOrder(seller, buyer);
+    await db.update(orders).set({ status, deliveredAt: null }).where(eq(orders.id, order.id));
+    const response = await call(app.base, "POST", "/api/returns", buyer, { orderId: order.id, reason: "damaged" });
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ code: "RETURN_NOT_DELIVERED" });
+  });
+
+  it.each([null, "Returns within 14 days.", "45-day returns"])("enforces the delivery-based window for policy %s", async (policy) => {
+    const seller = await seedSeller("ret-window");
+    const buyer = await seedBuyer("ret-window");
+    await db.update(users).set({ returnPolicy: policy }).where(eq(users.clerkId, seller));
+    const { order } = await seedDeliveredOrder(seller, buyer);
+    const days = sellerReturnWindowDays(policy);
+    await db.update(orders).set({ deliveredAt: new Date(Date.now() - (days + 1) * 86_400_000) }).where(eq(orders.id, order.id));
+    const expired = await call(app.base, "POST", "/api/returns", buyer, { orderId: order.id, reason: "damaged" });
+    expect(expired.status).toBe(400);
+    expect(expired.body).toMatchObject({ code: "RETURN_WINDOW_CLOSED" });
+    expect(expired.body.error).toContain(`${days}-day`);
+    await db.update(orders).set({
+      createdAt: new Date(Date.now() - 100 * 86_400_000),
+      deliveredAt: new Date(Date.now() - (days - 1) * 86_400_000),
+    }).where(eq(orders.id, order.id));
+    expect((await call(app.base, "POST", "/api/returns", buyer, { orderId: order.id, reason: "damaged" })).status).toBe(201);
+  });
+
+  it("rejects empty, unknown, duplicate and invalid-quantity selections rather than returning everything", async () => {
+    const seller = await seedSeller("ret-invalid");
+    const buyer = await seedBuyer("ret-invalid");
+    const { order, line } = await seedDeliveredOrder(seller, buyer);
+    for (const requestedItems of [
+      [], [{ lineItemId: "unknown" }], [{ lineItemId: line.id }, { lineItemId: "unknown" }],
+      [{ lineItemId: line.id }, { lineItemId: line.id }],
+      [{ lineItemId: line.id, quantity: 0 }], [{ lineItemId: line.id, quantity: -1 }],
+      [{ lineItemId: line.id, quantity: 1.5 }], [{ lineItemId: line.id, quantity: 2 }],
+    ]) {
+      const response = await call(app.base, "POST", "/api/returns", buyer, { orderId: order.id, reason: "damaged", requestedItems });
+      expect(response.status, JSON.stringify(requestedItems)).toBe(400);
+    }
+    expect(await db.select().from(returns).where(eq(returns.orderId, order.id))).toHaveLength(0);
+  });
+
+  it("allows later returns of remaining quantities and other lines, but not already returned units", async () => {
+    const seller = await seedSeller("ret-remaining");
+    const buyer = await seedBuyer("ret-remaining");
+    const { order, line } = await seedDeliveredOrder(seller, buyer);
+    await db.update(orderItems).set({ quantity: 3 }).where(eq(orderItems.id, line.id));
+    const [other] = await db.insert(orderItems).values({
+      orderId: order.id, productName: "Cap", quantity: 1, priceCents: 1_000,
+    }).returning();
+    const first = await call(app.base, "POST", "/api/returns", buyer, {
+      orderId: order.id, reason: "damaged", requestedItems: [{ lineItemId: line.id, quantity: 1 }],
+    });
+    expect(first.status).toBe(201);
+    expect(first.body.requestedItems).toMatchObject([{ lineItemId: line.id, quantity: 1, unitPriceCents: 14_800 }]);
+    await db.update(returns).set({ status: "refunded" }).where(eq(returns.id, first.body.id));
+    const excessive = await call(app.base, "POST", "/api/returns", buyer, {
+      orderId: order.id, reason: "damaged", requestedItems: [{ lineItemId: line.id, quantity: 3 }],
+    });
+    expect(excessive.status).toBe(400);
+    const second = await call(app.base, "POST", "/api/returns", buyer, {
+      orderId: order.id, reason: "damaged", requestedItems: [{ lineItemId: line.id, quantity: 2 }],
+    });
+    expect(second.status).toBe(201);
+    await db.update(returns).set({ status: "refunded" }).where(eq(returns.id, second.body.id));
+    const repeated = await call(app.base, "POST", "/api/returns", buyer, {
+      orderId: order.id, reason: "damaged", requestedItems: [{ lineItemId: line.id, quantity: 1 }],
+    });
+    expect(repeated.status).toBe(400);
+    const remaining = await call(app.base, "POST", "/api/returns", buyer, { orderId: order.id, reason: "damaged" });
+    expect(remaining.status).toBe(201);
+    expect(remaining.body.requestedItems).toMatchObject([{ lineItemId: other.id, quantity: 1 }]);
+  });
+
+  it("allows a denied request to be retried and serializes concurrent submissions", async () => {
+    const seller = await seedSeller("ret-concurrent");
+    const buyer = await seedBuyer("ret-concurrent");
+    const { order } = await seedDeliveredOrder(seller, buyer);
+    const first = await call(app.base, "POST", "/api/returns", buyer, { orderId: order.id, reason: "damaged" });
+    await db.update(returns).set({ status: "denied" }).where(eq(returns.id, first.body.id));
+    const responses = await Promise.all(Array.from({ length: 2 }, () =>
+      call(app.base, "POST", "/api/returns", buyer, { orderId: order.id, reason: "damaged" })));
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+  });
+
+  it("requires a prepaid label and tracking for refund-on-scan approval", async () => {
+    const seller = await seedSeller("ret-scan");
+    const buyer = await seedBuyer("ret-scan");
+    const { order } = await seedDeliveredOrder(seller, buyer);
+    const created = await call(app.base, "POST", "/api/returns", buyer, { orderId: order.id, reason: "damaged" });
+    const url = `/api/returns/${created.body.id}/status`;
+    const approve = () => call(app.base, "PATCH", url, seller, { status: "approved", refundOnScan: true });
+    expect((await approve()).body).toMatchObject({ code: "RETURN_LABEL_REQUIRED" });
+    await db.update(returns).set({ returnLabelId: crypto.randomUUID(), returnLabelUrl: "https://example.test/label.pdf" })
+      .where(eq(returns.id, created.body.id));
+    expect((await approve()).status).toBe(400);
+    await db.update(returns).set({ returnTrackingNumber: "TRACK123" }).where(eq(returns.id, created.body.id));
+    const approved = await approve();
+    expect(approved.status).toBe(200);
+    expect(approved.body).toMatchObject({ status: "approved", refundOnScan: true });
+  });
+
+  it("still publishes buyer notifications without an email address", async () => {
+    const seller = await seedSeller("ret-no-email");
+    const buyer = await seedBuyer("ret-no-email");
+    await db.update(users).set({ email: "" }).where(eq(users.clerkId, buyer));
+    const { order } = await seedDeliveredOrder(seller, buyer);
+    const created = await call(app.base, "POST", "/api/returns", buyer, { orderId: order.id, reason: "damaged" });
+    expect(created.status).toBe(201);
+    await waitFor(async () => published.find((notification) => notification.userId === buyer));
+    expect(published.find((notification) => notification.userId === buyer)).toMatchObject({ type: "return_requested" });
+    const denied = await call(app.base, "PATCH", `/api/returns/${created.body.id}/status`, seller, { status: "denied" });
+    expect(denied.status).toBe(200);
+    await waitFor(async () => published.find((notification) => notification.userId === buyer && notification.type === "return_denied"));
+    expect(sentEmails.filter((email) => email.orderNumber === order.orderNumber)).toHaveLength(0);
+  });
+});
+
+describe("return-window policy", () => {
+  it("reads explicit return windows without mistaking shipping days for the window", () => {
+    expect(sellerReturnWindowDays("Ships in 5 days. Returns within 14 days.")).toBe(14);
+    expect(sellerReturnWindowDays("14-day returns")).toBe(14);
+    expect(sellerReturnWindowDays("Return window: 45 days")).toBe(45);
+    expect(sellerReturnWindowDays("Ships in 5 days. Contact us about returns.")).toBe(30);
+  });
+  it("closes at exactly 30 days after delivery and ignores seller-only confirmations", () => {
+    const order = { status: "delivered", deliveredAt: new Date("2026-01-01T12:00:00Z"), deliveryConfirmedBy: "buyer" };
+    const deadline = order.deliveredAt.getTime() + 30 * 86_400_000;
+    expect(() => assertReturnDeliveryWindow(order, 30, deadline - 1)).not.toThrow();
+    expect(() => assertReturnDeliveryWindow(order, 30, deadline)).toThrow("closed");
+    expect(() => assertReturnDeliveryWindow({ ...order, deliveryConfirmedBy: "seller" }, 30, deadline - 1)).toThrow("confirmed");
   });
 });

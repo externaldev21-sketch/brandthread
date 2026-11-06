@@ -6,6 +6,7 @@
  *    leave the server.
  */
 import crypto from "crypto";
+import { validateSubdomain } from "./storeSubdomain";
 
 // ─── Store password ─────────────────────────────────────────────────────────
 
@@ -72,7 +73,7 @@ export const RESERVED_STORE_SLUGS = new Set([
  * Normalizes and validates a storefront slug: lowercase a-z, 0-9 and hyphens,
  * 3-40 chars, no leading/trailing/double hyphen, not a reserved word.
  */
-export function validateStoreSlug(input: unknown): { ok: true; slug: string } | { ok: false; error: string } {
+export function validateStoreSlug(input: unknown, options: { brandApproved?: boolean } = {}): { ok: true; slug: string } | { ok: false; error: string } {
   if (typeof input !== "string") return { ok: false, error: "slug must be a string" };
   const slug = input.trim().toLowerCase();
   if (slug.length < 3 || slug.length > 40) return { ok: false, error: "Store URL must be 3-40 characters" };
@@ -80,6 +81,8 @@ export function validateStoreSlug(input: unknown): { ok: true; slug: string } | 
     return { ok: false, error: "Use only lowercase letters, numbers and single hyphens (not at the start or end)" };
   }
   if (RESERVED_STORE_SLUGS.has(slug)) return { ok: false, error: "That store URL is reserved. Try another." };
+  const publicName = validateSubdomain(slug, options);
+  if (!publicName.ok) return { ok: false, error: publicName.message };
   return { ok: true, slug };
 }
 

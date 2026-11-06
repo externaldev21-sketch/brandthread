@@ -35,6 +35,10 @@ export async function deliverDropBroadcast(
       .limit(1);
     if (!drop || drop.status !== "active") return null;
 
+    if (!options?.scheduledNow && drop.releaseAt && drop.releaseAt.getTime() > Date.now()) {
+      throw Object.assign(new Error("You can announce this drop once its release time arrives."), { status: 400 });
+    }
+
     if (options?.scheduledNow) {
       const now = options.scheduledNow.getTime();
       if (

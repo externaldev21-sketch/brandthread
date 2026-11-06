@@ -5,9 +5,9 @@
  * routes, this file decides what is acceptable to claim at all.
  */
 import { normalizeForMatching } from "./contentModerator";
-import { isReservedPublicIdentity } from "./reservedPublicIdentity";
+import { isReservedPublicIdentity, brandRequiringApproval } from "./reservedPublicIdentity";
 
-export type IdentityProblem = { code: "INVALID" | "RESERVED" | "BLOCKED"; error: string };
+export type IdentityProblem = { code: "INVALID" | "RESERVED" | "BLOCKED" | "APPROVAL_REQUIRED"; error: string };
 
 // ─── Screening ───────────────────────────────────────────────────────────────
 
@@ -99,7 +99,7 @@ export function normalizeHandle(raw: unknown): string {
   return String(raw ?? "").trim().replace(/^@+/, "").toLowerCase();
 }
 
-export function validateHandle(raw: unknown): { handle: string; problem: IdentityProblem | null } {
+export function validateHandle(raw: unknown, options: { brandApproved?: boolean } = {}): { handle: string; problem: IdentityProblem | null } {
   const handle = normalizeHandle(raw);
   if (!handle) return { handle, problem: { code: "INVALID", error: "Choose a handle." } };
   if (/\s/.test(handle)) return { handle, problem: { code: "INVALID", error: "Handles cannot contain spaces." } };
@@ -107,6 +107,7 @@ export function validateHandle(raw: unknown): { handle: string; problem: Identit
     return { handle, problem: { code: "INVALID", error: "Use 3 to 30 letters, numbers or underscores." } };
   }
   if (isReservedHandle(handle)) return { handle, problem: { code: "RESERVED", error: "That handle is reserved." } };
+  if (brandRequiringApproval(handle) && !options.brandApproved) return { handle, problem: { code: "APPROVAL_REQUIRED", error: "This brand name requires Brandthread admin approval. Contact support." } };
   if (containsProfanity(handle)) return { handle, problem: { code: "BLOCKED", error: "That handle is not allowed." } };
   return { handle, problem: null };
 }

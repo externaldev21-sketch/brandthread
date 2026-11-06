@@ -8,6 +8,11 @@ describe("buyerPreferencesPatchSchema", () => {
     expect(parse({ sizes: { tops: "M", shoes: null, measurements: { heightCm: 180 } } }).success).toBe(true);
     expect(parse({}).success).toBe(true);
   });
+  it("accepts and preserves three-decimal kg measurements", () => {
+    const patch = { sizes: { measurements: { weightKg: 68.039 } } };
+    expect(parse(patch).success).toBe(true);
+    expect(mergeSizes({}, patch.sizes).measurements?.weightKg).toBe(68.039);
+  });
   it("rejects unknown keys, empty/long sizes, out-of-range measurements", () => {
     expect(parse({ admin: true }).success).toBe(false);
     expect(parse({ sizes: { hats: "M" } }).success).toBe(false);

@@ -25,6 +25,7 @@ import shippingAdjustmentsRouter from "./shippingAdjustments";
 import metricsRouter from "./metrics";
 import killSwitchesRouter from "./killSwitches";
 import safetyRouter from "./safety";
+import identityReservationsRouter from "./identityReservations";
 
 const router = Router();
 router.use(requireAuth);
@@ -38,6 +39,7 @@ router.get("/me", async (req, res) => {
 });
 
 router.use(requireAdmin);
+router.use("/identity-reservations", identityReservationsRouter);
 router.use("/users", usersRouter);
 router.use(commerceRouter);
 router.use(insightsRouter);

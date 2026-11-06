@@ -7,8 +7,8 @@ import { and, eq } from "drizzle-orm";
 import { buyerAddresses, db } from "@workspace/db";
 
 const suffix = crypto.randomBytes(6).toString("hex");
-const buyerA = `address-owner-a-${suffix}`;
-const buyerB = `address-owner-b-${suffix}`;
+const buyerA = `release_test_address_a_${suffix}`;
+const buyerB = `release_test_address_b_${suffix}`;
 process.env.RELEASE_TEST_CONTROL_TOKEN = `release-control-${suffix}`;
 
 vi.mock("../../middlewares/requireAuth", () => ({
@@ -74,6 +74,49 @@ afterAll(async () => {
 });
 
 describe("buyer address ownership and defaults", () => {
+  it.each([
+    { country: "GB", city: "London", postalCode: "SW1A 1AA" },
+    { country: "SG", city: "Singapore", postalCode: "018956" },
+  ])("saves and updates $country addresses without a state", async ({ country, city, postalCode }) => {
+    const created = await request(buyerA, "POST", "/api/buyer/addresses", {
+      ...address("International"), country, city, postalCode, state: "",
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.state).toBe("");
+    const updated = await request(buyerA, "PATCH", `/api/buyer/addresses/${created.body.id}`, {
+      state: "   ", street: "200 Main Street",
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body.state).toBe("");
+    const listed = await request(buyerA, "GET", "/api/buyer/addresses");
+    expect(listed.body).toContainEqual(expect.objectContaining({
+      id: created.body.id, country, state: "", postalCode, street: "200 Main Street",
+    }));
+  });
+
+  it.each(["US", "CA", "AU"])("still requires a state for %s on create and update", async (country) => {
+    const invalid = await request(buyerA, "POST", "/api/buyer/addresses", {
+      ...address("Missing state"), country, state: "",
+    });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error).toBe("state is required");
+    const created = await request(buyerA, "POST", "/api/buyer/addresses", {
+      ...address("Has state"), country,
+    });
+    expect(created.status).toBe(201);
+    const updated = await request(buyerA, "PATCH", `/api/buyer/addresses/${created.body.id}`, { state: "" });
+    expect(updated.status).toBe(400);
+    expect(updated.body.error).toBe("state is required");
+  });
+
+  it("preserves US ZIP+4 when saving an address", async () => {
+    const created = await request(buyerA, "POST", "/api/buyer/addresses", {
+      ...address("ZIP+4"), postalCode: "90012-1234",
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.postalCode).toBe("90012-1234");
+  });
+
   it("prevents cross-buyer reads and mutations", async () => {
     const created = await request(buyerA, "POST", "/api/buyer/addresses", address("Home"));
     expect(created.status).toBe(201);

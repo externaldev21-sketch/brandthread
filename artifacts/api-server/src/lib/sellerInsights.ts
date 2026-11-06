@@ -12,6 +12,7 @@
 import crypto from "node:crypto";
 import {
   DAY_MS,
+  addLocalDays, type AnalyticsTimezone,
   addLocalMonths,
   capEndAtNow,
   floorToLocalMonth,
@@ -37,6 +38,7 @@ export interface RangeWindow {
   start: Date;
   end: Date;
   step: BucketStep;
+  timezone?: AnalyticsTimezone;
   /** The immediately preceding period of the same length; null for "all". */
   previous: { start: Date; end: Date } | null;
 }
@@ -54,11 +56,11 @@ const WEEK_MS = 7 * DAY_MS;
  *  - all:   from `anchor` (first order / account creation) to now; daily,
  *           weekly or monthly buckets depending on account age.
  */
-export function rangeWindow(range: InsightRange, now: Date, tzOffsetMinutes: number, anchor?: Date | null): RangeWindow {
+export function rangeWindow(range: InsightRange, now: Date, tzOffsetMinutes: AnalyticsTimezone, anchor?: Date | null): RangeWindow {
   const today = floorToLocalStep(now, DAY_MS, tzOffsetMinutes);
-  const todayEnd = capEndAtNow(new Date(today.getTime() + DAY_MS), now, { stepMs: HOUR_MS, tzOffsetMinutes });
+  const todayEnd = capEndAtNow(addLocalDays(today, 1, tzOffsetMinutes), now, { stepMs: HOUR_MS, tzOffsetMinutes });
   const weekStart = floorToLocalWeek(now, tzOffsetMinutes);
-  const weekEnd = capEndAtNow(new Date(weekStart.getTime() + WEEK_MS), now, { stepMs: DAY_MS, tzOffsetMinutes });
+  const weekEnd = capEndAtNow(addLocalDays(weekStart, 7, tzOffsetMinutes), now, { stepMs: DAY_MS, tzOffsetMinutes });
   const monthStart = floorToLocalMonth(now, tzOffsetMinutes);
   const currentMonthEnd = addLocalMonths(monthStart, 1, tzOffsetMinutes);
   const monthEnd = capEndAtNow(currentMonthEnd, now, { stepMs: DAY_MS, tzOffsetMinutes });
@@ -83,7 +85,7 @@ export function rangeWindow(range: InsightRange, now: Date, tzOffsetMinutes: num
     default: start = today; end = todayEnd; step = "1 hour";
   }
   if (end.getTime() <= start.getTime()) end = new Date(start.getTime() + 1);
-  return { range, start, end, step, previous: range === "all" ? null : previousPeriod(start, end) };
+  return { range, start, end, step, timezone: tzOffsetMinutes, previous: range === "all" ? null : previousPeriod(start, end, tzOffsetMinutes) };
 }
 
 /** Percentage change vs the previous period, one decimal; null when there is no previous figure to compare against. */
@@ -152,10 +154,10 @@ export const GOAL_PERIODS = ["week", "month", "quarter", "year"] as const;
 export type GoalPeriod = (typeof GOAL_PERIODS)[number];
 
 /** Local calendar window [start, end) of the period containing `now`. */
-export function goalWindow(period: GoalPeriod, now: Date, tzOffsetMinutes: number): { start: Date; end: Date } {
+export function goalWindow(period: GoalPeriod, now: Date, tzOffsetMinutes: AnalyticsTimezone): { start: Date; end: Date } {
   if (period === "week") {
     const start = floorToLocalWeek(now, tzOffsetMinutes);
-    return { start, end: new Date(start.getTime() + WEEK_MS) };
+    return { start, end: addLocalDays(start, 7, tzOffsetMinutes) };
   }
   if (period === "year") {
     const start = floorToLocalYear(now, tzOffsetMinutes);
@@ -163,16 +165,18 @@ export function goalWindow(period: GoalPeriod, now: Date, tzOffsetMinutes: numbe
   }
   const monthStart = floorToLocalMonth(now, tzOffsetMinutes);
   if (period === "quarter") {
-    const local = new Date(monthStart.getTime() + tzOffsetMinutes * 60_000);
-    const quarterStartMonth = Math.floor(local.getUTCMonth() / 3) * 3;
-    const start = addLocalMonths(monthStart, quarterStartMonth - local.getUTCMonth(), tzOffsetMinutes);
+    const month = typeof tzOffsetMinutes === "number"
+      ? new Date(monthStart.getTime() + tzOffsetMinutes * 60_000).getUTCMonth()
+      : Number(new Intl.DateTimeFormat("en-US", { timeZone: tzOffsetMinutes, month: "numeric" }).format(monthStart)) - 1;
+    const quarterStartMonth = Math.floor(month / 3) * 3;
+    const start = addLocalMonths(monthStart, quarterStartMonth - month, tzOffsetMinutes);
     return { start, end: addLocalMonths(start, 3, tzOffsetMinutes) };
   }
   return { start: monthStart, end: addLocalMonths(monthStart, 1, tzOffsetMinutes) };
 }
 
 /** Kept for callers that still think in months (export of legacy goals). */
-export function monthWindow(now: Date, tzOffsetMinutes: number) {
+export function monthWindow(now: Date, tzOffsetMinutes: AnalyticsTimezone) {
   const { start, end } = goalWindow("month", now, tzOffsetMinutes);
   return { start, end, daysInMonth: Math.round((end.getTime() - start.getTime()) / DAY_MS) };
 }

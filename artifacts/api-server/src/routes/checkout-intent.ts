@@ -256,13 +256,14 @@ async function finishPricing(
   const result: PricedCartGroup[] = [];
   // Quotes omit an already-held offer. Payment attempts must instead reach
   // the atomic claim and return 409, never silently charge the full price.
-  let firstOrderAvailable = await isFirstOrderDiscountEligible(payer.buyerId, forReservation);
+  let firstOrderAvailable = true;
   for (let index = 0; index < priced.length; index++) {
     let group = priced[index];
     const loyaltyCents = plan.loyaltyCents[index] ?? 0;
     const threadCashCents = plan.threadCashCents[index] ?? 0;
     const tax = await calculateGroupTax(stripe, group, shipping, loyaltyCents + threadCashCents);
     const firstOrderDiscountCents = firstOrderAvailable && group.chargePlan.chargeModel === "destination" && loyaltyCents === 0 && threadCashCents === 0
+      && await isFirstOrderDiscountEligible(payer.buyerId, forReservation, { sellerId: group.sellerId })
       ? firstOrderDiscountForGroup(group.subtotalCents - group.bundleDiscountCents - group.discountCents) : 0;
     if (firstOrderDiscountCents > 0) firstOrderAvailable = false;
     const fullTotalCents = group.subtotalCents - group.bundleDiscountCents + group.shippingCents - group.discountCents - loyaltyCents - threadCashCents + tax.taxCents + group.dutiesCents - firstOrderDiscountCents;
@@ -648,7 +649,7 @@ export function createCheckoutIntentRouter(mode: CheckoutIntentMode): Router {
             dutiesQuoteId: group.dutiesQuoteId,
           }).returning();
           if (group.firstOrderDiscountCents > 0 && payer.buyerId && !(await reserveFirstOrderDiscount(tx, {
-            buyerId: payer.buyerId, checkoutSessionId: row.id, amountCents: group.firstOrderDiscountCents,
+            buyerId: payer.buyerId, sellerId: group.sellerId, checkoutSessionId: row.id, amountCents: group.firstOrderDiscountCents,
           }))) throw new CartCheckoutError(409, "FIRST_ORDER_DISCOUNT_UNAVAILABLE", "Your first-order discount is already being used. Check your total and pay again.");
           for (const item of body.groups[index]?.items ?? []) {
             if (item.auctionId && payer.buyerId) await recordAuctionCheckout(row.id, item.auctionId, payer.buyerId, tx);

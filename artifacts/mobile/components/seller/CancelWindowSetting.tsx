@@ -2,7 +2,7 @@
  * Item 129: the seller picks how long buyers can cancel an order themselves
  * (GET/PUT /api/seller/cancel-window). An iOS Settings-style picker list on
  * the Store policies screen; a tap saves right away and reverts on failure.
- * "Until shipped" is the platform default (up to day 21).
+ * "Until shipped" is the platform default, with no elapsed-time cap.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';

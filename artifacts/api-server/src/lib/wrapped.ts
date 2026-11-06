@@ -1,5 +1,5 @@
 /**
- * Monthly Wrapped: a buyer's recap of one calendar month (UTC) — pieces
+ * Monthly Wrapped: a buyer's recap of one calendar month in their timezone — pieces
  * bought, top brands, the piece they posted most, and "top X% of <brand>
  * supporters" only when that is true and meaningful. Everything is computed
  * from real orders and posts at read time; nothing is stored.
@@ -7,6 +7,8 @@
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { db, orderItems, orders, postTaggedProducts, posts, productVariants, products, users } from "@workspace/db";
 import { NON_CLOSET_ORDER_STATUSES } from "./closet/pieces";
+import { calendarDayStart, localParts, resolveUserTimezone } from "./userTimezone";
+import { sellerNameSql } from "./sellerName";
 
 /** A supporter rank is shown only for a brand with at least this many buyers… */
 export const SUPPORTER_MIN_BUYERS = 20;
@@ -32,15 +34,26 @@ export function isMonthKey(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
-export function monthRange(month: string): { start: Date; end: Date } {
+export function monthRange(month: string, timezone = "UTC"): { start: Date; end: Date } {
   const [y, m] = month.split("-").map(Number);
-  return { start: new Date(Date.UTC(y, m - 1, 1)), end: new Date(Date.UTC(y, m, 1)) };
+  const next = new Date(Date.UTC(y, m, 1));
+  return {
+    start: calendarDayStart(`${month}-01`, timezone),
+    end: calendarDayStart(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-01`, timezone),
+  };
 }
 
-/** The month a recap published on `now` covers: the previous calendar month (UTC). */
-export function previousMonth(now: Date): string {
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+/** The last completed calendar month in the buyer's timezone. */
+export function previousMonth(now: Date, timezone = "UTC"): string {
+  const local = localParts(now, timezone);
+  const d = new Date(Date.UTC(local.year, local.month - 2, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export async function wrappedTimezone(buyerId: string): Promise<string> {
+  const [buyer] = await db.select({ userTimezone: users.timezone, quietHoursTimezone: users.quietHoursTimezone })
+    .from(users).where(eq(users.clerkId, buyerId)).limit(1);
+  return resolveUserTimezone(buyer ?? {});
 }
 
 /**
@@ -69,7 +82,7 @@ export function rankBrands(rows: WrappedItemRow[], limit = 3): WrappedBrand[] {
   const by = new Map<string, WrappedBrand & { spend: number }>();
   for (const row of rows) {
     const cur = by.get(row.sellerId) ?? {
-      sellerId: row.sellerId, name: row.brandName ?? row.displayName ?? "A brand", pieces: 0, spend: 0, imageUrl: null,
+      sellerId: row.sellerId, name: row.brandName?.trim() || row.displayName || "A brand", pieces: 0, spend: 0, imageUrl: null,
     };
     cur.pieces += row.quantity;
     cur.spend += row.quantity * row.priceCents;
@@ -100,11 +113,11 @@ async function supporterRank(buyerId: string, sellerId: string): Promise<{ rank:
   return { rank, total: rows.length };
 }
 
-export async function buildWrapped(buyerId: string, month: string): Promise<Wrapped> {
-  const { start, end } = monthRange(month);
+export async function buildWrapped(buyerId: string, month: string, timezone?: string): Promise<Wrapped> {
+  const { start, end } = monthRange(month, timezone ?? await wrappedTimezone(buyerId));
   const items: WrappedItemRow[] = await db.select({
     sellerId: orders.ownerId,
-    brandName: users.brandName,
+    brandName: sellerNameSql,
     displayName: users.displayName,
     quantity: orderItems.quantity,
     priceCents: orderItems.priceCents,
@@ -142,7 +155,7 @@ export async function buildWrapped(buyerId: string, month: string): Promise<Wrap
     .limit(1);
   let mostPosted: WrappedPiece | null = null;
   if (posted) {
-    const [p] = await db.select({ id: products.id, name: products.name, images: products.images, brandName: users.brandName, displayName: users.displayName })
+    const [p] = await db.select({ id: products.id, name: products.name, images: products.images, brandName: sellerNameSql, displayName: users.displayName })
       .from(products).leftJoin(users, eq(users.clerkId, products.ownerId))
       .where(inArray(products.id, [posted.productId])).limit(1);
     if (p) mostPosted = { productId: p.id, name: p.name, brand: p.brandName ?? p.displayName ?? null, imageUrl: firstImage(p.images), posts: Number(posted.count) };

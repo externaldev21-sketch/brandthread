@@ -13,6 +13,7 @@
  * which owns plan limits and listing validation, then added here.
  */
 import { Router } from "express";
+import { getSellerTimezone } from "../lib/sellerAvailability";
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db, bioPages, drops, products, productPreorderTerms, productVariants, storeBlocks } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -167,7 +168,7 @@ router.post("/", async (req, res) => {
  * changes.
  */
 async function applyPreorder(tx: any, sellerId: string, block: StoreBlockRecord, prevCap: number | null): Promise<void> {
-  const problem = publishProblem({ kind: "preorder", title: block.title || block.product.name, priceCents: block.priceCents, shipBy: block.shipBy });
+  const problem = publishProblem({ kind: "preorder", title: block.title || block.product.name, priceCents: block.priceCents, shipBy: block.shipBy, timeZone: await getSellerTimezone(sellerId) });
   if (problem) throw new BlockError(400, problem.error, problem.field);
   const shipBy = block.shipBy!;
   const deadline = defaultFulfillmentDeadline({ estimatedShipDate: shipBy });
@@ -248,7 +249,7 @@ router.post("/:id/publish", async (req, res) => {
   try {
     const block = await blockFor(sellerId, req.params.id);
     if (block.product.moderationLocked) throw new BlockError(409, "This listing is locked by a platform moderation action", undefined, "PRODUCT_MODERATION_LOCKED");
-    const problem = publishProblem({ kind: block.kind, title: block.title || block.product.name, priceCents: block.priceCents, shipBy: block.shipBy });
+    const problem = publishProblem({ kind: block.kind, title: block.title || block.product.name, priceCents: block.priceCents, shipBy: block.shipBy, timeZone: await getSellerTimezone(sellerId) });
     if (problem) throw new BlockError(400, problem.error, problem.field);
     const wentLive = await db.transaction(async (tx) => {
       if (block.kind === "preorder") await applyPreorder(tx, sellerId, block, block.preorderCap);

@@ -20,6 +20,7 @@ import { normalizeUploadedImage } from "../lib/productImageResize";
 import { finishListPage, parseListPage } from "../lib/pagination";
 import { acceptUploadSession } from "../lib/uploadSessions";
 import { isUuid } from "../lib/uuid";
+import { assertReturnDeliveryWindow, sellerReturnWindowDays } from "../lib/returnEligibility";
 
 const router = Router();
 const objectStorage = new ObjectStorageService();
@@ -27,8 +28,7 @@ router.use(requireAuth);
 
 // ── Request schemas ──────────────────────────────────────────────────────────
 // Type/size guards; the handlers keep their ownership, status and evidence
-// checks. requestedItems only selects order lines by id — prices always come
-// from the order itself — so its other fields pass through unchecked.
+// checks. Buyers select line ids and quantities; prices come from the order.
 const returnIdParams = idParams("id");
 const createReturnBody = bodyObject({
   orderId: z.string().max(160).optional(),
@@ -36,7 +36,10 @@ const createReturnBody = bodyObject({
   notes: z.string().max(5_000).nullish(),
   resolutionRequested: z.string().max(40).nullish(),
   evidenceUrls: z.array(z.string().max(2_048)).max(20).optional(),
-  requestedItems: z.array(z.object({ lineItemId: z.string().max(160).nullish() }).passthrough()).max(200).optional(),
+  requestedItems: z.array(z.object({
+    lineItemId: z.string().min(1).max(160),
+    quantity: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  }).passthrough()).min(1).max(200).optional(),
 });
 const returnStatusBody = bodyObject({
   status: z.string().max(20).optional(),
@@ -153,7 +156,7 @@ async function notifyReturnStatus(returnId: string, status: "pending" | "approve
     .where(eq(returns.id, returnId))
     .limit(1);
 
-  if (!row?.buyerEmail) {
+  if (!row) {
     return;
   }
 
@@ -172,7 +175,7 @@ async function notifyReturnStatus(returnId: string, status: "pending" | "approve
   });
 
   // Settings → Notifications → Email (Returns).
-  if (!(await isChannelEnabledForUser(row.buyerId, "return", "email"))) return;
+  if (!row.buyerEmail || !(await isChannelEnabledForUser(row.buyerId, "return", "email"))) return;
 
   const sent = await sendReturnStatusEmail({
     to: row.buyerEmail,
@@ -264,51 +267,53 @@ router.post("/", validateInput({ body: createReturnBody }), async (req, res) => 
       return res.status(403).json({ error: "You are not the buyer of this order" });
     }
 
-    // 4. Verify order status allows returns
-    const returnableStatuses = ["shipped", "fulfilled", "delivered"];
-    if (!returnableStatuses.includes(order.status)) {
-      return res.status(400).json({
-        error: `Cannot request a return for an order with status '${order.status}'. Order must be shipped, fulfilled, or delivered.`,
-      });
-    }
-
-    // 5. The returned items come from the order itself (names, variants and
-    //    prices the buyer actually paid) — never from client-sent prices.
-    const lines = await db
-      .select({ id: orderItems.id, productName: orderItems.productName, variantLabel: orderItems.variantLabel, quantity: orderItems.quantity, priceCents: orderItems.priceCents })
-      .from(orderItems)
-      .where(eq(orderItems.orderId, orderId));
-    const wanted = new Set(
-      (Array.isArray(requestedItems) ? requestedItems : [])
-        .map((item: any) => (typeof item?.lineItemId === "string" ? item.lineItemId : null))
-        .filter((value): value is string => !!value),
-    );
-    const chosen = lines.filter((line) => wanted.size === 0 || wanted.has(line.id));
-    const items = (chosen.length > 0 ? chosen : lines).map((line) => ({
-      lineItemId: line.id,
-      productName: line.productName,
-      variantTitle: line.variantLabel ?? undefined,
-      quantity: line.quantity,
-      unitPriceCents: line.priceCents,
-    }));
-
-    // 6. Insert the return — unless an active one exists. The order row is
-    //    locked first so two simultaneous submits can't both pass the check.
+    // Lock before checking eligibility and remaining quantities so concurrent
+    // requests cannot both reserve the same order's items.
     const id = crypto.randomUUID();
     const created = await db.transaction(async (tx) => {
-      await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, orderId)).for("update");
-      const [existingReturn] = await tx
-        .select({ id: returns.id })
+      const [locked] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
+      if (!locked || locked.buyerId !== clerkUserId) {
+        throw Object.assign(new Error("Order not found"), { status: 404 });
+      }
+      const [seller] = await tx.select({ returnPolicy: users.returnPolicy })
+        .from(users).where(eq(users.clerkId, order.ownerId)).limit(1);
+      assertReturnDeliveryWindow(locked, sellerReturnWindowDays(seller?.returnPolicy));
+      const previous = await tx
+        .select({ status: returns.status, requestedItems: returns.requestedItems })
         .from(returns)
-        .where(
-          and(
-            eq(returns.orderId, orderId),
-            // status NOT IN ('denied') — meaning active return exists
-            sql`${returns.status} NOT IN ('denied')`
-          )
-        )
-        .limit(1);
-      if (existingReturn) return null;
+        .where(eq(returns.orderId, orderId));
+      if (previous.some((ret) => ret.status === "pending" || ret.status === "approved")) return null;
+      const lines = await tx.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+      const requested = requestedItems as Array<{ lineItemId: string; quantity?: number }> | undefined;
+      if (requested && (new Set(requested.map((item) => item.lineItemId)).size !== requested.length
+        || requested.some((item) => !lines.some((line) => line.id === item.lineItemId)))) {
+        throw Object.assign(new Error("Choose valid order items once each for this return."), { status: 400, code: "INVALID_RETURN_ITEMS" });
+      }
+      const items = lines.flatMap((line) => {
+        const choice = requested?.find((item) => item.lineItemId === line.id);
+        if (requested && !choice) return [];
+        const alreadyReturned = previous.filter((ret) => ret.status === "refunded").reduce((sum, ret) => {
+          // Legacy returns without item selection represented the whole order.
+          if (!ret.requestedItems.length) return sum + line.quantity;
+          return sum + ret.requestedItems.filter((item) => item.lineItemId === line.id)
+            .reduce((quantity, item) => quantity + (item.quantity ?? line.quantity), 0);
+        }, 0);
+        const remaining = Math.max(0, line.quantity - alreadyReturned);
+        const quantity = choice?.quantity ?? remaining;
+        if (choice && (quantity <= 0 || quantity > remaining)) {
+          throw Object.assign(new Error("The requested quantity exceeds the quantity still available to return."), {
+            status: 400, code: "RETURN_QUANTITY_EXCEEDED",
+          });
+        }
+        if (quantity === 0) return [];
+        return [{
+          lineItemId: line.id, productName: line.productName,
+          variantTitle: line.variantLabel ?? undefined, quantity, unitPriceCents: line.priceCents,
+        }];
+      });
+      if (!items.length) {
+        throw Object.assign(new Error("No items are available for this return."), { status: 400, code: "NO_RETURNABLE_ITEMS" });
+      }
       const [row] = await tx
         .insert(returns)
         .values({
@@ -346,7 +351,7 @@ router.post("/", validateInput({ body: createReturnBody }), async (req, res) => 
     return res.status(201).json(await signEvidence(created));
   } catch (err: any) {
     const status = err.status ?? 500;
-    return res.status(status).json({ error: err.message ?? "Internal server error" });
+    return res.status(status).json({ error: err.message ?? "Internal server error", code: err.code });
   }
 });
 
@@ -553,6 +558,12 @@ router.patch("/:id/status", validateInput({ params: returnIdParams, body: return
       }
 
       if (refundOnScan === true) {
+        if (!returnRow.returnLabelId || !returnRow.returnLabelUrl?.trim() || !returnRow.returnTrackingNumber?.trim()) {
+          return res.status(400).json({
+            error: "Refund on scan requires a prepaid return label and tracking number. Choose refund now instead.",
+            code: "RETURN_LABEL_REQUIRED",
+          });
+        }
         // Approved, refund held until the buyer's parcel is scanned by the carrier
         // (see lib/returnLabels.ts). The refund itself is unchanged.
         const [approved] = await db.update(returns).set({
@@ -597,7 +608,7 @@ router.patch("/:id/status", validateInput({ params: returnIdParams, body: return
             // A partial return leaves the order as it was; a full refund of
             // a shipped order closes it.
             if (order.refunded_cents + amountCents >= orderGrossCents(order)) {
-              await tx.update(orders).set({ status: "cancelled", updatedAt: new Date() })
+              await tx.update(orders).set({ status: "refunded", updatedAt: new Date() })
                 .where(and(eq(orders.id, order.id), inArray(orders.status, ["shipped", "delivered", "pending", "processing", "fulfilled"])));
             }
             if (order.buyer_id) {

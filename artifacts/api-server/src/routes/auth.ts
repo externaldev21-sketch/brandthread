@@ -6,7 +6,7 @@ import {
   db, users, orders, orderItems, conversationParticipants, conversations, messages,
   passwordResetCodes,
 } from "@workspace/db";
-import { eq, sql, inArray, or, asc, desc } from "drizzle-orm";
+import { eq, sql, inArray, or, asc, desc, and, isNull } from "drizzle-orm";
 import { applyPrivateAccountToggle } from "../lib/privateAccount";
 import crypto from "node:crypto";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -58,7 +58,7 @@ import {
   preserveExistingEmail,
 } from "../lib/authProfile";
 import { isUniqueViolation, isUsernameUniqueViolation, violatedConstraint } from "../lib/dbErrors";
-import { validateHandle } from "../lib/storeIdentity";
+import { validateApprovedHandle } from "../lib/publicIdentityApproval";
 import { isEmailUniqueViolation, releaseStaleEmailClaims } from "../lib/staleEmailClaim";
 import { ProfileRoleTakenError, activeSiblingIds, assertRoleAvailable, isLoginWithLiveSiblings, recordProfileRole } from "../lib/accountProfiles";
 import {
@@ -74,6 +74,7 @@ import { LEGAL_ACCEPTANCE_SOURCES, recordLegalAcceptance, type LegalAcceptanceSo
 import { buildAccountDataExport } from "../lib/dataExport";
 import { decideUsernameChange, usernameNextChangeAt, USERNAME_COOLDOWN_MESSAGE } from "../lib/usernameCooldown";
 import { isPlatformImpersonationHandle } from "../lib/storeIdentity";
+import { publicProfileProblem } from "../lib/publicProfilePolicy";
 import { hasRedeemedAccessCode, isInviteOnlyEnabled } from "../lib/access/inviteOnly";
 import { dbSignInDeps, recordSignIn } from "../lib/security/signInAlerts";
 import { assignFoundingSellerNumber } from "../lib/foundingSellers";
@@ -184,8 +185,9 @@ function validateUsername(u: string): string | null {
  * Callers skip this when the requested name is the account's CURRENT username,
  * so an existing handle chosen before these rules keeps working.
  */
-function usernameContentProblem(u: string): { code: "USERNAME_RESERVED" | "USERNAME_NOT_ALLOWED"; error: string } | null {
-  const { problem } = validateHandle(u);
+async function usernameContentProblem(u: string, ownerId: string): Promise<{ code: "USERNAME_RESERVED" | "USERNAME_NOT_ALLOWED" | "USERNAME_APPROVAL_REQUIRED"; error: string } | null> {
+  const { problem } = await validateApprovedHandle(ownerId, u);
+  if (problem?.code === "APPROVAL_REQUIRED") return { code: "USERNAME_APPROVAL_REQUIRED", error: problem.error };
   if (problem?.code === "RESERVED") return { code: "USERNAME_RESERVED", error: "That username is reserved." };
   if (problem?.code === "BLOCKED") return { code: "USERNAME_NOT_ALLOWED", error: "That username is not allowed." };
   return null;
@@ -371,7 +373,7 @@ const accountDeletionBodySchema = looseBody({
   code:         cappedUnknown(100),
 });
 
-router.post("/data-export", requireAuth, validateRequest({ body: dataExportBodySchema }), async (req, res) => {
+router.post("/data-export", requireAuth, rateLimit("expensive"), validateRequest({ body: dataExportBodySchema }), async (req, res) => {
   const clerkUserId = (req as any).clerkUserId as string;
   const requested = Array.isArray(req.body?.include) ? req.body.include : ["profile", "orders", "messages"];
   const allowed = new Set(["profile", "orders", "messages"]);
@@ -697,6 +699,8 @@ router.post("/sessions/revoke-others", requireAuth, validateRequest({ body: empt
 // Accepts optional username; validates format and uniqueness if provided.
 router.patch("/onboarding", requireAuth, validateRequest({ body: onboardingBodySchema }), async (req, res) => {
   const clerkUserId = (req as any).clerkUserId as string;
+  const profileProblem = await publicProfileProblem(clerkUserId, req.body);
+  if (profileProblem) { res.status(400).json(profileProblem); return; }
   const { brandName, brandType, brandStage, sellModel, username } = req.body;
 
   if (!brandName || typeof brandName !== "string" || brandName.trim() === "") {
@@ -721,7 +725,7 @@ router.patch("/onboarding", requireAuth, validateRequest({ body: onboardingBodyS
       return;
     }
     if ((await currentUsername(clerkUserId))?.toLowerCase() !== uname) {
-      const contentProblem = usernameContentProblem(uname);
+      const contentProblem = await usernameContentProblem(uname, clerkUserId);
       if (contentProblem) {
         res.status(400).json({ error: contentProblem.error, code: contentProblem.code });
         return;
@@ -966,6 +970,8 @@ router.patch(
 // Update editable profile fields. Validates and enforces uniqueness on username.
 router.patch("/profile", requireAuth, validateRequest({ body: profileBodySchema }), async (req, res) => {
   const clerkId = (req as any).clerkUserId as string;
+  const profileProblem = await publicProfileProblem(clerkId, req.body);
+  if (profileProblem) { res.status(400).json(profileProblem); return; }
   const {
     displayName, brandName, bio, website, name, username, accountType, appThemeId, appIconId, expectedClerkId,
     category, location, contactEmail, tags, socialLinks, pronouns, styleBadge,
@@ -1062,7 +1068,7 @@ router.patch("/profile", requireAuth, validateRequest({ body: profileBodySchema 
       .where(eq(users.clerkId, clerkId))
       .limit(1);
     if (uname !== "" && (existingHandle?.username ?? "").toLowerCase() !== uname) {
-      const contentProblem = usernameContentProblem(uname);
+      const contentProblem = await usernameContentProblem(uname, clerkId);
       if (contentProblem) {
         res.status(400).json({ error: contentProblem.error, code: contentProblem.code });
         return;
@@ -1162,7 +1168,7 @@ router.get("/username/check", requireAuth, async (req, res) => {
     .where(eq(users.clerkId, clerkUserId))
     .limit(1);
   if ((ownHandle?.username ?? "").toLowerCase() !== raw) {
-    const contentProblem = usernameContentProblem(raw);
+    const contentProblem = await usernameContentProblem(raw, clerkUserId);
     if (contentProblem) {
       res.json({ available: false, code: contentProblem.code, error: contentProblem.error });
       return;
@@ -1430,22 +1436,40 @@ router.post(
     }
 
     try {
+      const emailBucket = await consumeRateLimitBucket(`password-reset-email:${hashResetCode(email.toLowerCase())}`, {
+        ...RATE_LIMIT_POLICIES.authentication, windowMs: PASSWORD_RESET_CODE_TTL_MS, limit: 3,
+      });
+      if (emailBucket.count > 3) {
+        res.json({ ok: true, message: "If an account exists with that email, we sent a password reset code." });
+        return;
+      }
       const list = await clerkClient.users.getUserList({ emailAddress: [email] });
       const clerkUser = list.data[0];
       if (clerkUser) {
         const code = generateResetCode();
-        await db.transaction(async (tx) => {
+        const issued = await db.transaction(async (tx) => {
           // Serialize issuance with completion for this email only, so a
           // concurrent resend cannot escape successful-reset invalidation.
           await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`password-reset:${hashResetCode(email)}`}))`);
+          const recent = await tx.select({ id: passwordResetCodes.id }).from(passwordResetCodes)
+            .where(and(eq(passwordResetCodes.email, email), sql`${passwordResetCodes.createdAt} > now() - interval '15 minutes'`));
+          const active = await tx.select({ id: passwordResetCodes.id }).from(passwordResetCodes)
+            .where(and(eq(passwordResetCodes.email, email), isNull(passwordResetCodes.usedAt), sql`${passwordResetCodes.expiresAt} > now()`))
+            .orderBy(desc(passwordResetCodes.createdAt), desc(passwordResetCodes.id));
+          const canIssue = recent.length < 3;
+          for (const old of active.slice(canIssue ? 2 : 3)) {
+            await tx.update(passwordResetCodes).set({ expiresAt: new Date() }).where(eq(passwordResetCodes.id, old.id));
+          }
+          if (!canIssue) return false;
           await tx.insert(passwordResetCodes).values({
             email,
             clerkId: clerkUser.id,
             codeHash: hashResetCode(code),
             expiresAt: new Date(Date.now() + PASSWORD_RESET_CODE_TTL_MS),
           });
+          return true;
         });
-        const sent = await sendPasswordResetEmail({ to: email, code });
+        const sent = issued ? await sendPasswordResetEmail({ to: email, code }) : true;
         if (!sent) {
           req.log.warn({ email }, "Password reset email failed to send after code was issued");
         }

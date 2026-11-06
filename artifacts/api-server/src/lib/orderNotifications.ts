@@ -232,7 +232,7 @@ export async function notifySellerOrderOversold(input: {
       category: "orders",
       type: "order_cancelled_sold_out",
       title: `Order #${input.orderNumber} refunded: sold out`,
-      body: `${items || "An item"} sold out before this payment finished, so the buyer was refunded ${formatOrderCents(input.refundedCents)}. Update your stock to avoid this.`,
+      body: `${items || "An item"} sold out before this payment finished, so the buyer was refunded ${formatMoney(input.refundedCents)}. Update your stock to avoid this.`,
       targetId: input.orderId,
       targetType: "order",
     });

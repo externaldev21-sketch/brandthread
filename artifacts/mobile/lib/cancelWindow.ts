@@ -5,7 +5,7 @@
  * Pure module: safe to unit test.
  */
 
-/** null = "Until shipped" (the platform default, up to day 21). */
+/** null = "Until shipped", with no elapsed-time cap. */
 export type CancelWindowHours = 1 | 12 | 24 | 72 | null;
 
 export const CANCEL_WINDOW_OPTIONS: { hours: CancelWindowHours; label: string }[] = [
