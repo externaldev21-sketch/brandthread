@@ -29,6 +29,9 @@ name or email prefix, not consent to publish that identity.
 **How to apply:** Preserve private names where legitimately needed for the
 account owner's own experience, authorized administration or shipping/contact
 details; do not reuse those fields as a public profile identity.
+This privacy boundary also covers search matching and ranking, not just returned
+labels: knowing a private name must not reveal which public account owns it.
+Authorized admin lookup remains a separate, explicitly gated exception.
 
 Agent welcome messages are an explicit exception to the own-account allowance:
 their name and initials must both come from the same public profile identity.

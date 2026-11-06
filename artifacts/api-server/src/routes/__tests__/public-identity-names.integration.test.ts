@@ -199,18 +199,17 @@ describe.each([
     {
       label: "social account search",
       path: () => `/api/social/search?q=${PRIVATE}`, as: viewer,
-      check: (body: any) => {
-        expect(body.map((row: any) => row.userId).sort()).toEqual([seller, creator].sort());
-        expect(body.find((row: any) => row.userId === creator).name).toBe(handles ? `@${creatorHandle}` : "Unknown");
-      },
+      check: (body: any) => expect(body).toEqual([]),
     },
     {
       label: "signed-out unified people search",
       path: () => `/api/public/search/all?q=${PRIVATE}&type=people`,
-      check: (body: any) => {
-        expect(body.sections.people.items).toHaveLength(1);
-        expect(body.sections.people.items[0]).toMatchObject({ userId: creator, name: handles ? `@${creatorHandle}` : "Member" });
-      },
+      check: (body: any) => expect(body.sections.people.items).toEqual([]),
+    },
+    {
+      label: "signed-in unified people search",
+      path: () => `/api/public/search/all?q=${PRIVATE}&type=people`, as: viewer,
+      check: (body: any) => expect(body.sections.people.items).toEqual([]),
     },
     {
       label: "feed's hidden-post author",
@@ -233,6 +232,24 @@ describe.each([
       expect(response.text).not.toContain(PRIVATE);
     }
     check(response.json);
+  });
+
+  it.runIf(handles)("still discovers accounts by public handle, never returning private names", async () => {
+    for (const [userId, handle] of [[seller, sellerHandle], [creator, creatorHandle]]) {
+      const response = await request(`/api/social/search?q=${handle}`, viewer);
+      expect(response.json.find((row: any) => row.userId === userId)).toMatchObject({ name: `@${handle}` });
+      expect(response.text).not.toContain(PRIVATE);
+    }
+    // People excludes seller-only accounts; brands remains a separate section.
+    for (const as of [undefined, viewer]) {
+      const response = await request(`/api/public/search/all?q=${creatorHandle}&type=people`, as);
+      expect(response.json.sections.people.items).toHaveLength(1);
+      expect(response.json.sections.people.items[0]).toMatchObject({ userId: creator, name: `@${creatorHandle}` });
+      expect(response.text).not.toContain(PRIVATE);
+      const brandResponse = await request(`/api/public/search/all?q=${sellerHandle}&type=brands`, as);
+      expect(brandResponse.json.sections.brands.items.map((row: any) => row.sellerId)).toEqual([seller]);
+      expect(brandResponse.text).not.toContain(PRIVATE);
+    }
   });
 
   it("keeps the private name out of giveaway HTML and social metadata", async () => {
@@ -260,5 +277,10 @@ describe.each([
     expect(response.json).toMatchObject({ clerkId: creator, name: PRIVATE });
     expect((await fetch(`${base}/api/admin/users/${creator}`, { headers: { "x-test-user": viewer } })).status).toBe(403);
     expect((await fetch(`${base}/api/admin/users/${creator}`)).status).toBe(401);
+    const searchPath = `/api/admin/users?q=${PRIVATE}`;
+    const search = await request(searchPath, admin);
+    expect(search.json.items.map((row: any) => row.clerkId).sort()).toEqual([seller, creator].sort());
+    expect((await fetch(`${base}${searchPath}`, { headers: { "x-test-user": viewer } })).status).toBe(403);
+    expect((await fetch(`${base}${searchPath}`)).status).toBe(401);
   });
 });

@@ -199,10 +199,11 @@ async function searchBrands(tx: Tx, o: { term: string; pattern: string; viewerId
 
 async function searchPeople(tx: Tx, o: { term: string; pattern: string; viewerId: string | null; limit: number; offset: number }) {
   const nameCol = sql`COALESCE(NULLIF(${users.displayName}, ''), '@' || NULLIF(${users.username}, ''), '')`;
-  const tier = sql<number>`LEAST(${matchTierSql(users.displayName, o.term)}, ${matchTierSql(users.name, o.term)}, ${matchTierSql(users.username, o.term)})`;
+  // Matching and ranking must use public identity only, not the private account name.
+  const tier = sql<number>`LEAST(${matchTierSql(users.displayName, o.term)}, ${matchTierSql(users.username, o.term)})`;
   const sim = sql<number>`similarity(${nameCol}, ${o.term})`;
   const rows = await tx.select({
-    clerkId: users.clerkId, name: users.name, displayName: users.displayName, username: users.username,
+    clerkId: users.clerkId, displayName: users.displayName, username: users.username,
     bio: users.bio, accountType: users.accountType, verified: users.verified,
     profileImageUrl: users.profileImageUrl, avatarUrl: users.avatarUrl,
     followerCount: followerCountSql, tier, sim,
@@ -210,7 +211,7 @@ async function searchPeople(tx: Tx, o: { term: string; pattern: string; viewerId
     inArray(users.accountType, ["buyer", "both"]), accountIsListed,
     o.viewerId ? ne(users.clerkId, o.viewerId) : undefined,
     notBlockedWith(o.viewerId, users.clerkId),
-    or(textMatch(users.displayName, o.term, o.pattern), textMatch(users.name, o.term, o.pattern), textMatch(users.username, o.term, o.pattern)),
+    or(textMatch(users.displayName, o.term, o.pattern), textMatch(users.username, o.term, o.pattern)),
   )).orderBy(asc(tier), desc(users.verified), desc(followerCountSql), desc(sim), asc(users.clerkId))
     .limit(o.limit + 1).offset(o.offset);
 

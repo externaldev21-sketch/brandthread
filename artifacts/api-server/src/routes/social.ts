@@ -1344,8 +1344,8 @@ router.get("/search", async (req, res) => {
         notBlockedWith(myId, users.clerkId),
         // Privacy screen: "Appear in search" off hides the account from people search.
         userIsSearchable(),
+        // A private account name must not be usable to discover its public profile.
         or(
-          fuzzyMatch(users.name,        term, pattern),
           fuzzyMatch(users.displayName, term, pattern),
           fuzzyMatch(users.username,    term, pattern),
           fuzzyMatch(users.brandName,   term, pattern),
