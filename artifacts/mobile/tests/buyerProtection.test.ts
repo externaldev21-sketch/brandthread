@@ -17,9 +17,12 @@ describe('checkout information', () => {
   it('adds the held-funds/refund disclosure only for preorders and drops', () => {
     const regular = buyerProtectionLines();
     const preorder = buyerProtectionLines({ preorder: true });
-    expect(preorder).toEqual([...regular, "Your payment is held until the seller ships. If the drop is cancelled or doesn't ship by its deadline, you're refunded automatically."]);
-    expect(regular.join(' ')).not.toContain('Your payment is held until the seller ships');
+    expect(preorder).toEqual([...regular, "Your payment is held until 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment. If the drop is cancelled or doesn't ship by its deadline, you're refunded automatically."]);
+    expect(regular.join(' ')).not.toContain('Your payment is held');
     expect(buyerProtectionLines({ preorder: false })).toEqual(regular);
+  });
+  it.each([false, true])('never promises payout on shipment (preorder=%s)', preorder => {
+    expect(buyerProtectionLines({ preorder }).join(' ')).not.toMatch(/held until (?:the seller ships|ship(?:ping|ment))|released (?:on|upon) (?:shipping|tracking)/i);
   });
   it.each([false, true])('explains the moving-parcel exception before purchase (preorder=%s)', preorder => {
     const copy = buyerProtectionLines({ preorder }).join(' ');

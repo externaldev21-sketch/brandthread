@@ -168,6 +168,49 @@ describe('legal documents from markdown', () => {
     expect(refunds).toMatch(/refunded in full automatically/);
   });
 
+  it.each(['terms', 'seller-agreement', 'refund-policy'] as const)(
+    'keeps every held-payout disclosure delivery-based in %s',
+    id => {
+      const sections = LEGAL_DOCUMENTS[id].sections.filter(s =>
+        (s.bullets ?? []).some(bullet => /held.*(?:payouts|delivery)|earnings.*released/i.test(bullet)),
+      );
+      if (id !== 'refund-policy') expect(sections.map(s => s.title)).toContain('The short version');
+      expect(sections.length).toBeGreaterThanOrEqual(2);
+      for (const section of sections) {
+        const copy = (section.bullets ?? []).join('\n');
+        expect(copy, `${id}: ${section.title}`).toContain('3 days after carrier-confirmed or buyer-confirmed delivery');
+        expect(copy, `${id}: ${section.title}`).toContain('as long as there is no open return or chargeback');
+        expect(copy, `${id}: ${section.title}`).not.toMatch(/held until (?:the seller ships|ship(?:ping|ment))|released (?:on|upon) (?:shipping|tracking)/i);
+      }
+      expect(LEGAL_MARKDOWN[id]).toContain('Adding tracking alone does not release payment');
+    },
+  );
+
+  it('keeps support knowledge aligned with delivery-based held payouts', () => {
+    const support = readFileSync(resolve(__dirname, '../../api-server/src/routes/support-chat.ts'), 'utf8');
+    expect(support).toContain('payments for regular orders, preorders and drops are held until 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback.');
+    expect(support).toContain('Adding tracking or marking an order shipped does not release its payment.');
+    expect(support).not.toMatch(/funds (?:are )?released (?:when|once|on|upon) (?:an order ships|shipping|shipment|tracking)/i);
+  });
+
+  it.each(['When does my payment get charged?', 'How does secure checkout work?'])(
+    'keeps the popular Help FAQ delivery-based: %s',
+    question => {
+      const faq = read('app/help.tsx').split('\n').find(line => line.includes(`q: '${question}'`));
+      expect(faq).toBeDefined();
+      expect(faq).toContain('3 days after carrier-confirmed or buyer-confirmed delivery');
+      expect(faq).toContain('as long as there is no open return or chargeback');
+      expect(faq).toContain('Adding tracking alone does not release payment');
+      expect(faq).not.toMatch(/held until (?:the seller ships|ship(?:ping|ment))|hold your payment until your order ships/i);
+      if (question === 'When does my payment get charged?') {
+        expect(faq).toContain('your card is charged at checkout');
+        expect(faq).toContain('your card is charged immediately');
+      } else {
+        expect(faq).toContain("If the drop is cancelled or doesn't ship by its deadline, you're refunded automatically.");
+      }
+    },
+  );
+
   it('registers the new screens like the sibling legal screens', () => {
     expect(read('app/seller-agreement.tsx')).toContain('<LegalDocument docId="seller-agreement" />');
     expect(read('app/refund-policy.tsx')).toContain('<LegalDocument docId="refund-policy" />');

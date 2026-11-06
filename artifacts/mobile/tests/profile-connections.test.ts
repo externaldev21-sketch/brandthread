@@ -18,7 +18,7 @@ describe('buyer protection shown wherever a buyer commits money', () => {
     const [line] = buyerProtectionLines();
     expect(line).toBe('You pay through Brandthread, and your card details go to Stripe, never the seller.');
     const preorderLines = buyerProtectionLines({ preorder: true });
-    expect(preorderLines).toHaveLength(4);
+    expect(preorderLines).toHaveLength(buyerProtectionLines().length + 1);
     for (const text of preorderLines) expect(text).not.toContain('[');
     expect(BUYER_PROTECTION_TITLE).toBe('Secure checkout');
     const note = read('components/BuyerProtectionNote.tsx');
