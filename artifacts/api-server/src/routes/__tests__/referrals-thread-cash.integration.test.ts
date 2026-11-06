@@ -250,4 +250,21 @@ describe("referral program: give $5 / get $5 Thread Cash", () => {
     expect(await balance(friendC)).toBe(500); // Purchase must not grant it twice.
     expect(await balance(inviterId)).toBe(1000);
   });
+
+  it.each([
+    { publicName: "", username: `friend_${suffix}` },
+    { publicName: null, username: `friend_${suffix}` },
+    { publicName: "", username: null },
+    { publicName: null, username: null },
+  ])("keeps referral names public with $publicName names and $username handle", async ({ publicName, username }) => {
+    const privateName = `PrivateReferralAccountIdentity${suffix}`;
+    await db.update(users).set({ name: privateName, displayName: publicName, brandName: publicName, username })
+      .where(eq(users.clerkId, friendC));
+    const stats = await call("GET", "/stats", inviterId);
+    expect(stats.status).toBe(200);
+    expect(stats.body.referrals.find((r: any) => r.inviteeId === friendC)).toMatchObject({
+      inviteeId: friendC, name: username ? `@${username}` : null,
+    });
+    expect(JSON.stringify(stats.body)).not.toContain(privateName);
+  });
 });
