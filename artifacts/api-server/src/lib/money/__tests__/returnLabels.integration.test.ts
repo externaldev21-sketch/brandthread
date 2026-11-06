@@ -10,7 +10,8 @@ vi.mock("../../stripe", async (importOriginal) => {
   const { fake, TEST_WEBHOOK_SECRET } = await import("./fakeStripe");
   return { ...actual, stripe: fake.stripe, requireStripe: () => fake.stripe, STRIPE_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET };
 });
-vi.mock("../../push", () => ({
+vi.mock("../../push", async (original) => ({
+  ...(await original<typeof import("../../push")>()),
   normalizePushEventCategory: () => "orders",
   sendPushToUser: async () => {},
   stableNotificationId: (...parts: string[]) => parts.join(":"),
@@ -85,7 +86,7 @@ function carrierSaysYes() {
 }
 
 describe("prepaid return labels", () => {
-  it("buys the cheapest label, approves the return, and refunds on the first scan only once", async () => {
+  it("records the first scan but refunds only on delivery to the seller, once", async () => {
     const { seller, buyer, order, returnId } = await seedReturn();
     carrierSaysYes();
 
@@ -115,11 +116,18 @@ describe("prepaid return labels", () => {
     expect(await handleReturnLabelTracking(label.id, "accepted")).toEqual({ refunded: false });
     expect(fake.state.refunds).toHaveLength(0);
 
-    expect(await handleReturnLabelTracking(label.id, "in_transit")).toEqual({ refunded: true });
+    expect(await handleReturnLabelTracking(label.id, "in_transit")).toEqual({ refunded: false });
+    const [scanned] = await db.select().from(returns).where(eq(returns.id, returnId));
+    expect(scanned.firstScanAt).not.toBeNull();
+    expect(scanned.status).toBe("approved");
+    expect(fake.state.refunds).toHaveLength(0);
+    expect(await handleReturnLabelTracking(label.id, "out_for_delivery")).toEqual({ refunded: false });
+    expect(await handleReturnLabelTracking(label.id, "delivered")).toEqual({ refunded: true });
     const [after] = await db.select().from(returns).where(eq(returns.id, returnId));
     expect(after.status).toBe("refunded");
     expect((await db.select().from(orders).where(eq(orders.id, order.id)))[0].status).toBe("refunded");
     expect(after.refundAmountCents).toBeGreaterThan(0);
+    expect(after.firstScanAt).toEqual(scanned.firstScanAt);
     expect(fake.state.refunds).toHaveLength(1);
 
     // Later scans never refund again.
@@ -128,7 +136,7 @@ describe("prepaid return labels", () => {
     await expectLedgerBalanced();
   });
 
-  it("refunds the partial amount the seller chose when the label is first scanned", async () => {
+  it("refunds the partial amount the seller chose when the return is delivered", async () => {
     const { seller, returnId, order } = await seedReturn();
     carrierSaysYes();
     const bought = await call(app.base, "POST", `/api/return-labels/${returnId}`, seller, { returnAddress: address, parcel, refundAmountCents: 2_000 });
@@ -137,7 +145,8 @@ describe("prepaid return labels", () => {
     expect(approved).toMatchObject({ status: "approved", refundOnScan: true, refundAmountCents: 2_000 });
 
     const [label] = await db.select().from(shippingLabels).where(eq(shippingLabels.returnId, returnId));
-    expect(await handleReturnLabelTracking(label.id, "in_transit")).toEqual({ refunded: true });
+    expect(await handleReturnLabelTracking(label.id, "in_transit")).toEqual({ refunded: false });
+    expect(await handleReturnLabelTracking(label.id, "delivered")).toEqual({ refunded: true });
     const [after] = await db.select().from(returns).where(eq(returns.id, returnId));
     expect(after).toMatchObject({ status: "refunded", refundAmountCents: 2_000 });
     expect((await db.select().from(orders).where(eq(orders.id, order.id)))[0].status).toBe("delivered");

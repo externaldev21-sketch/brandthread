@@ -33,6 +33,7 @@ import { publishNotification } from "./notifications-feed";
 import { resolveToClerkId } from "./public";
 import { evaluateContent, matchesMutedWords } from "../lib/contentModerator";
 import { publicPostCondition, publicProfileLikes, visibleCommentCounts, officialPostVisibleTo } from "../lib/postVisibility";
+import { teenVisibleTo } from "../lib/teenPrivacy";
 import {
   authorInGoodStanding,
   blockRelation,
@@ -1343,7 +1344,7 @@ router.get("/search", async (req, res) => {
         isNull(users.deletedAt), isNull(users.deletionRequestedAt),
         notBlockedWith(myId, users.clerkId),
         // Privacy screen: "Appear in search" off hides the account from people search.
-        userIsSearchable(),
+        userIsSearchable(), teenVisibleTo(myId),
         // A private account name must not be usable to discover its public profile.
         or(
           fuzzyMatch(users.displayName, term, pattern),
@@ -1433,7 +1434,7 @@ router.get("/suggested", async (req, res) => {
       isNull(users.suspendedAt),
       isNull(users.deletedAt), isNull(users.deletionRequestedAt),
       ne(users.clerkId, myId),
-      userIsSearchable(),
+      userIsSearchable(), teenVisibleTo(myId),
       excludeFromFresh.length > 0 ? notInArray(users.clerkId, excludeFromFresh) : undefined,
     ))
     .orderBy(desc(users.createdAt))
@@ -1446,7 +1447,7 @@ router.get("/suggested", async (req, res) => {
   // account-standing filter the fresh fill applies must be repeated here.
   const userRows = await db.select().from(users).where(and(
     inArray(users.clerkId, candidateIds),
-    userIsSearchable(),
+    userIsSearchable(), teenVisibleTo(myId),
     isNull(users.suspendedAt),
     isNull(users.deletedAt), isNull(users.deletionRequestedAt),
   ));

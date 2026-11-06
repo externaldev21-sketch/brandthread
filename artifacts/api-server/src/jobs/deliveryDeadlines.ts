@@ -3,6 +3,7 @@ import { runAutoRefundSweep, runDeadlineWarnings } from "../lib/delivery/autoRef
 import { pollShippedOrders, syncOrderTracking } from "../lib/delivery/trackingSync";
 import { scheduleJob } from "./runner";
 import { drainDeliveryNotificationIntents } from "../lib/delivery/notificationOutbox";
+import { runReceiptChecks } from "../lib/delivery/receiptCheck";
 
 const INTERVAL_MS = 10 * 60 * 1000;
 let running = false;
@@ -26,6 +27,7 @@ export async function runDeliveryDeadlinesJob(now = new Date()): Promise<void> {
       logger.error({ err, job: "deliveryDeadlines" }, "Delivery notice retry failed"));
     const polled = await pollShippedOrders({ now });
     const refunds = await runAutoRefundSweep({ now, checkCarrier: (orderId) => syncOrderTracking(orderId) });
+    await runReceiptChecks(now);
     const warned = await runDeadlineWarnings(now);
     if (polled || refunds.refunded || refunds.partial || refunds.failed || warned) {
       logger.info({ job: "deliveryDeadlines", polled, ...refunds, warned }, "Delivery deadlines job made progress");

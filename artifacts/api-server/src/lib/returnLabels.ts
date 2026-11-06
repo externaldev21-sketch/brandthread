@@ -5,7 +5,7 @@
  * carrier rate from the buyer's address to the seller's return address,
  * bought on the seller's account (same ledger entries as an outbound label —
  * `recordLabelPurchased` / `recoverLabelCost`). The refund then waits for the
- * carrier's first scan of that label (Shippo tracking webhook), instead of
+ * carrier's delivery scan at the seller (Shippo tracking webhook), instead of
  * being issued at approval.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -204,7 +204,7 @@ export async function refundReturn(returnId: string): Promise<"refunded" | "skip
 
 /**
  * Called by the Shippo tracking webhook for a return label. Records the
- * parcel's progress and refunds on the first carrier scan.
+ * parcel's progress and refunds only on delivery to the seller.
  */
 export async function handleReturnLabelTracking(labelId: string, status: string): Promise<{ refunded: boolean }> {
   const [label] = await db.select({ returnId: shippingLabels.returnId }).from(shippingLabels)
@@ -217,14 +217,23 @@ export async function handleReturnLabelTracking(labelId: string, status: string)
     ...(scanned ? { firstScanAt: sql`coalesce(${returns.firstScanAt}, now())` } : {}),
     updatedAt: new Date(),
   }).where(eq(returns.id, label.returnId)).returning();
-  if (!ret || !scanned || !ret.refundOnScan || ret.status !== "approved") return { refunded: false };
+  if (!ret || status !== "delivered" || !ret.refundOnScan || ret.status !== "approved") return { refunded: false };
   const outcome = await refundReturn(ret.id);
   if (outcome === "refunded") {
     await publishNotification({
       userId: ret.buyerId, category: "returns", type: "return_refunded", title: "Refund issued",
-      body: "Your return was scanned by the carrier and your refund is on its way.",
+      body: "Your return was delivered to the seller and your refund is on its way.",
       targetId: ret.id, targetType: "return", cta: "View return",
     }).catch(() => { /* non-critical */ });
   }
   return { refunded: outcome === "refunded" };
+}
+
+/** The delivered scan may be the last webhook; retry a failed refund via the money sweep. */
+export async function sweepDeliveredReturnRefunds(): Promise<void> {
+  const labels = await db.select({ id: shippingLabels.id }).from(shippingLabels)
+    .innerJoin(returns, eq(returns.id, shippingLabels.returnId))
+    .where(and(eq(shippingLabels.direction, "return"), eq(returns.status, "approved"),
+      eq(returns.refundOnScan, true), eq(returns.returnTrackingStatus, "delivered"))).limit(100);
+  for (const label of labels) await handleReturnLabelTracking(label.id, "delivered");
 }

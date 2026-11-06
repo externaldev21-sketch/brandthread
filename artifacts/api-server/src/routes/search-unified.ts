@@ -32,6 +32,7 @@ import { parseSearchFilters, type ParsedSearchFilters } from "../lib/searchFilte
 import { notBlockedWith, optionalViewerId } from "../lib/safety";
 import { publicPostCondition } from "../lib/postVisibility";
 import { userIsSearchable } from "../lib/privacySettings";
+import { teenVisibleTo } from "../lib/teenPrivacy";
 import { CATEGORY_DEFS } from "../lib/categoryTaxonomy";
 import { avatarColor } from "../lib/activityEvents";
 import {
@@ -184,7 +185,7 @@ async function searchBrands(tx: Tx, o: { term: string; pattern: string; viewerId
     productCount: sql<number>`(SELECT COUNT(*)::int FROM products bp WHERE bp.owner_id = "users"."clerk_id" AND bp.status = 'active' AND bp.deleted_at IS NULL)`,
     tier, sim,
   }).from(users).where(and(
-    inArray(users.accountType, ["seller", "both"]), accountIsListed,
+    inArray(users.accountType, ["seller", "both"]), accountIsListed, teenVisibleTo(o.viewerId),
     notBlockedWith(o.viewerId, users.clerkId),
     or(textMatch(users.brandName, o.term, o.pattern), textMatch(users.displayName, o.term, o.pattern), textMatch(users.username, o.term, o.pattern)),
   )).orderBy(asc(tier), desc(users.verified), desc(followerCountSql), desc(sim), asc(users.clerkId))
@@ -213,7 +214,7 @@ async function searchPeople(tx: Tx, o: { term: string; pattern: string; viewerId
     profileImageUrl: users.profileImageUrl, avatarUrl: users.avatarUrl,
     followerCount: followerCountSql, tier, sim,
   }).from(users).where(and(
-    inArray(users.accountType, ["buyer", "both"]), accountIsListed,
+    inArray(users.accountType, ["buyer", "both"]), accountIsListed, teenVisibleTo(o.viewerId),
     o.viewerId ? ne(users.clerkId, o.viewerId) : undefined,
     notBlockedWith(o.viewerId, users.clerkId),
     or(textMatch(users.displayName, o.term, o.pattern), textMatch(users.username, o.term, o.pattern)),

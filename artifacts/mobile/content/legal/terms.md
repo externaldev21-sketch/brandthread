@@ -7,7 +7,7 @@ Version: 2026-10-31
 - These Terms are an agreement between you and Brandthread, Inc. Using Brandthread means you agree to them, the Community Guidelines and the Privacy Policy.
 - You need to be 13 or older to use Brandthread, and 18 or older to sell, get payouts or work with manufacturers.
 - Sellers, not Brandthread, sell the products in their stores. Seller policies and your legal rights apply. A not-received claim for a parcel still in transit or out for delivery allows one five-day extension of its original item deadline; see “Delivery deadlines and carrier delays” below.
-- With held payouts, money for regular orders, preorders and drops is held until 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment. If a drop is cancelled, fails to reach production, or the seller can’t ship your order, you get a full refund to your original payment method.
+- With held payouts, money for regular orders, preorders and drops is held until 3 days after carrier-confirmed or buyer-confirmed delivery, or after the no-response timeout described below, as long as there is no open return or chargeback. Adding tracking alone does not release payment. If a drop is cancelled, fails to reach production, or the seller can’t ship your order, you get a full refund to your original payment method.
 - Sellers pay a 5% platform fee on item prices after discounts plus shipping, never tax. Stripe's standard processing fee (2.9% + 30¢ for US cards) is also deducted from the seller's payout.
 - You own what you post and give Brandthread a license to show it. Break the Community Guidelines and we can remove content or suspend or close your account.
 - You can delete your account in Settings and activity → Delete account (buyers) or Settings → Delete account or store (sellers). Questions: legal@brandthread.app.
@@ -45,6 +45,8 @@ Sellers — not Brandthread — are the sellers of the products listed in their 
 
 ## Delivery deadlines and carrier delays
 
+If a parcel has carrier scans but no delivery confirmation at its deadline, we ask the buyer whether it arrived. Buyers can confirm receipt or report “Order not received”. If there is no reply within 7 days after the prompt, the seller's normal 3-day payout clock starts. This is a timeout, not carrier or buyer confirmation. Open returns and chargebacks still hold payment.
+
 The [Refund Policy](/refund-policy) forms part of these Terms. Delivery deadlines apply to each item, so items shipped separately or sold as preorders can have different deadlines.
 
 - Regular items have a delivery deadline of 15 days from payment. Preorders normally have 15 days after the seller’s promised ship date, capped at 180 days from payment, or 60 days from payment if no ship date was recorded. These are original item deadlines, subject to the carrier-delay exception below.
@@ -61,7 +63,7 @@ This is a specific non-delivery refund process, not a guarantee of every purchas
 Some products are sold as preorders or limited drops before they are made or shipped. When you buy one, you’ll see an estimated ship date before you pay.
 
 - Buyer payments for a drop are held by Brandthread (through Stripe) in that drop’s wallet rather than paid straight to the seller.
-- With held payouts, earnings for regular orders, preorders and drops are released one order at a time, 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment. Platform fees, processing fees and other applicable deductions are taken from the seller's payout.
+- With held payouts, earnings for regular orders, preorders and drops are released one order at a time, 3 days after carrier-confirmed or buyer-confirmed delivery, or after the no-response timeout described above, as long as there is no open return or chargeback. Adding tracking alone does not release payment. Platform fees, processing fees and other applicable deductions are taken from the seller's payout.
 - A seller may use held funds only through Brandthread’s approved flows — for example, paying a Brandthread manufacturer for production — and those payments are recorded on the drop’s ledger.
 - If a drop is cancelled, fails to reach production, or a seller can’t ship your order, you’ll receive a full refund to your original payment method.
 [LAWYER REVIEW] Set the maximum delay after the estimated ship date before an automatic refund is offered, and confirm regional preorder rules such as the FTC Mail Order Rule.

@@ -7,7 +7,7 @@ Version: 2026-10-31
 - This applies when you open a store, list products, run a drop or take payouts. You need to be 18 or older and finish Stripe Connect onboarding to get paid.
 - Brandthread’s fee is 5% of item prices after discounts plus shipping, excluding sales tax. You also pay Stripe processing fees: 2.9% + 30¢ for a US card.
 - When an order is refunded, we return our fee on the refunded part. Stripe doesn’t return its processing fee.
-- Payments for all orders, including in-stock items, preorders and drops, are held until delivery. Your earnings are released 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. If a drop is cancelled or misses its fulfillment deadline, unshipped orders are refunded to buyers automatically.
+- Payments for all orders, including in-stock items, preorders and drops, are held until delivery or the no-response timeout described below. Your earnings are released 3 days after carrier-confirmed or buyer-confirmed delivery, or after that timeout, as long as there is no open return or chargeback. If a drop is cancelled or misses its fulfillment deadline, unshipped orders are refunded to buyers automatically.
 - You’re the seller of record. Accurate listings, shipping, customer service, your store’s return policy and taxes on your sales are on you. A not-received claim for a parcel still in transit or out for delivery allows one five-day extension of its original item deadline; see below.
 - No counterfeits, stolen designs, weapons, drugs, adult products, or payments taken off Brandthread.
 - You keep ownership of your designs, photos and listings. Questions: support@brandthread.app.
@@ -15,6 +15,8 @@ Version: 2026-10-31
 This summary isn’t the agreement. The full text below is.
 
 ## Agreement
+
+For a parcel with carrier scans but no delivery confirmation at its deadline, we ask the buyer whether it arrived. If the buyer does not reply within 7 days after that prompt, your normal 3-day payout clock starts. This is recorded as a timeout, not carrier or buyer confirmation. A missing-order report uses the existing not-received process; open returns and chargebacks still hold payouts.
 
 This Seller Agreement applies to you when you open a store, list products, run a drop or accept payouts on Brandthread. It supplements our [Terms of Service](/terms), [Community Guidelines](/community-guidelines) and [Refund Policy](/refund-policy). If these documents conflict on a selling matter, this Seller Agreement applies. By opening a store or continuing to sell, you agree to it.
 [LAWYER REVIEW] Confirm order of precedence between this agreement and the Terms, and the legal entity and address of the contracting party.
@@ -38,7 +40,7 @@ This Seller Agreement applies to you when you open a store, list products, run a
 ## Payouts and held funds
 
 - Payouts are made through Stripe Connect to your connected bank account. Stripe may require more information, and may delay, hold or reverse payouts under its terms.
-- With held payouts, payments for all orders, including in-stock items, preorders and drops, are held until delivery. Your earnings transfer to your Stripe account 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment.
+- With held payouts, payments for all orders, including in-stock items, preorders and drops, are held until delivery or the no-response timeout described above. Your earnings transfer to your Stripe account 3 days after carrier-confirmed or buyer-confirmed delivery, or after that timeout, as long as there is no open return or chargeback. Adding tracking alone does not release payment.
 - You may use held preorder and drop funds only through Brandthread’s approved flows, such as paying a Brandthread manufacturer for production.
 - If a drop is cancelled or isn’t fulfilled by its fulfillment deadline, every unshipped order is refunded to the buyer automatically from the held funds. The deadline can be no more than 180 days away.
 - You authorize Brandthread and Stripe to deduct refunds, chargebacks, disputes, platform fees and any other amounts you owe from your balance or future payouts. If held funds have already been spent and a refund is owed, the shortfall shows on the drop and is owed by you.

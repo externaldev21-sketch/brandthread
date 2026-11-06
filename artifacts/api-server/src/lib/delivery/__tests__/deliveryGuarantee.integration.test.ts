@@ -33,6 +33,7 @@ vi.mock("../../brandthreadEmail", async (importOriginal) => ({
   sendOrderConfirmationEmail: async () => true,
   sendOrderShippingEmail: async () => true,
   sendReturnStatusEmail: async () => true,
+  sendReceiptCheckEmail: vi.fn(async () => true),
 }));
 vi.mock("../../../middlewares/requireAuth", () => ({
   requireAuth: (req: any, _res: unknown, next: () => void) => {
@@ -64,6 +65,11 @@ import { recordDelivery, shipItems } from "../deliveryState";
 import { loadBuyerDelivery } from "../buyerView";
 import buyerRouter from "../../../routes/buyer";
 import ordersRouter from "../../../routes/orders";
+import returnsRouter from "../../../routes/returns";
+import { runReceiptChecks } from "../receiptCheck";
+import { payoutMayRelease } from "../payoutGate";
+import { sendReceiptCheckEmail } from "../../brandthreadEmail";
+import { drainDeliveryNotificationIntents } from "../notificationOutbox";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -78,6 +84,7 @@ beforeAll(async () => {
   app = await startApp((server) => {
     server.use("/api/buyer", buyerRouter);
     server.use("/api/orders", ordersRouter);
+    server.use("/api/returns", returnsRouter);
     server.use((err: any, _req: any, res: any, _next: any) => {
       res.status(500).json({ error: String(err?.stack ?? err) });
     });
@@ -149,6 +156,118 @@ async function sweep(when: Date, extra: Parameters<typeof runAutoRefundSweep>[0]
 async function feed(userId: string, type: string) {
   return db.select().from(notificationsFeed).where(and(eq(notificationsFeed.userId, userId), eq(notificationsFeed.type, type)));
 }
+
+describe("scanned parcels without a delivered scan", () => {
+  async function moving() {
+    const placed = await place();
+    const tracking = await ship(placed.order.id);
+    await applyShippoTrack(placed.order.id, tracking, {
+      tracking_number: tracking,
+      tracking_status: { status: "TRANSIT", status_date: at(1).toISOString() },
+      tracking_history: [],
+    });
+    return placed;
+  }
+
+  it("asks once, then starts the clock after seven days without inventing delivery", async () => {
+    const { order, buyer } = await moving();
+    const email = vi.mocked(sendReceiptCheckEmail);
+    const before = email.mock.calls.length;
+    await runReceiptChecks(at(14));
+    expect(await feed(buyer, "receipt_check")).toHaveLength(0);
+    await runReceiptChecks(at(16));
+    await runReceiptChecks(at(17));
+    expect(await feed(buyer, "receipt_check")).toHaveLength(1);
+    expect(email.mock.calls.length - before).toBe(1);
+    await runReceiptChecks(at(22));
+    expect((await reloadOrder(order.id)).payoutTimeoutAt).toBeNull();
+    // Catch-up uses the original response deadline, not today's sweep time.
+    await runReceiptChecks(at(24));
+    const timed = await reloadOrder(order.id);
+    expect(timed).toMatchObject({ status: "shipped", deliveredAt: null, deliveryConfirmedBy: null });
+    expect(timed.payoutTimeoutAt).toEqual(at(23));
+    expect(timed.payoutReleaseAt).toEqual(at(26));
+    expect(await payoutMayRelease(db, timed, at(25))).toBe(false);
+    expect(await payoutMayRelease(db, timed, at(26))).toBe(true);
+    expect((await loadBuyerDelivery(order.id, timed)).deliveryConfirmedBy).not.toBe("carrier");
+    vi.setSystemTime(at(26));
+    await sweepTransferOrders({ now: at(26) });
+    expect((await reloadOrder(order.id)).fundsState).toBe("released");
+  });
+
+  it("buyer confirmation uses the existing receipt flow instead of timing out", async () => {
+    const { order, buyer } = await moving();
+    await runReceiptChecks(at(16));
+    vi.setSystemTime(at(17));
+    const yes = await call(app.base, "POST", `/api/buyer/orders/${order.id}/confirm-receipt`, buyer);
+    expect(yes.status).toBe(200);
+    await runReceiptChecks(at(24));
+    expect(await reloadOrder(order.id)).toMatchObject({ deliveryConfirmedBy: "buyer", payoutTimeoutAt: null });
+  });
+
+  it("a missing report is accepted before delivery and stops the timeout", async () => {
+    const { order, buyer } = await moving();
+    await runReceiptChecks(at(16));
+    vi.setSystemTime(at(17));
+    const missing = await call(app.base, "POST", "/api/returns", buyer, {
+      orderId: order.id, reason: "Order not received", description: "The package is still missing",
+    });
+    expect(missing.status).toBe(201);
+    await runReceiptChecks(at(24));
+    expect((await reloadOrder(order.id)).payoutTimeoutAt).toBeNull();
+    const refunds = await sweep(at(24));
+    expect(refunds.refunded).toBe(1);
+  });
+
+  it("does not treat a denied missing-parcel report as no buyer reply", async () => {
+    const { order, buyer } = await moving();
+    await runReceiptChecks(at(16));
+    vi.setSystemTime(at(17));
+    const reported = await call(app.base, "POST", "/api/returns", buyer, {
+      orderId: order.id, reason: "Order not received", description: "The package has not arrived",
+    });
+    expect(reported.status).toBe(201);
+    await db.update(returns).set({ status: "denied" }).where(eq(returns.orderId, order.id));
+    await runReceiptChecks(at(24));
+    expect((await reloadOrder(order.id)).payoutTimeoutAt).toBeNull();
+  });
+
+  it("does not retry a stale receipt email after the buyer reports missing", async () => {
+    const { order, buyer } = await moving();
+    const email = vi.mocked(sendReceiptCheckEmail);
+    email.mockResolvedValueOnce(false);
+    await runReceiptChecks(at(16));
+    const calls = email.mock.calls.length;
+    vi.setSystemTime(at(17));
+    const reported = await call(app.base, "POST", "/api/returns", buyer, {
+      orderId: order.id, reason: "Order not received", description: "This never arrived",
+    });
+    expect(reported.status).toBe(201);
+    await drainDeliveryNotificationIntents({ now: at(17) });
+    expect(email.mock.calls.length).toBe(calls);
+  });
+
+  it("open returns and chargebacks still hold a timed-out payout", async () => {
+    const { order, buyer, seller } = await moving();
+    await runReceiptChecks(at(16));
+    await runReceiptChecks(at(23));
+    const [ret] = await db.insert(returns).values({
+      orderId: order.id, buyerId: buyer, sellerId: seller, reason: "Damaged", status: "pending",
+    }).returning();
+    expect(await payoutMayRelease(db, await reloadOrder(order.id), at(26))).toBe(false);
+    await db.update(returns).set({ status: "denied" }).where(eq(returns.id, ret.id));
+    await db.update(orders).set({ disputePausedAt: at(25) }).where(eq(orders.id, order.id));
+    expect(await payoutMayRelease(db, await reloadOrder(order.id), at(26))).toBe(false);
+  });
+
+  it("never prompts or times out parcels without physical carrier scans", async () => {
+    const { order, buyer } = await place();
+    await ship(order.id);
+    await runReceiptChecks(at(25));
+    expect(await feed(buyer, "receipt_check")).toHaveLength(0);
+    expect((await reloadOrder(order.id)).payoutTimeoutAt).toBeNull();
+  });
+});
 
 describe("deadlines are stamped at purchase", () => {
   it("regular = 15 days, pre-order = promised ship date + 15 days, each item on its own clock", async () => {

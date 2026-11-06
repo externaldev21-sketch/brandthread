@@ -560,6 +560,15 @@ router.post("/", rateLimit("messaging"), validateBody(createConversationBody), a
   }
 
   // ── DM privacy: honour recipient's "who can message me" preference ────────
+  const [recipientAge] = await db.select({ ageBand: users.ageBand }).from(users)
+    .where(eq(users.clerkId, participant.userId)).limit(1);
+  if (recipientAge?.ageBand === "13_17") {
+    const [senderAge] = await db.select({ ageBand: users.ageBand }).from(users)
+      .where(eq(users.clerkId, myUserId)).limit(1);
+    if (senderAge?.ageBand !== "13_17" && !(await isFollowedBy(participant.userId, myUserId))) {
+      return res.status(403).json({ code: "DM_RESTRICTED", error: "This user only accepts messages from adults they follow." });
+    }
+  }
   if (type === "buyer_to_buyer") {
     const [recipientUser] = await db
       .select({ dmPrivacy: users.dmPrivacy })

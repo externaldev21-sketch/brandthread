@@ -73,7 +73,7 @@ export interface ReturnView {
   returnLabelUrl?: string | null;
   returnCarrier?: string | null;
   returnTrackingNumber?: string | null;
-  /** Approved; wait for the first carrier scan before refunding. */
+  /** Approved; wait for carrier-confirmed delivery to the seller before refunding. */
   refundOnScan?: boolean;
 }
 
@@ -215,8 +215,8 @@ export function returnHeadline(view: Pick<ReturnView, 'status' | 'buyerName' | '
   const amount = view.refundAmountCents != null ? money(view.refundAmountCents) : null;
   if (view.status === 'approved' && view.refundOnScan) {
     return viewer === 'buyer'
-      ? { title: 'Return approved', body: 'Send it back with the prepaid label. Your refund is issued as soon as the carrier scans it.' }
-      : { title: 'Approved, refund on first scan', body: `${amount ? `The refund of ${amount}` : 'The refund'} is issued when the carrier first scans ${view.buyerName}’s parcel.` };
+      ? { title: 'Return approved', body: 'Send it back with the prepaid label. Your refund is issued when the carrier confirms delivery to the seller.' }
+      : { title: 'Approved, refund on return delivery', body: `${amount ? `The refund of ${amount}` : 'The refund'} is issued when the carrier confirms ${view.buyerName}’s return was delivered to you.` };
   }
   switch (view.status) {
     case 'pending':

@@ -320,9 +320,10 @@ export async function requestOrderRelease(
       funds_state: string | null; tracking_number: string | null;
       deliver_by: Date | string | null; delivered_at: Date | string | null;
       payout_release_at: Date | string | null; dispute_paused_at: Date | string | null;
+      payout_timeout_at: Date | string | null;
     }>(await tx.execute(sql`
       SELECT id, owner_id, drop_id, charge_model, funds_state, tracking_number,
-             deliver_by, delivered_at, payout_release_at, dispute_paused_at
+             deliver_by, delivered_at, payout_release_at, dispute_paused_at, payout_timeout_at
       FROM orders WHERE id = ${orderId}::uuid FOR UPDATE
     `));
     if (!order) return { status: "not_found" } as const;
@@ -350,6 +351,7 @@ export async function requestOrderRelease(
       deliverBy: order.deliver_by ? new Date(order.deliver_by) : null,
       deliveredAt: order.delivered_at ? new Date(order.delivered_at) : null,
       payoutReleaseAt: order.payout_release_at ? new Date(order.payout_release_at) : null,
+      payoutTimeoutAt: order.payout_timeout_at ? new Date(order.payout_timeout_at) : null,
       disputePausedAt: order.dispute_paused_at ? new Date(order.dispute_paused_at) : null,
     };
     if (payoutHoldApplies(deliveryTiming)) {

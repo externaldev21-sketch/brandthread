@@ -389,7 +389,7 @@ const BUYER_ORDER_TYPES = new Set([
   'order_confirmed', 'order_shipped', 'order_out_for_delivery', 'order_delivered',
   'order_cancelled', 'order_exception', 'order_returned_to_sender',
   // Delivery guarantee (docs/payments/delivery-guarantee.md)
-  'order_preparing', 'order_auto_refunded', 'order_refund_warning',
+  'order_preparing', 'order_auto_refunded', 'order_refund_warning', 'receipt_check',
   // Post-delivery review request (api-server jobs/reviewRequest.ts)
   'review_request',
 ]);
@@ -408,7 +408,7 @@ export function isBuyerOrderNotification(type: string | undefined | null): boole
 
 /** The buyer's order screen; a review request opens its review sheet. */
 export function buyerOrderHref(id: string, type?: string | null): string {
-  return `/buyer-order-detail?id=${encodeURIComponent(id)}${type === 'review_request' ? '&review=1' : ''}`;
+  return `/buyer-order-detail?id=${encodeURIComponent(id)}${type === 'review_request' ? '&review=1' : type === 'receipt_check' ? '&receiptCheck=1' : ''}`;
 }
 // price_drop/back_in_stock/new_product are published under category "stock"
 // (seller alerts) or "social" (buyer alerts) depending on the publisher, but

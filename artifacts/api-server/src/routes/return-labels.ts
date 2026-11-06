@@ -5,7 +5,7 @@
  *      body: { returnAddress: { name, street1, street2?, city, state, zip, country, phone? },
  *              parcel: { length, width, height, weight } }   (inches / pounds)
  *              refundAmountCents?   (partial refund; default = the full refundable amount)
- *      Approves the return and holds the refund until the carrier first scans the label.
+ *      Approves the return and holds the refund until carrier-confirmed delivery to the seller.
  *
  * The buyer reads the label from GET /api/returns/:id (returnLabelUrl, returnTrackingNumber, ...).
  */

@@ -662,7 +662,7 @@ export default function BuyerOrderDetailScreen() {
   const PURPLE_DIM = theme.accentDim;
   const CYAN = theme.secondary;
   const styles = React.useMemo(() => makeStyles(theme), [theme]);
-  const { id, review: reviewParam, focus: focusParam } = useLocalSearchParams<{ id: string; review?: string; focus?: string }>();
+  const { id, review: reviewParam, focus: focusParam, receiptCheck } = useLocalSearchParams<{ id: string; review?: string; focus?: string; receiptCheck?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const api = useApi();
@@ -877,6 +877,16 @@ export default function BuyerOrderDetailScreen() {
   const order = visibleOrderForBuyer(storedOrder, orderOwnerId, userId);
   hasOrderRef.current = !!order;
   const visibleLoading = loading || orderOwnerId !== userId;
+  const receiptOpened = useRef(false);
+  useEffect(() => {
+    if (!order || !receiptCheck || receiptOpened.current) return;
+    receiptOpened.current = true;
+    if (receiptCheck === 'missing') {
+      router.push((`/buyer-refund-request?orderId=${encodeURIComponent(order.id)}&reason=not_received`) as never);
+    } else {
+      setShowReceiptSheet(true);
+    }
+  }, [order, receiptCheck, router]);
 
   // Review-request push/email opens ?review=1: open the review sheet once.
   const autoReviewOpenedRef = useRef(false);
@@ -1576,7 +1586,10 @@ export default function BuyerOrderDetailScreen() {
                 Confirming marks this order as delivered and ends eligibility for automatic late-delivery refunds for this order. Only confirm once it is in your hands.
               </Text>
               <View style={{ flexDirection: 'row', gap: SP.sm }}>
-                <SecondaryButton label="Not yet" onPress={() => setShowReceiptSheet(false)} style={{ flex: 1 }} />
+                <SecondaryButton label={receiptCheck ? 'No, report it missing' : 'Not yet'} onPress={() => {
+                  setShowReceiptSheet(false);
+                  if (receiptCheck && order) router.push((`/buyer-refund-request?orderId=${encodeURIComponent(order.id)}&reason=not_received`) as never);
+                }} style={{ flex: 1 }} />
                 <PrimaryButton
                   label={confirmingReceipt ? 'Confirming…' : 'Yes, I received it'}
                   onPress={handleConfirmReceipt}

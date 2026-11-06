@@ -28,7 +28,7 @@
  *
  * Item 52 added the seller's missing options, Shopify "Refund" style: a
  * refund amount field (partial refunds, "$X available for refund"), "Refund
- * when the carrier scans it" (approve now, refund on the first scan), and
+ * when the carrier delivers it" (approve now, refund on delivery to the seller), and
  * "Send prepaid return label" (POST /api/return-labels/:id, which approves and
  * refunds on scan). `?decline=1` (Decline on the returns list) opens the
  * reason form directly.
@@ -312,7 +312,7 @@ export default function ReturnDetailScreen() {
             <Text style={s.cardTitle}>Your decision</Text>
             <Text style={s.cardBody}>
               {refundOnScan
-                ? `Approving keeps the order open until the carrier scans ${view.buyerName}’s parcel, then refunds ${formatCents(refundCents)}.`
+                ? `Approving keeps the order open until the carrier delivers ${view.buyerName}’s return to you, then refunds ${formatCents(refundCents)}.`
                 : view.status === 'pending'
                   ? `Approving refunds ${formatCents(refundCents)} to ${destination}. Declining keeps the order as it is. Tell the buyer why.`
                   : `The refund of ${formatCents(refundCents)} hasn’t been confirmed yet. Retrying is safe: the buyer is only ever refunded once.`}
@@ -382,7 +382,7 @@ export default function ReturnDetailScreen() {
                       <FormInput label="W (in)" value={labelForm.width} onChange={v => setLabelForm(f => ({ ...f, width: v }))} keyboardType="decimal-pad" style={{ flex: 1 }} />
                       <FormInput label="H (in)" value={labelForm.height} onChange={v => setLabelForm(f => ({ ...f, height: v }))} keyboardType="decimal-pad" style={{ flex: 1 }} />
                     </View>
-                    <Text style={s.cardBody}>{`The cheapest label is charged to your balance. ${view.buyerName} gets it on this return, and the refund of ${formatCents(refundCents)} is issued on the carrier’s first scan.`}</Text>
+                    <Text style={s.cardBody}>{`The cheapest label is charged to your balance. ${view.buyerName} gets it on this return, and the refund of ${formatCents(refundCents)} is issued when the carrier confirms delivery to you.`}</Text>
                     <View style={s.row}>
                       <View style={s.cell}><Button label="Cancel" variant="secondary" fullWidth disabled={buyingLabel} onPress={() => { setShowLabelForm(false); setActionError(null); }} /></View>
                       <View style={s.cell}>
@@ -401,11 +401,11 @@ export default function ReturnDetailScreen() {
                 ) : (
                   <>
                     <View style={s.switchRow}>
-                      <Text style={s.switchLabel}>Refund when the carrier scans it</Text>
+                      <Text style={s.switchLabel}>Refund when the return reaches you</Text>
                       <HapticSwitch
                         value={refundOnScan}
                         onValueChange={setRefundOnScan}
-                        accessibilityLabel="Refund when the carrier scans it"
+                        accessibilityLabel="Refund when the return reaches you"
                         testID="return-refund-on-scan"
                       />
                     </View>
@@ -447,7 +447,7 @@ export default function ReturnDetailScreen() {
             <Text style={s.cardTitle}>Refund</Text>
             <Text style={s.cardBody}>
               {view.refundOnScan
-                ? `${formatCents(view.refundAmountCents ?? refundBasis)} is refunded on the carrier’s first scan. Refund now if the buyer already sent it back another way.`
+                ? `${formatCents(view.refundAmountCents ?? refundBasis)} is refunded when the carrier confirms delivery to you. Refund now if the buyer already sent it back another way.`
                 : `The refund of ${formatCents(view.refundAmountCents ?? refundBasis)} hasn’t been confirmed yet. Retrying is safe: the buyer is only ever refunded once.`}
             </Text>
             {actionError ? (

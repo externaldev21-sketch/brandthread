@@ -742,6 +742,7 @@ export const orders = pgTable('orders', {
   promisedShipDate: timestamp('promised_ship_date', { withTimezone: true }),
   deliveredAt: timestamp('delivered_at', { withTimezone: true }),
   deliveryConfirmedBy: text('delivery_confirmed_by'), // 'carrier' | 'buyer' | 'seller'
+  payoutTimeoutAt: timestamp('payout_timeout_at', { withTimezone: true }),
   // Hold-until-delivered: the seller's transfer is released at/after this.
   payoutReleaseAt: timestamp('payout_release_at', { withTimezone: true }),
   // An open chargeback pauses the auto-refund.
@@ -1715,6 +1716,7 @@ export const deliveryNotificationIntents = pgTable('delivery_notification_intent
   payload: jsonb('payload').$type<{
     userId: string; category: string; pushCategory: 'order'; type: string;
     title: string; body: string; targetId: string; targetType: string;
+    receiptPromptedAt?: string;
   }>().notNull(),
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),

@@ -48,7 +48,7 @@ export function notificationHref(rawData: unknown): string | null {
       : `/order-detail?id=${encodeURIComponent(data.targetId)}`;
   }
   if (data?.targetType === 'buyer_order' && typeof data.targetId === 'string' && data.targetId) {
-    return `/buyer-order-detail?id=${encodeURIComponent(data.targetId)}${data.type === 'review_request' ? '&review=1' : ''}`;
+    return buyerOrderHref(data.targetId, typeof data.type === 'string' ? data.type : null);
   }
   if (data?.targetType === 'manufacturer_thread' && typeof data.targetId === 'string' && data.targetId) {
     return `/manufacturer-messages?threadId=${encodeURIComponent(data.targetId)}`;

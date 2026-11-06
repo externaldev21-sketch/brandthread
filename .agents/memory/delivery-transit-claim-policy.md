@@ -25,3 +25,16 @@ provider-accepted message whose acknowledgement was lost.
 
 **How to apply:** Preserve stable event/recipient identity through both in-app
 and push-only paths, and retain confirmed per-device outcomes when retrying.
+
+For a scanned parcel that misses its deadline without a delivered scan or a
+not-received claim, ask the buyer once whether it arrived. If the buyer does
+not answer within seven days of the prompt, start the usual three-day seller
+payout clock without marking the parcel carrier- or buyer-delivered. Existing
+open-return and chargeback payout holds still apply.
+
+**Why:** The owner chose "Ask buyer, then pay" to avoid indefinitely holding
+a seller's money when carriers never send a final delivery scan.
+
+**How to apply:** Keep the prompt retryable, use the actual first-notification
+time as the reply deadline, and preserve a separately identifiable payout
+timeout instead of reusing delivery confirmation.

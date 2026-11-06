@@ -57,8 +57,8 @@ describe('lib/returns', () => {
     expect(v).toMatchObject({ refundOnScan: true, returnLabelUrl: 'https://l/1.pdf', returnCarrier: 'USPS', returnTrackingNumber: '9400' });
     expect(adaptReturnRow(row)).toMatchObject({ refundOnScan: false, returnLabelUrl: null });
     expect(returnHeadline(v, 'seller', money)).toEqual({
-      title: 'Approved, refund on first scan',
-      body: 'The refund of $20.00 is issued when the carrier first scans Jordan Reyes’s parcel.',
+      title: 'Approved, refund on return delivery',
+      body: 'The refund of $20.00 is issued when the carrier confirms Jordan Reyes’s return was delivered to you.',
     });
     expect(returnHeadline(v, 'buyer', money).title).toBe('Return approved');
   });

@@ -29,6 +29,13 @@ function targetResponse(identifier: string, data: Record<string, unknown>) {
 }
 
 describe('notification response navigation', () => {
+  it('opens the existing receipt choices for a buyer arrival prompt', () => {
+    const router = { push: vi.fn() };
+    createNotificationResponseHandler(router)(
+      targetResponse('receipt-1', { type: 'receipt_check', targetType: 'buyer_order', targetId: 'o 1' }),
+    );
+    expect(router.push).toHaveBeenCalledWith('/buyer-order-detail?id=o%201&receiptCheck=1');
+  });
   it('opens the review sheet for a post-delivery review request', () => {
     const router = { push: vi.fn() };
     const handle = createNotificationResponseHandler(router);

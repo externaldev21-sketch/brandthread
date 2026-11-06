@@ -1,5 +1,8 @@
-import { and, asc, eq, isNull, lte } from "drizzle-orm";
-import { db, deliveryNotificationIntents } from "@workspace/db";
+import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
+import { db, deliveryNotificationIntents, orders } from "@workspace/db";
+import { buyerEmailOf } from "../orderNotifications";
+import { sendReceiptCheckEmail } from "../brandthreadEmail";
+import { notReceivedReasonSql } from "./autoRefund";
 import { publishNotification } from "../../routes/notifications-feed";
 import { withOrderImage } from "../orderItemImages";
 import { logger } from "../logger";
@@ -32,9 +35,38 @@ export async function drainDeliveryNotificationIntents(
         .limit(1).for("update", { skipLocked: true });
       if (!intent) return "empty";
       try {
+        if (intent.payload.type === "receipt_check") {
+          const itemId = intent.eventKey.slice("receipt-check/".length);
+          const responded = await tx.execute(sql`SELECT 1 FROM order_items i
+            JOIN orders o ON o.id = i.order_id
+            WHERE i.id = ${itemId}::uuid
+              AND (i.delivered_at IS NOT NULL OR i.refunded_at IS NOT NULL
+                OR i.receipt_timeout_at IS NOT NULL OR o.status IN ('cancelled', 'refunded', 'refund_pending')
+                OR EXISTS (SELECT 1 FROM returns r WHERE r.order_id = o.id
+                  AND ${notReceivedReasonSql(sql`r.reason`)})) LIMIT 1`);
+          const promptedAt = intent.payload.receiptPromptedAt;
+          if (responded.rows.length || (promptedAt
+            && Date.parse(promptedAt) + 7 * 86_400_000 <= now.valueOf())) {
+            await tx.update(deliveryNotificationIntents).set({ completedAt: now })
+              .where(eq(deliveryNotificationIntents.id, intent.id));
+            return "completed";
+          }
+        }
         await publishNotification(await withOrderImage(intent.orderId, {
           ...intent.payload, durableDeliveryId: intent.id,
         }));
+        if (intent.payload.type === "receipt_check") {
+          // Start the response window when the notice is published, not after
+          // an email-provider outage ends. Email keeps its independent retry.
+          await tx.update(deliveryNotificationIntents).set({
+            payload: { ...intent.payload, receiptPromptedAt: intent.payload.receiptPromptedAt ?? now.toISOString() },
+          }).where(eq(deliveryNotificationIntents.id, intent.id));
+          const [order] = await tx.select().from(orders).where(eq(orders.id, intent.orderId));
+          const email = order && await buyerEmailOf(order);
+          if (email && !(await sendReceiptCheckEmail(email, intent.orderId, `receipt-check/${intent.id}`))) {
+            throw new Error("Receipt-check email not accepted; retry pending");
+          }
+        }
         await tx.update(deliveryNotificationIntents).set({
           completedAt: now, attempts: intent.attempts + 1,
         }).where(eq(deliveryNotificationIntents.id, intent.id));

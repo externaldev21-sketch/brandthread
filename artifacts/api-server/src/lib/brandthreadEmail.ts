@@ -322,6 +322,22 @@ export async function sendBrandthreadEmail({
   }
 }
 
+export async function sendReceiptCheckEmail(to: string, orderId: string, idempotencyKey: string): Promise<boolean> {
+  if (await isEmailSuppressed(to) || !(await mayEmailAfterAgeCheck(to))) return true;
+  const url = `${orderDeepLink(orderId)}&receiptCheck=1`;
+  return sendBrandthreadEmail({
+    to, idempotencyKey, subject: "Did your order arrive?",
+    html: renderBrandthreadEmail({
+      preheader: "Confirm receipt or tell us your order is missing.",
+      title: "Did your order arrive?",
+      bodyHtml: `<p>Please tell us whether your package arrived. If you don't reply within 7 days, the seller's normal 3-day payout clock starts. This is a timeout, not carrier-confirmed delivery. Open returns and chargebacks still hold payment.</p>
+        <p><a href="${escapeHtml(url)}">Yes, I received it</a></p>
+        <p><a href="${escapeHtml(`${orderDeepLink(orderId)}&receiptCheck=missing`)}">No, report it missing</a></p>`,
+      cta: { label: "View order", url },
+    }),
+  });
+}
+
 export async function sendWelcomeEmail(options: {
   to: string;
   name: string;

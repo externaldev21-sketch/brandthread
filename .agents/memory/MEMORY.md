@@ -58,12 +58,14 @@
 - [Account erasure boundary](account-erasure-boundary.md) — self-service deletion removes private/social data, anonymizes retained commerce, tombstones the subject, then deletes Clerk.
 - [Underage erasure policy](underage-erasure-policy.md) — under-13 means whole-login erasure, no restore window; only a 30-day email hash remains, subject to legal review.
 - [Underage erasure operations](underage-erasure-operations.md) — monitor independently of retry locks, preserve pending age, and alert only with aggregates and synthetic errors.
+- [Teen account privacy](teen-account-privacy.md) — one-time private defaults; discovery and adult DMs require the teen to follow the viewer.
 - [Contextual push permission](contextual-push-permission.md) — never request native push at launch/onboarding; ask once per user only after a real follow/save/order/inbound-message event.
 - [Referral reward boundary](referral-reward-boundary.md) — referral attribution rewards 500 points when the invitee joins; attribution and reward must commit atomically and remain retry-safe.
 - [Referral click measurement](referral-click-measurement.md) — code/IP/browser/UTC-day estimates exclude bots and authenticated owners; not fraud-proof attribution.
 - [Daily reward attestation](daily-reward-attestation.md) — daily Thread Cash requires native provider proof; timed pings and install IDs alone are not bot or permanent-device proof.
 - [Buyer cancellation boundary](buyer-cancellation-boundary.md) — the 60-minute buyer cancellation is a locked terminal transition that must beat fulfillment, refund idempotently, and restore reserved stock once.
 - [Moving-parcel refunds](delivery-transit-claim-policy.md) — not-received claims allow one five-day extension for moving parcels; delivery after refund requires review, not automatic recovery.
+- [Prepaid return refund timing](prepaid-return-refund-timing.md) — first scan records tracking, but an approved prepaid-label refund waits for carrier delivery to the seller.
 - [Runtime infrastructure controls](runtime-infrastructure-controls.md) — current clients use API v1; legacy /api remains compatible, flags fail open to safe defaults, and offline caches are account-scoped.
 - [Trust and recovery boundaries](trust-recovery-boundaries.md) — product deletion has a five-minute server recovery window; IP status uses hashed capabilities; verified status is always derived.
 - [Expo platform modules in Vitest](expo-platform-modules-vitest.md) — Vitest does not resolve suffix-only Expo modules; renderer-tested imports need a neutral fallback.

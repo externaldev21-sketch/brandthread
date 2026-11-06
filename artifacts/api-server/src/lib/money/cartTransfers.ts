@@ -59,6 +59,7 @@ export async function settleTransferOrder(
     deliverBy: orders.deliverBy,
     deliveredAt: orders.deliveredAt,
     payoutReleaseAt: orders.payoutReleaseAt,
+    payoutTimeoutAt: orders.payoutTimeoutAt,
     disputePausedAt: orders.disputePausedAt,
   }).from(orders).where(eq(orders.id, orderId)).limit(1);
   if (!order || order.chargeModel !== "transfer") return "not_transfer_order";

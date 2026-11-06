@@ -17,6 +17,7 @@ import { db, users, follows, blocks, userContactHashes } from "@workspace/db";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
+import { teenVisibleTo } from "../lib/teenPrivacy";
 import {
   contactSyncEnabled, hashContact, normalizeEmail, normalizePhone,
   parseHashList, resolveMatchedUserIds,
@@ -84,6 +85,7 @@ router.post("/match", requireEnabled, rateLimit("contact-match"), validateBody(m
         inArray(users.accountType, ["buyer", "seller", "both"]),
         isNull(users.suspendedAt),
         isNull(users.deletedAt),
+        teenVisibleTo(myId),
       )),
       db.select({ followingId: follows.followingId }).from(follows)
         .where(and(eq(follows.followerId, myId), inArray(follows.followingId, ids))),

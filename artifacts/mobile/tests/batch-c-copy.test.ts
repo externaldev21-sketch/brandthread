@@ -30,7 +30,7 @@ describe('review copy and platform availability', () => {
     const text = read('content/legal/refund-policy.md');
     expect(text).not.toContain('Refunds always go back');
     expect(text).toContain('original payment method, Thread Cash or store credit');
-    expect(text).toContain('automatically when the carrier first scans');
+    expect(text).toContain('automatically when the carrier confirms the return package was delivered to the seller');
     expect(text).toContain('without a prepaid label, the seller issues');
   });
 

@@ -85,7 +85,7 @@ export const SELLER_ARTICLES: SellerArticle[] = [
     body: [
       'Buyers request a return from their order and can add up to 5 photos. You get a notification and decide.',
       'Approve to refund right away, either the full amount or an amount you set. A refund can never be more than what is still refundable on the order. Refunding the whole order closes it.',
-      'You can also buy a prepaid return label. That approves the return, and the refund is sent when the carrier first scans the buyer\'s parcel.',
+      'You can also buy a prepaid return label. That approves the return, and the refund is sent when the carrier confirms the return was delivered to you.',
       'Refunds come out of your balance, and the 5% fee on the refunded amount is returned to you.',
     ],
   },
@@ -122,7 +122,7 @@ export const SELLER_ARTICLES: SellerArticle[] = [
       'Pick the launch date and time in the time zone you choose. Buyers see a countdown in their own time, and checkout opens at launch.',
       'Add an end time to show buyers when the drop closes.',
       'Turn on early access to let your followers buy a set number of minutes before everyone else.',
-      'In a pre-order drop buyers pay at checkout. With held payouts, Brandthread holds the money until 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment. Pre-orders are checked out separately from in-stock items.',
+      'In a pre-order drop buyers pay at checkout. With held payouts, Brandthread holds the money until 3 days after carrier-confirmed or buyer-confirmed delivery, or after the no-response timeout described below, as long as there is no open return or chargeback. Adding tracking alone does not release payment. If a scanned parcel has no delivery confirmation at its deadline, we ask the buyer whether it arrived. No reply within 7 days starts the normal 3-day payout clock, recorded as a timeout rather than delivery confirmation. Missing-order reports use the existing process, and open returns and chargebacks still hold payment. Pre-orders are checked out separately from in-stock items.',
       'If a pre-order drop\'s shipping deadline passes with orders still unshipped, or you cancel the drop, every buyer whose order has not shipped is refunded in full automatically.',
     ],
   },

@@ -20,7 +20,7 @@ This policy explains how cancellations, returns and refunds work when you buy on
 
 - Every checkout on Brandthread is paid through Brandthread. Keep your conversation and payment on Brandthread so we can help if something goes wrong.
 - If an order doesn’t arrive, isn’t as described, or a seller can’t ship it, contact the seller first from your order. If you can’t resolve it, contact Brandthread support and we’ll review it.
-- With held payouts, Brandthread holds payments for regular orders, preorders and drops until 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment.
+- With held payouts, Brandthread holds payments for regular orders, preorders and drops until 3 days after carrier-confirmed or buyer-confirmed delivery, or after the no-response timeout described below, as long as there is no open return or chargeback. Adding tracking alone does not release payment.
 - The app shows the refund choices available for your return: original payment method, Thread Cash or store credit, as applicable. Any part paid with Thread Cash returns to Thread Cash.
 
 ## Delivery deadlines and carrier delays
@@ -48,13 +48,15 @@ This is not a general guarantee of every purchase and does not limit your statut
 - Only one return request can be open for an order at a time. You can submit a new request if the earlier one was denied.
 - The seller reviews your request and approves or denies it, and you are notified by email of the outcome. The seller’s return policy, including any return window and who pays for return shipping, determines what is accepted.
 [LAWYER REVIEW] Decide whether Brandthread sets a minimum return window and return-shipping rule for all sellers, and confirm regional statutory return rights (for example cooling-off periods).
-- For an approved return with a prepaid return label, the refund is issued automatically when the carrier first scans the return package. For returns without a prepaid label, the seller issues the refund for the approved amount. The app shows the available refund methods: original payment method, Thread Cash or store credit. Card refunds usually appear within a few business days, depending on your bank.
+- For an approved return with a prepaid return label, the refund is issued automatically when the carrier confirms the return package was delivered to the seller. We still record the first carrier scan, but it does not trigger the refund. For returns without a prepaid label, the seller issues the refund for the approved amount. The app shows the available refund methods: original payment method, Thread Cash or store credit. Card refunds usually appear within a few business days, depending on your bank.
+
+If a tracked parcel has carrier scans but no delivery confirmation when its delivery deadline passes, we ask the buyer whether it arrived. Confirm receipt only if it arrived, or report “Order not received” to use the existing missing-order process. If the buyer does not reply within 7 days after that prompt, the seller's normal 3-day payout clock starts. This is recorded as a timeout, not confirmation by the carrier or buyer. Open returns and chargebacks still hold the payout.
 [LAWYER REVIEW] Confirm how shipping and sales tax are treated on partial refunds.
 
 ## Preorders and drops
 
 - You see an estimated ship date before you pay for a preorder or drop. Estimates can change, and sellers must keep you updated about delays.
-- With held payouts, your payment is held by Brandthread and released to the seller 3 days after carrier-confirmed or buyer-confirmed delivery, as long as there is no open return or chargeback. Adding tracking alone does not release payment.
+- With held payouts, your payment is held by Brandthread and released to the seller 3 days after carrier-confirmed or buyer-confirmed delivery, or after the no-response timeout described above, as long as there is no open return or chargeback. Adding tracking alone does not release payment.
 - If a drop is cancelled, or it isn’t fulfilled by its fulfillment deadline, every unshipped order is refunded in full automatically. You don’t need to ask. The deadline is set by the seller from the estimated ship date and can be no more than 180 days away.
 [LAWYER REVIEW] Confirm the maximum preorder hold period and regional preorder rules such as the FTC Mail Order Rule, and whether buyers must be offered the option to cancel after a delay.
 - Once your preorder ships, it follows the return process above.

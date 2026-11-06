@@ -3,6 +3,7 @@ import { runMoneySweep } from "../lib/money/dropLifecycle";
 import { scheduleJob } from "./runner";
 import { sweepLoyaltySellerTopups } from "../lib/money/loyaltyTopup";
 import { sweepCartTaxTransactions } from "../lib/money/taxTransactions";
+import { sweepDeliveredReturnRefunds } from "../lib/returnLabels";
 
 const INTERVAL_MS = 5 * 60 * 1000;
 let running = false;
@@ -18,6 +19,7 @@ export async function runMoneySweepJob(now = new Date()): Promise<void> {
   running = true;
   try {
     await sweepCartTaxTransactions();
+    await sweepDeliveredReturnRefunds();
     const result = await runMoneySweep(now);
     if (result.failedDrops.length || result.completedDrops || result.releasesSettled) {
       logger.info({ job: "moneySweep", ...result }, "Money sweep made progress");

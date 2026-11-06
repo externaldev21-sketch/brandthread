@@ -22,6 +22,7 @@ import { payoutMode } from "./policy";
 type Gated = {
   deliverBy: Date | null;
   deliveredAt: Date | null;
+  payoutTimeoutAt?: Date | null;
   payoutReleaseAt: Date | null;
   disputePausedAt: Date | null;
 };
@@ -31,7 +32,7 @@ export function payoutHoldApplies(order: Pick<Gated, "deliverBy">, env: NodeJS.P
 }
 
 export function payoutTimeReached(order: Gated, now: Date): boolean {
-  return Boolean(order.deliveredAt)
+  return Boolean(order.deliveredAt || order.payoutTimeoutAt)
     && Boolean(order.payoutReleaseAt)
     && order.payoutReleaseAt!.valueOf() <= now.valueOf()
     && !order.disputePausedAt;
@@ -61,7 +62,7 @@ export function payoutReleasableSql(now: Date, alias = "o"): SQL {
   return sql`(
     ${o}.deliver_by IS NULL
     OR (
-      ${o}.delivered_at IS NOT NULL AND ${o}.payout_release_at <= ${now}
+      (${o}.delivered_at IS NOT NULL OR ${o}.payout_timeout_at IS NOT NULL) AND ${o}.payout_release_at <= ${now}
       AND ${o}.dispute_paused_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM returns r WHERE r.order_id = ${o}.id AND r.status IN ('pending', 'approved'))
     )

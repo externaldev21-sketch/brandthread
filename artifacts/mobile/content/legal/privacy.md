@@ -13,6 +13,8 @@ Version: 2026-10-31
 
 ## Who we are
 
+Accounts aged 13–17 start private, including existing teen accounts when these safer defaults are first applied. Teens are not shown in search or suggestions to people they do not follow, and adults they do not follow cannot start a direct message with them.
+
 Brandthread is operated by Brandthread, Inc. This policy covers the Brandthread apps, brandthread.app and related services. Sellers who fulfill your orders may also use your order details under their own policies to ship, support and account for your purchase.
 [LAWYER REVIEW] Insert the legal entity name and registered postal address.
 

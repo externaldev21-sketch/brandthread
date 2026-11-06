@@ -277,7 +277,11 @@ router.post("/", validateInput({ body: createReturnBody }), async (req, res) => 
       }
       const [seller] = await tx.select({ returnPolicy: users.returnPolicy })
         .from(users).where(eq(users.clerkId, order.ownerId)).limit(1);
-      assertReturnDeliveryWindow(locked, sellerReturnWindowDays(seller?.returnPolicy));
+      // Missing parcels use the existing refund-request flow before delivery.
+      if (!(typeof reason === "string" && /not[ _]received|never arrived/i.test(reason)
+        && !locked.deliveredAt && ["shipped", "fulfilled"].includes(locked.status))) {
+        assertReturnDeliveryWindow(locked, sellerReturnWindowDays(seller?.returnPolicy));
+      }
       const previous = await tx
         .select({ status: returns.status, requestedItems: returns.requestedItems })
         .from(returns)
@@ -524,7 +528,7 @@ router.patch("/:id/status", validateInput({ params: returnIdParams, body: return
       status?: "approved" | "denied";
       sellerResponse?: string;
       refundAmountCents?: number;
-      /** Approve now, refund when the carrier first scans the prepaid return label. */
+      /** Approve now, refund when the carrier delivers the prepaid return to the seller. */
       refundOnScan?: boolean;
     };
 

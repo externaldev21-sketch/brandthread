@@ -52,7 +52,7 @@ export default function BuyerRefundRequestScreen() {
   const PURPLE = colors.primary, PURPLE_LIGHT = theme.accentLight, PURPLE_DIM = colors.accent;
   const BORDER_ACTIVE = `${theme.accent}73`;
   const s = makeStyles(theme);
-  const { orderId } = useLocalSearchParams<{ orderId: string }>();
+  const { orderId, reason: initialReason } = useLocalSearchParams<{ orderId: string; reason?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -60,7 +60,7 @@ export default function BuyerRefundRequestScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(initialReason === 'not_received' ? 'Order not received' : '');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);

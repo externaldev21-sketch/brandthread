@@ -8,6 +8,7 @@ import { validateRequest } from "../middlewares/validateRequest";
 import { ageBandFromDob, isAgeBand, type AgeBand } from "../lib/ageGate";
 import { eraseUnderageAccount, UNDER_13_MESSAGE } from "../lib/underagePrivacy";
 import { sendWelcomeEmail } from "../lib/brandthreadEmail";
+import { applyTeenPrivacyDefaults } from "../lib/teenPrivacy";
 
 const router = Router();
 
@@ -56,6 +57,7 @@ router.post("/age", requireAuth, validateRequest({ body: ageBodySchema }), async
       return;
     }
     if (existing.ageBand === band) {
+      if (band === "13_17") await applyTeenPrivacyDefaults(clerkUserId);
       res.json({ ageBand: existing.ageBand });
       return;
     }
@@ -97,6 +99,7 @@ router.post("/age", requireAuth, validateRequest({ body: ageBodySchema }), async
     return;
   }
   // Welcome mail starts only after the server has accepted an eligible age.
+  if (band === "13_17") await applyTeenPrivacyDefaults(clerkUserId);
   const [recipient] = await db.select().from(users).where(eq(users.clerkId, clerkUserId)).limit(1);
   if (recipient) {
     void sendWelcomeEmail({
