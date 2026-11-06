@@ -1165,8 +1165,8 @@ async function followersOfSet(userId: string, ids: string[]): Promise<Set<string
 /**
  * Optional `?q=` filter for the follower/following lists (Instagram's search
  * field at the top of both tabs): case-insensitive, escaped substring match on
- * the listed person's username / display name / name, applied in SQL so it
- * composes with pagination.
+ * the listed person's public username / display name, applied in SQL so it
+ * composes with pagination. Private account names must not identify matches.
  */
 function listSearchCondition(q: unknown, userIdColumn: any) {
   const term = normalizeSearchTerm(q);
@@ -1175,7 +1175,7 @@ function listSearchCondition(q: unknown, userIdColumn: any) {
   return sql`EXISTS (
     SELECT 1 FROM users lu
     WHERE lu.clerk_id = ${userIdColumn}
-      AND (lu.username ILIKE ${pattern} OR lu.display_name ILIKE ${pattern} OR lu.name ILIKE ${pattern})
+      AND (lu.username ILIKE ${pattern} OR lu.display_name ILIKE ${pattern})
   )`;
 }
 

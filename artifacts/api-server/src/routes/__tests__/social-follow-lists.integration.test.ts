@@ -29,7 +29,13 @@ const fanA = `fl-fan-a-${suffix}`;
 const fanB = `fl-fan-b-${suffix}`;
 const viewer = `fl-viewer-${suffix}`;
 const blocked = `fl-blocked-${suffix}`;
-const userIds = [seller, fanA, fanB, viewer, blocked];
+const searchOwner = `fl-search-owner-${suffix}`;
+const searchPeople = [
+  { clerkId: `fl-empty-${suffix}`, name: `PrivateEmpty${suffix}`, displayName: "", username: `publicempty${suffix}` },
+  { clerkId: `fl-null-${suffix}`, name: `PrivateNull${suffix}`, displayName: null, username: `publicnull${suffix}` },
+  { clerkId: `fl-named-${suffix}`, name: `PrivateNamed${suffix}`, displayName: `Public Label ${suffix}`, username: `publicnamed${suffix}` },
+];
+const userIds = [seller, fanA, fanB, viewer, blocked, searchOwner, ...searchPeople.map((person) => person.clerkId)];
 let sellerUuid = "";
 let server: Server;
 let base = "";
@@ -45,6 +51,8 @@ beforeAll(async () => {
     { clerkId: fanB, email: `${fanB}@test.local`, name: "Fan B", displayName: "Fan B", role: "buyer", accountType: "buyer" },
     { clerkId: viewer, email: `${viewer}@test.local`, name: "Viewer", displayName: "Viewer", role: "buyer", accountType: "buyer" },
     { clerkId: blocked, email: `${blocked}@test.local`, name: "Blocked", displayName: "Blocked", role: "buyer", accountType: "buyer" },
+    { clerkId: searchOwner, email: `${searchOwner}@test.local`, name: "Search Owner", role: "buyer", accountType: "buyer" },
+    ...searchPeople.map((person) => ({ ...person, email: `${person.clerkId}@test.local`, role: "buyer", accountType: "buyer" })),
   ]).returning({ id: users.id, clerkId: users.clerkId });
   sellerUuid = rows.find((row) => row.clerkId === seller)!.id;
 
@@ -53,6 +61,10 @@ beforeAll(async () => {
     { followerId: fanB, followingId: seller },
     { followerId: seller, followingId: fanA },
     { followerId: viewer, followingId: fanA },
+    ...searchPeople.flatMap((person) => [
+      { followerId: person.clerkId, followingId: searchOwner },
+      { followerId: searchOwner, followingId: person.clerkId },
+    ]),
   ]);
   await db.insert(blocks).values({ blockerId: seller, blockedId: blocked });
 
@@ -62,6 +74,49 @@ beforeAll(async () => {
   app.use("/api/social", socialRouter);
   await new Promise<void>((resolve) => { server = app.listen(0, "127.0.0.1", () => resolve()); });
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+describe.each(["followers", "following"])("%s public-identity search", (list) => {
+  describe.each([
+    { label: "own list", as: searchOwner, query: "" },
+    { label: "another profile's list", as: viewer, query: `userId=${searchOwner}` },
+  ])("$label", ({ as, query }) => {
+    async function search(term?: string) {
+      const params = new URLSearchParams(query);
+      if (term !== undefined) params.set("q", term);
+      const response = await get(`/api/social/${list}?${params}`, as);
+      expect(response.status).toBe(200);
+      return response.json() as Promise<any[]>;
+    }
+
+    it("keeps accounts with blank public names visible without exposing private names", async () => {
+      const rows = await search();
+      expect(rows.map((row) => row.userId).sort()).toEqual(searchPeople.map((person) => person.clerkId).sort());
+      for (const person of searchPeople) {
+        expect(JSON.stringify(rows)).not.toContain(person.name);
+      }
+    });
+
+    it.each(searchPeople)("does not find $clerkId by its distinct private name", async (person) => {
+      expect(await search(person.name.toLowerCase())).toEqual([]);
+    });
+
+    it.each(searchPeople)("still finds $clerkId by its public handle", async (person) => {
+      const rows = await search(person.username.toUpperCase());
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        userId: person.clerkId,
+        username: person.username,
+        name: person.displayName || `@${person.username}`,
+      });
+      expect(JSON.stringify(rows)).not.toContain(person.name);
+    });
+
+    it("still finds an account by its public display name", async () => {
+      const rows = await search(searchPeople[2].displayName!.toLowerCase());
+      expect(rows.map((row) => row.userId)).toEqual([searchPeople[2].clerkId]);
+    });
+  });
 });
 
 afterAll(async () => {
