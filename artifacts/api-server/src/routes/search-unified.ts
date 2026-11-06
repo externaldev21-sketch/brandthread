@@ -31,6 +31,7 @@ import { containsSearchPattern, normalizeSearchTerm } from "../lib/search";
 import { parseSearchFilters, type ParsedSearchFilters } from "../lib/searchFilters";
 import { notBlockedWith, optionalViewerId } from "../lib/safety";
 import { publicPostCondition } from "../lib/postVisibility";
+import { userIsSearchable } from "../lib/privacySettings";
 import { CATEGORY_DEFS } from "../lib/categoryTaxonomy";
 import { avatarColor } from "../lib/activityEvents";
 import {
@@ -166,6 +167,10 @@ const followerCountSql = sql<number>`(SELECT COUNT(*)::int FROM follows f WHERE 
 const accountIsListed = and(
   eq(users.isSystemAccount, false), isNull(users.suspendedAt),
   isNull(users.deletedAt), isNull(users.deletionRequestedAt),
+  // "Appear in search" controls account discovery for every viewer, including
+  // signed-out visitors. It does not change product/post visibility or access
+  // to owner/admin tools. Reuse the legacy-aware rule from social search.
+  userIsSearchable(),
 );
 
 async function searchBrands(tx: Tx, o: { term: string; pattern: string; viewerId: string | null; limit: number; offset: number }) {
