@@ -29,3 +29,12 @@ name or email prefix, not consent to publish that identity.
 **How to apply:** Preserve private names where legitimately needed for the
 account owner's own experience, authorized administration or shipping/contact
 details; do not reuse those fields as a public profile identity.
+
+Agent welcome messages are an explicit exception to the own-account allowance:
+their name and initials must both come from the same public profile identity.
+
+**Why:** The owner called out welcome messages mixing a private account name
+with initials derived from a different public name.
+
+**How to apply:** Apply this to onboarding welcomes and repaired or backfilled
+welcomes; never override the public identity with a private-name fallback.

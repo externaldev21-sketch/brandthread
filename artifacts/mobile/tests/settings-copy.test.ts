@@ -37,8 +37,33 @@ describe('settings and support copy regression coverage', () => {
   it('gives both roles the same accurate referral conditions', () => {
     const rows = [BUYER_SETTINGS_CATALOG, SELLER_SETTINGS_CATALOG]
       .map(catalog => catalog.flatMap(group => group.items).find(item => item.label === 'Invite friends'));
-    expect(rows[0]?.description).toBe('Your friend gets $5 Thread Cash when they join; you get $5 after their first order of $10 or more.');
+    expect(rows[0]?.description).toBe('Your friend gets $5 Thread Cash when they join; you get $5 when their first order of $10 or more is paid.');
     expect(rows[1]?.description).toBe(rows[0]?.description);
+  });
+  it('shows account management and accurate Rewards copy in the buyer catalog', () => {
+    const account = BUYER_SETTINGS_CATALOG.find(group => group.title === 'Your account')!;
+    for (const label of ['Delete account', 'Download my data']) {
+      expect(account.items.find(item => item.label === label)?.searchOnly).not.toBe(true);
+    }
+    expect(BUYER_SETTINGS_CATALOG.flatMap(group => group.items).find(item => item.label === 'Rewards')?.description)
+      .toBe('Points you earn on Brandthread purchases and referrals.');
+  });
+  it('hides icon controls behind the native plugin gate without enabling it', () => {
+    const appearance = source('app/appearance.tsx');
+    expect(appearance).toContain('Constants.expoConfig?.extra?.nativeSurfacesBuildEnabled === true');
+    const picker = appearance.slice(appearance.indexOf('{iconsEnabled && <>'), appearance.indexOf('</>}'));
+    for (const label of ['Follow app theme', '>App icon<', '>Unlockable<']) expect(picker).toContain(label);
+    for (const catalog of [BUYER_SETTINGS_CATALOG, SELLER_SETTINGS_CATALOG]) {
+      expect(catalog.flatMap(group => group.items).find(item => item.label === 'Appearance')?.description).toBe('App theme');
+    }
+    const config = JSON.parse(source('app.json'));
+    expect(config.expo.plugins.find((plugin: unknown) => Array.isArray(plugin) && plugin[0] === './plugins/with-native-surfaces')[1].enabled).toBe(false);
+  });
+  it('keeps the vacation header while loading and starts dates tomorrow', () => {
+    const vacation = source('app/vacation-mode.tsx');
+    const loading = vacation.slice(vacation.indexOf('if (loading)'), vacation.indexOf('if (loadError)'));
+    expect(loading).toContain('<ScreenHeader title="Vacation mode"');
+    expect(vacation).toContain('minimumDate={startOfTomorrow()}');
   });
   it('matches the real order and account menu labels', () => {
     const help = source('app/help.tsx');

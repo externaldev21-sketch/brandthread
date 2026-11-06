@@ -903,10 +903,11 @@ router.post(
     // onboarding completion.
     if (result.status === 200 && "firstCompletion" in result && result.firstCompletion) {
       const body = result.body as typeof users.$inferSelect;
+      const profile = summarizeProfile({ ...body, brandName: null });
       void createWelcomeConversationOnce(clerkUserId, accountType, {
-        name: body.displayName ?? body.name,
+        name: profile.name,
         handle: body.username ? `@${body.username}` : "",
-        initials: summarizeProfile({ ...body, brandName: null }).initials,
+        initials: profile.initials,
         color: "#3D3D42",
       }).catch((err) => {
         (req as any).log?.error({ err, clerkUserId }, "Failed to send Brandthread Agent welcome");

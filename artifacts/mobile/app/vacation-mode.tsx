@@ -16,7 +16,6 @@ import { useRouter, useFocusEffect } from 'expo-router';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useHeaderTopInset } from '@/hooks/useHeaderTopInset';
 
 import { haptics } from '@/lib/haptics';
 
@@ -48,7 +47,6 @@ export default function VacationModeScreen() {
   const s = React.useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const headerTopInset = useHeaderTopInset();
   const api    = useApi();
   const { isLoaded: isAuthLoaded, isSignedIn, userId } = useAuth();
   // ?bt_preview=seller with no signed-in account: no token for the protected
@@ -115,8 +113,11 @@ export default function VacationModeScreen() {
 
   if (loading) {
     return (
-      <View style={[s.root, { alignItems: 'center', justifyContent: 'center', paddingTop: headerTopInset }]}>
-        <ActivityIndicator color={PURPLE} />
+      <View style={s.root}>
+        <ScreenHeader title="Vacation mode" />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={PURPLE} />
+        </View>
       </View>
     );
   }

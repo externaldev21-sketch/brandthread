@@ -326,7 +326,7 @@ export async function runAgentWelcomeBackfill(
 
     for (const row of rows) {
       scanned++;
-      const profile = summarizeProfile({ ...row, displayName: row.displayName || row.name, brandName: null, avatarUrl: null });
+      const profile = summarizeProfile({ ...row, brandName: null, avatarUrl: null });
       const name = profile.name;
       const initials = profile.initials;
       const result = await createWelcomeConversationOnce(

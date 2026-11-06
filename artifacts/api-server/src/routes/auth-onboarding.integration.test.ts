@@ -235,6 +235,8 @@ describe("signup identity synchronization", () => {
     });
     expect(profile.status).toBe(200);
 
+    // Welcome identity must stay public even if the private account name differs.
+    await db.update(users).set({ name: "PRIVATE account name" }).where(eq(users.clerkId, sellerId));
     const completed = await request(
       sellerId,
       "POST",

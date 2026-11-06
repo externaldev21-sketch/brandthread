@@ -22,6 +22,7 @@ import { publishNotification } from "../routes/notifications-feed";
 import { evaluateContent } from "./contentModerator";
 import { logger } from "./logger";
 import { resolveUserTimezone } from "./userTimezone";
+import { sellerNameSql } from "./sellerName";
 import { personProfileIds } from "./accountProfiles";
 import { GIVEAWAY_CLAIM_HOURS, canRedrawGiveawayWinner, giveawayClaimDeadline } from "./giveawayClaims";
 import { renderBrandthreadEmail, sendBrandthreadEmail } from "./brandthreadEmail";
@@ -636,9 +637,9 @@ export async function notifyWinners(g: GiveawayRow, winnerRowIds: string[]) {
   }).from(giveawayWinners)
     .innerJoin(users, eq(users.clerkId, giveawayWinners.userId))
     .where(and(inArray(giveawayWinners.id, winnerRowIds), eq(users.ageBand, "18_plus")));
-  const [seller] = await db.select({ displayName: users.displayName, username: users.username })
+  const [seller] = await db.select({ publicName: sellerNameSql, username: users.username })
     .from(users).where(eq(users.clerkId, g.sellerId)).limit(1);
-  const sellerName = seller?.displayName?.trim() || (seller?.username ? `@${seller.username}` : "");
+  const sellerName = seller?.publicName?.trim() || (seller?.username ? `@${seller.username}` : "");
   const winnerTitle = sellerName ? `You won ${sellerName}'s giveaway` : "You won a giveaway";
   for (const w of rows) {
     const deadline = giveawayClaimDeadline(w).toLocaleString("en-US", {

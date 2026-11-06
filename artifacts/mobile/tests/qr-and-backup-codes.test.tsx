@@ -78,6 +78,7 @@ describe('backup code replacement confirmation', () => {
     const buttons = state.alert.mock.calls[0][2];
     expect(buttons[0]).toMatchObject({ text: 'Cancel', style: 'cancel' });
     expect(buttons[0].onPress).toBeUndefined();
+    expect(buttons[1].text).toBe('Generate');
     await act(async () => { buttons[1].onPress(); });
     expect(state.user.createBackupCode).toHaveBeenCalledTimes(2);
   });

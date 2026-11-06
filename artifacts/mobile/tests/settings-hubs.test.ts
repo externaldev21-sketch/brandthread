@@ -61,11 +61,13 @@ describe('buyer: one "Settings and activity" list in Instagram\'s sections', () 
     for (const r of [...formerMenu, ...formerSettings]) expect(routes.has(r), r).toBe(true);
   });
 
-  it('keeps Accounts Center / About rows out of the list but findable by search', () => {
+  it('shows account data and deletion while keeping secondary rows searchable', () => {
     const shown = visibleLabels(BUYER_SETTINGS_CATALOG);
-    for (const hidden of ['Login activity', 'Download my data', 'Delete account', 'Terms of Service']) {
+    for (const hidden of ['Login activity', 'Terms of Service']) {
       expect(shown).not.toContain(hidden);
     }
+    expect(shown).toContain('Download my data');
+    expect(shown).toContain('Delete account');
     const found = (q: string) => settingsGroupsFor(BUYER_SETTINGS_CATALOG, q).flatMap((g) => g.items.map((i) => i.label));
     expect(found('login activity')).toContain('Login activity');
     expect(found('delete')).toContain('Delete account');

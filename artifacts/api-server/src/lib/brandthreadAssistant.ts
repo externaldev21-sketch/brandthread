@@ -245,7 +245,7 @@ export async function ensureAgentWelcome(userId: string): Promise<string | null>
   if (!row || row.isSystemAccount || !row.onboardingComplete) return null;
   if (row.accountType !== "buyer" && row.accountType !== "seller") return null;
 
-  const profile = summarizeProfile({ ...row, clerkId: userId, displayName: row.displayName || row.name, brandName: null, avatarUrl: null });
+  const profile = summarizeProfile({ ...row, clerkId: userId, brandName: null, avatarUrl: null });
   const name = profile.name;
   const result = await createWelcomeConversationOnce(userId, row.accountType, {
     name,

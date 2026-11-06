@@ -20,6 +20,7 @@ import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollV
 import { FONT } from '@/lib/theme';
 import { useColors } from '@/hooks/useColors';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { showAlert } from '@/lib/actionSheet';
 import { EmptyState } from '@/components/layout';
 import { Button } from '@/components/ui/Button';
 import { ListRow } from '@/components/ui/ListRow';
@@ -275,8 +276,15 @@ export default function LoginMethods() {
     }
   }
 
-  async function generateSetupBackupCodes() {
+  async function generateSetupBackupCodes(confirmed = false) {
     if (!user || codesBusy) return;
+    if (confirmed !== true && (setupCodes.length > 0 || user.backupCodeEnabled)) {
+      showAlert('Generate new codes?', 'Your current backup codes will stop working.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Generate', style: 'destructive', onPress: () => { void generateSetupBackupCodes(true); } },
+      ]);
+      return;
+    }
     setCodesBusy(true);
     setCodesError('');
     try {
@@ -722,7 +730,7 @@ export default function LoginMethods() {
               <Button
                 testID="setup-generate-backup-codes"
                 label="Generate backup codes"
-                onPress={generateSetupBackupCodes}
+                onPress={() => { void generateSetupBackupCodes(); }}
                 loading={codesBusy}
                 fullWidth
                 style={s.verifyBtn}

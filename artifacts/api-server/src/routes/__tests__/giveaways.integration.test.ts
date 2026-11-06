@@ -308,6 +308,23 @@ describe("giveaway prize claims", () => {
       html: expect.stringContaining("Claim your prize and add your shipping address by"),
     })));
   });
+  it.each([
+    { brandName: "Public Brand", displayName: "Public Person", username: "public_handle", title: "You won Public Brand's giveaway" },
+    { brandName: "  ", displayName: "Public Person", username: "public_handle", title: "You won Public Person's giveaway" },
+    { brandName: null, displayName: "", username: "public_handle", title: "You won @public_handle's giveaway" },
+    { brandName: null, displayName: "", username: null, title: "You won a giveaway" },
+  ])("uses the public seller identity in winner titles: $title", async ({ title, ...identity }) => {
+    const [original] = await db.select({ brandName: users.brandName, displayName: users.displayName, username: users.username })
+      .from(users).where(eq(users.clerkId, S));
+    const [winner] = await db.select().from(giveawayWinners).where(eq(giveawayWinners.giveawayId, g1.id)).limit(1);
+    try {
+      await db.update(users).set(identity).where(eq(users.clerkId, S));
+      await notifyWinners(g1, [winner.id]);
+      expect(vi.mocked(sendBrandthreadEmail).mock.calls.at(-1)?.[0].subject).toBe(title);
+    } finally {
+      await db.update(users).set(original).where(eq(users.clerkId, S));
+    }
+  });
   it("claims only the selected adult winner, stores their address privately, and prevents redraw", async () => {
     const [g] = await db.insert(giveaways).values({
       sellerId: S, title: "Claim test", prizeText: "A jacket", winnerCount: 1,

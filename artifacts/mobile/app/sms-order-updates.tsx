@@ -17,7 +17,7 @@ import { useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Button } from '@/components/ui/Button';
-import { Card, ListRow } from '@/components/ui';
+import { Card, ListRow, SkeletonBlock } from '@/components/ui';
 import { SuccessSheet } from '@/components/ui/SuccessSheet';
 import { SecurityBody, SecurityErrorBox, SecurityField, SecurityIntro } from '@/components/security/SecurityFormKit';
 import { useApi, type SmsOrderUpdatesState } from '@/lib/api';
@@ -40,6 +40,7 @@ export default function SmsOrderUpdatesScreen() {
   const previewBlocked = (isBuyerDevPreview() || isSellerDevPreview()) && !isPreviewDemoMode();
 
   const [state, setState] = useState<SmsOrderUpdatesState | null>(null);
+  const [loading, setLoading] = useState(!previewBlocked);
   const [step, setStep] = useState<Step>('phone');
   const [phone, setPhone] = useState('');
   const [consent, setConsent] = useState(false);
@@ -50,14 +51,24 @@ export default function SmsOrderUpdatesScreen() {
   const [resent, setResent] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  useEffect(() => {
+  async function load() {
     if (previewBlocked) return;
-    api.notificationPrefs.sms.get()
-      .then((s) => {
-        setState(s);
-        setPhone((current) => current || s.phone || user?.primaryPhoneNumber?.phoneNumber || '');
-      })
-      .catch(() => setState({ available: false, phone: null, enabled: false }));
+    setLoading(true);
+    setError('');
+    try {
+      const result = await api.notificationPrefs.sms.get();
+      setState(result);
+      setPhone((current) => current || result.phone || user?.primaryPhoneNumber?.phoneNumber || '');
+    } catch (e) {
+      setState(null);
+      setError(apiErrorMessage(e, "Couldn't load text order updates."));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -128,7 +139,24 @@ export default function SmsOrderUpdatesScreen() {
   );
 
   let body: React.ReactNode = null;
-  if (state?.available && state.enabled) {
+  if (loading) {
+    body = (
+      <SecurityBody>
+        <View testID="sms-loading" accessibilityLabel="Loading text order updates" style={{ gap: SPACING.md }}>
+          <SkeletonBlock width="60%" height={20} />
+          <SkeletonBlock width="100%" height={52} />
+          <SkeletonBlock width="100%" height={72} />
+        </View>
+      </SecurityBody>
+    );
+  } else if (!state?.available) {
+    body = (
+      <SecurityBody>
+        <SecurityIntro>{error || 'Text order updates are currently unavailable.'}</SecurityIntro>
+        <Button label="Retry" variant="secondary" onPress={() => { void load(); }} fullWidth testID="sms-retry" />
+      </SecurityBody>
+    );
+  } else if (state.enabled) {
     body = (
       <SecurityBody>
         <Card style={s.card}>

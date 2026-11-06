@@ -45,7 +45,7 @@ export default function BackupCodes() {
     if (codes?.length || user.backupCodeEnabled) {
       showAlert('Generate new codes?', 'Your current backup codes will stop working.', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Generate new codes', style: 'destructive', onPress: () => { void generate(); } },
+        { text: 'Generate', style: 'destructive', onPress: () => { void generate(); } },
       ]);
       return;
     }

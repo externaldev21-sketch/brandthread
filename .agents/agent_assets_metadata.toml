@@ -873,3 +873,17 @@ mtime_ms = 1793952122177
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/40b18815-d023-4b1a-9f32-737a23e0cb03/fcc92149-8165-4184-8cc4-3d0c826a8f97"
 storage_version_token = "1793952187132483"
 content_type = "text/html"
+
+[[outputs]]
+id = "hHSbNs4q-xxp73FW3Myxr"
+uri = "file://.local/validation/batch-b-results.html"
+type = "html"
+title = "Batch B: results and changed files by item"
+description = "All 14 items, exact changed-file lists, existing-fix findings, test counts and remaining validation blockers."
+logical_id = "b937fbd8-1cc9-47bb-916d-4dc626a81583"
+content_hash = "sha256:1a88f80cd8f77e3de3f087945a67591075ee012ca799c4602e69ec3daa80f486"
+size = 10032
+mtime_ms = 1793953089752
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/b937fbd8-1cc9-47bb-916d-4dc626a81583/52b1cc02-85c8-4605-9625-e9adebdc10c7"
+storage_version_token = "1793953126184578"
+content_type = "text/html"

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import Constants from 'expo-constants';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 
 import { Image } from 'expo-image';
@@ -40,13 +41,14 @@ export default function AppearanceScreen() {
   const tabBarInset = useSellerTabBarInset();
   const { theme, selectTheme } = useAppTheme();
   const { preference, resolvedIconId, followsTheme, selectIcon } = useAppIconPreference();
+  const iconsEnabled = Constants.expoConfig?.extra?.nativeSurfacesBuildEnabled === true;
 
   useEffect(() => { void preloadAppearanceAssets(); }, []);
 
   const bestLevel = useBestMembershipLevel();
   // Unlockable icons aren't themes: the hero shows their name over the monochrome glow.
-  const heroPreset = presetById(isUnlockableIconId(resolvedIconId) ? 'monochrome' : resolvedIconId);
-  const heroName = isUnlockableIconId(resolvedIconId) ? unlockableIconName(resolvedIconId) : heroPreset.name;
+  const heroPreset = presetById(!iconsEnabled ? theme.id : isUnlockableIconId(resolvedIconId) ? 'monochrome' : resolvedIconId);
+  const heroName = iconsEnabled && isUnlockableIconId(resolvedIconId) ? unlockableIconName(resolvedIconId) : heroPreset.name;
 
   async function chooseTheme(id: AppThemeId) {
     if (id === theme.id) return;
@@ -90,14 +92,14 @@ export default function AppearanceScreen() {
             />
           </View>
           <Image
-            source={APPEARANCE_ICON_IMAGES[resolvedIconId]}
+            source={APPEARANCE_ICON_IMAGES[iconsEnabled ? resolvedIconId : theme.id]}
             style={styles.heroIcon}
             cachePolicy="memory-disk"
             transition={0}
           />
           <Text style={[styles.heroName, { color: theme.text }]}>{heroName}</Text>
           <Text style={[styles.heroSubtitle, { color: theme.muted }]}>
-            {followsTheme ? 'Following app theme' : 'Custom app icon'}
+            {!iconsEnabled ? 'App theme' : followsTheme ? 'Following app theme' : 'Custom app icon'}
           </Text>
         </View>
 
@@ -134,6 +136,7 @@ export default function AppearanceScreen() {
         </ScrollView>
 
         {/* Follow app theme */}
+        {iconsEnabled && <>
         <View style={[styles.followRow, { borderColor: theme.border }]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.followTitle, { color: theme.text }]}>Follow app theme</Text>
@@ -226,6 +229,7 @@ export default function AppearanceScreen() {
           {/* Keep the 4-column rhythm of the grid above (it spaces items between). */}
           {Array.from({ length: (4 - (UNLOCKABLE_ICONS.length % 4)) % 4 }, (_, i) => <View key={`pad-${i}`} style={styles.item} />)}
         </View>
+        </>}
       </ScrollView>
     </View>
   );

@@ -72,8 +72,8 @@ export const BUYER_SETTINGS_CATALOG: SettingsCatalogGroup[] = [
       { label: 'Share profile', description: 'Send your profile link or card', aliases: ['share', 'link', 'profile link'], icon: 'share-2', action: 'share-profile', audience: 'buyer' },
       { label: 'QR code', description: 'Share your Brandthread profile', aliases: ['qr', 'scan'], icon: 'grid', route: '/buyer-qr-code', audience: 'buyer' },
       { label: 'Login activity', description: 'Review devices signed into your account', aliases: ['sessions', 'devices', 'signed in'], icon: 'monitor', route: '/login-activity', audience: 'buyer', searchOnly: true },
-      { label: 'Download my data', description: 'Export your profile, orders, and messages', aliases: ['export', 'data', 'download'], icon: 'download', route: '/buyer-download-data', audience: 'shared', searchOnly: true },
-      { label: 'Delete account', description: 'Permanently erase your account and private data', aliases: ['remove account', 'close account'], icon: 'trash-2', action: 'delete-account', destructive: true, audience: 'shared', searchOnly: true },
+      { label: 'Download my data', description: 'Export your profile, orders, and messages', aliases: ['export', 'data', 'download'], icon: 'download', route: '/buyer-download-data', audience: 'shared' },
+      { label: 'Delete account', description: 'Permanently erase your account and private data', aliases: ['remove account', 'close account'], icon: 'trash-2', action: 'delete-account', destructive: true, audience: 'shared' },
     ],
   },
   {
@@ -89,7 +89,7 @@ export const BUYER_SETTINGS_CATALOG: SettingsCatalogGroup[] = [
       { label: 'Following', description: 'Brands and creators you follow', aliases: ['following', 'brands', 'following brands'], icon: 'users', route: '/(buyer)/following', audience: 'buyer' },
       { label: 'Friends', description: 'Your friends on Brandthread', aliases: ['friend', 'people'], icon: 'user-check', route: '/(buyer)/friends', audience: 'buyer' },
       { label: 'Groups', description: 'Community group chats you joined', aliases: ['community', 'group chats', 'groups'], icon: 'message-square', route: '/community', audience: 'buyer' },
-      { label: 'Invite friends', description: 'Your friend gets $5 Thread Cash when they join; you get $5 after their first order of $10 or more.', aliases: ['invite', 'referral'], icon: 'gift', route: '/buyer-invite', audience: 'buyer' },
+      { label: 'Invite friends', description: 'Your friend gets $5 Thread Cash when they join; you get $5 when their first order of $10 or more is paid.', aliases: ['invite', 'referral'], icon: 'gift', route: '/buyer-invite', audience: 'buyer' },
       { label: 'Currency', description: 'See approximate prices in your currency', aliases: ['currency', 'euro', 'pound', 'exchange rate', 'convert', 'region'], icon: 'dollar-sign', route: '/currency', audience: 'buyer', requiresFx: true },
     ],
   },
@@ -121,7 +121,7 @@ export const BUYER_SETTINGS_CATALOG: SettingsCatalogGroup[] = [
   {
     title: 'Your app & media',
     items: [
-      { label: 'Appearance', description: 'App theme and app icon', aliases: ['theme', 'color', 'dark mode', 'appearance', 'app icon', 'home screen icon'], icon: 'droplet', route: '/appearance', audience: 'shared' },
+      { label: 'Appearance', description: 'App theme', aliases: ['theme', 'color', 'dark mode', 'appearance', 'app icon', 'home screen icon'], icon: 'droplet', route: '/appearance', audience: 'shared' },
       { label: 'App Lock', description: 'Require Face ID, Touch ID, or fingerprint to open Brandthread', aliases: ['face id', 'fingerprint', 'touch id', 'biometric', 'passcode', 'lock'], icon: 'unlock', route: '/biometric-unlock', audience: 'shared' },
       { label: 'Accessibility', description: 'Motion, captions, and text size', aliases: ['accessibility', 'reduce motion', 'captions', 'text size'], icon: 'eye', route: '/buyer-settings-detail?section=accessibility', audience: 'buyer' },
       { label: 'Tips', description: 'Replay first-run tips, or turn them off', aliases: ['tips', 'tutorial', 'walkthrough', 'replay tips', 'skip tips', 'coach marks', 'gestures'], icon: 'help-circle', route: '/first-run-tips-settings', audience: 'shared' },
@@ -135,7 +135,7 @@ export const BUYER_SETTINGS_CATALOG: SettingsCatalogGroup[] = [
       { label: 'Payment methods', description: 'Cards and payment methods saved with your account', aliases: ['cards', 'billing', 'checkout payment'], icon: 'credit-card', route: '/buyer-payment-methods', audience: 'buyer' },
       { label: 'Shipping addresses', description: 'Manage saved addresses for faster checkout', aliases: ['address', 'delivery', 'shipping'], icon: 'map-pin', route: '/buyer-addresses', audience: 'buyer' },
       { label: 'Thread Cash', description: 'Your Brandthread wallet, streaks, and store credit', aliases: ['wallet', 'credit', 'balance', 'streak'], icon: 'dollar-sign', route: '/thread-cash', audience: 'buyer' },
-      { label: 'Rewards', description: 'Points and perks from the brands you shop', aliases: ['loyalty', 'points', 'rewards', 'perks'], icon: 'award', route: '/loyalty', audience: 'buyer' },
+      { label: 'Rewards', description: 'Points you earn on Brandthread purchases and referrals.', aliases: ['loyalty', 'points', 'rewards', 'perks'], icon: 'award', route: '/loyalty', audience: 'buyer' },
       { label: 'Gift cards', description: 'Gift cards you own and redeem', aliases: ['gift card', 'redeem', 'code'], icon: 'gift', route: '/buyer-gift-cards', audience: 'buyer' },
       { label: 'Shopping preferences', description: 'Sizes, fit, favorite categories, and recommendations', aliases: ['shopping', 'fit', 'recommendations'], icon: 'shopping-bag', route: '/shopping-preferences', audience: 'buyer' },
       { label: 'My sizes', description: 'Sizes and measurements', aliases: ['sizes', 'size', 'measurements', 'fit', 'height'], icon: 'maximize-2', route: '/buyer-my-sizes', audience: 'buyer' },
@@ -160,7 +160,7 @@ export const BUYER_SETTINGS_CATALOG: SettingsCatalogGroup[] = [
   },
   {
     // Instagram ends with Login › Log out. The legal pages live in About
-    // (and search); Delete account lives in Accounts Center (and search).
+    // (and search); account deletion is also visible under Your account.
     title: 'Login',
     items: [
       { label: 'Log out', description: 'Sign out of this Brandthread account', aliases: ['log out', 'logout', 'sign out'], icon: 'log-out', action: 'sign-out', audience: 'shared' },
@@ -181,7 +181,7 @@ export const SELLER_SETTINGS_CATALOG: SettingsCatalogGroup[] = [
   {
     title: 'App settings',
     items: [
-      { label: 'Appearance', description: 'App theme and app icon', aliases: ['theme', 'color', 'dark mode', 'appearance', 'app icon', 'home screen icon'], icon: 'droplet', route: '/appearance', audience: 'shared' },
+      { label: 'Appearance', description: 'App theme', aliases: ['theme', 'color', 'dark mode', 'appearance', 'app icon', 'home screen icon'], icon: 'droplet', route: '/appearance', audience: 'shared' },
       { label: 'App Lock', description: 'Require Face ID, Touch ID, or fingerprint to open Brandthread', aliases: ['face id', 'fingerprint', 'touch id', 'biometric', 'biometric unlock', 'passcode', 'lock'], icon: 'unlock', route: '/biometric-unlock', audience: 'shared' },
       { label: 'Language', description: 'Choose your preferred app language', aliases: ['language', 'languages', 'locale'], icon: 'globe', route: '/languages', audience: 'shared' },
       { label: 'Tips', description: 'Replay first-run tips, or turn them off', aliases: ['tips', 'tutorial', 'walkthrough', 'replay tips', 'skip tips', 'coach marks', 'gestures'], icon: 'help-circle', route: '/first-run-tips-settings', audience: 'shared' },
@@ -262,7 +262,7 @@ export const SELLER_SETTINGS_CATALOG: SettingsCatalogGroup[] = [
     items: [
       { label: 'Help and support', description: 'Find guides, FAQs, and contact support', aliases: ['help', 'support', 'faq'], icon: 'help-circle', route: '/help', audience: 'shared' },
       { label: 'Download my data', description: 'Export your products, orders, and customers', aliases: ['export', 'data', 'download'], icon: 'download', route: '/seller-data-export', audience: 'seller' },
-      { label: 'Invite friends', description: 'Your friend gets $5 Thread Cash when they join; you get $5 after their first order of $10 or more.', aliases: ['invite', 'referral'], icon: 'gift', route: '/buyer-invite', audience: 'seller' },
+      { label: 'Invite friends', description: 'Your friend gets $5 Thread Cash when they join; you get $5 when their first order of $10 or more is paid.', aliases: ['invite', 'referral'], icon: 'gift', route: '/buyer-invite', audience: 'seller' },
       { label: 'About Brandthread', description: 'App version, terms, policies, and licenses', aliases: ['about', 'version', 'legal', 'licenses'], icon: 'info', route: '/buyer-settings-detail?section=about', audience: 'seller' },
       ...LEGAL_ITEMS,
     ],

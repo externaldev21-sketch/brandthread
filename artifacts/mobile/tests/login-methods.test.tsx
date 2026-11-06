@@ -189,6 +189,7 @@ type TestUser = {
   passwordEnabled: boolean;
   primaryEmailAddress: { emailAddress: string } | null;
   twoFactorEnabled: boolean;
+  backupCodeEnabled: boolean;
   reload: ReturnType<typeof vi.fn>;
   updatePassword: ReturnType<typeof vi.fn>;
   createExternalAccount: ReturnType<typeof vi.fn>;
@@ -219,6 +220,7 @@ function makeUser(accounts: ExternalAccount[] = []): TestUser {
     passwordEnabled: false,
     primaryEmailAddress: null,
     twoFactorEnabled: false,
+    backupCodeEnabled: false,
     reload: vi.fn(async () => {
       rerenderUser?.();
     }),
@@ -459,6 +461,18 @@ describe('LoginMethods authenticator setup backup codes', () => {
   it('generates codes with createBackupCode when verify returns none', async () => {
     currentUser.verifyTOTP.mockResolvedValueOnce({ backupCodes: [] });
     await startAndVerify();
+    expect(currentUser.createBackupCode).toHaveBeenCalledOnce();
+    expect(textContent()).toContain('fresh-1');
+  });
+
+  it('confirms before replacing existing backup codes during setup', async () => {
+    currentUser.backupCodeEnabled = true;
+    currentUser.verifyTOTP.mockResolvedValueOnce({ backupCodes: [] });
+    await startAndVerify();
+    expect(currentUser.createBackupCode).not.toHaveBeenCalled();
+    expect(alertMock).toHaveBeenCalledWith('Generate new codes?', 'Your current backup codes will stop working.', expect.any(Array), undefined);
+    expect(lastAlertButtons().map(button => button.text)).toEqual(['Cancel', 'Generate']);
+    await act(async () => { lastAlertButtons()[1].onPress?.(); });
     expect(currentUser.createBackupCode).toHaveBeenCalledOnce();
     expect(textContent()).toContain('fresh-1');
   });
