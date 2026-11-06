@@ -36,8 +36,24 @@ describe('orderService (audit)', () => {
       payment: { totalCents: 123456 }, paymentStatus: 'paid', fulfillmentStatus: 'unfulfilled',
     } as unknown as Order;
     const [, row] = (await exportOrdersCsv([order])).split('\n');
-    expect(row.split('","')).toHaveLength(6);
-    expect(row).toContain('"Lee, Ana"');
-    expect(row).toContain('"$1,234.56"');
+    expect(row).toBe('BT-1,"Lee, Ana",2026-10-01,"$1,234.56",paid,unfulfilled');
+  });
+
+  it.each(['=', '+', '-', '@', '\t', '\r'])('protects the alternate order export from prefix %j, including multiline cells', async prefix => {
+    const value = `${prefix}payload,"quoted"\nnext\rline`;
+    const encoded = `"'${prefix}payload,""quoted""\nnext\rline"`;
+    const order = {
+      orderNumber: value, customer: { name: value }, createdAt: '2026-10-01T00:00:00.000Z',
+      payment: { totalCents: 123456 }, paymentStatus: 'paid', fulfillmentStatus: 'unfulfilled',
+    } as unknown as Order;
+
+    // Call the service's alternate exporter, not a duplicate of its CSV helper.
+    expect(await exportOrdersCsv([order])).toBe(
+      `Order #,Customer,Date,Total,Payment,Fulfillment\n${encoded},${encoded},2026-10-01,"$1,234.56",paid,unfulfilled`,
+    );
+  });
+
+  it('retains the alternate export header when no orders are selected', async () => {
+    expect(await exportOrdersCsv([])).toBe('Order #,Customer,Date,Total,Payment,Fulfillment');
   });
 });

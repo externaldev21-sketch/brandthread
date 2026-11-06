@@ -119,6 +119,7 @@ describe("CSV", () => {
     ["-2", "'-2"],
     ["@cmd", "'@cmd"],
     ["\tx", "'\tx"],
+    ["\rx", "\"'\rx\""],
     ["plain", "plain"],
     ['say "hi"', '"say ""hi"""'],
     ["a,b", '"a,b"'],
@@ -144,6 +145,33 @@ describe("CSV", () => {
     expect(csv.split("\r\n").length).toBeGreaterThan(10);
     expect(csv.endsWith("\r\n")).toBe(true);
     expect(csv).toContain("Gross sales,1.00");
+  });
+
+  it.each(["=", "+", "-", "@", "\t", "\r"])("protects statement metadata and transaction cells with prefix %j", prefix => {
+    const value = `${prefix}payload,"quoted"\nnext\rline`;
+    const encoded = `"'${prefix}payload,""quoted""\nnext\rline"`;
+    const statement = buildStatement({
+      month: "2026-08", now: NOW,
+      transactions: [txn({
+        id: value, created: "2026-08-02T00:00:00Z", type: "refund",
+        amount: -12345, fee: 5, description: value, source: "ch_hostile",
+      })],
+      orderNumbersBySource: new Map([["ch_hostile", value]]),
+    });
+    statement.period.label = value;
+    const csv = statementToCsv(statement);
+    expect(csv.startsWith(`Brandthread seller statement,${encoded}\r\n`)).toBe(true);
+    expect(csv).toContain(
+      'Date,Category,Type,Order,Description,Amount,Platform fee,Stripe fee,Net,Currency,Transaction ID\r\n',
+    );
+    expect(csv).toContain(
+      `2026-08-02T00:00:00.000Z,refund,refund,${encoded},${encoded},'-123.45,0.00,'-0.05,'-123.50,USD,${encoded}\r\n`,
+    );
+    expect(csv).toContain("Summary,Amount\r\n");
+    expect(csv).toContain("Refunds,'-123.45\r\n");
+    // Exporting must not mutate the money or source text.
+    expect(statement.lines[0]).toMatchObject({ description: value, amountCents: -12345, netCents: -12350 });
+    expect(csv.endsWith("\r\n")).toBe(true);
   });
 });
 

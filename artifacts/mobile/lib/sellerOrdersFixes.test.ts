@@ -37,6 +37,17 @@ describe('CSV export (item 30)', () => {
   it('names the file by date', () => {
     expect(csvFilename('orders', new Date(2026, 9, 7))).toBe('orders-2026-10-07.csv');
   });
+  it.each(['=', '+', '-', '@', '\t', '\r'])('protects buildCsv headers and data with prefix %j', prefix => {
+    const value = `${prefix}payload,"quoted"\nnext\rline`;
+    const encoded = `"'${prefix}payload,""quoted""\nnext\rline"`;
+    expect(buildCsv([value, 'Ordinary header'], [[value, 'plain'], [null, 1234.56]]))
+      .toBe(`${encoded},Ordinary header\r\n${encoded},plain\r\n,1234.56\r\n`);
+  });
+  it('keeps header-only exports and ordinary multiline text intact', () => {
+    expect(buildCsv(['A', 'B'], [])).toBe('A,B\r\n');
+    expect(buildCsv(['Text'], [['say "hi",\nnext\rline']]))
+      .toBe('Text\r\n"say ""hi"",\nnext\rline"\r\n');
+  });
   it.each(['=1+1', '+SUM(A1)', '-2+3', '@SUM(A1)', '\t=1', '\r=1'])('neutralizes spreadsheet formulas before CSV quoting: %j', value => {
     const escaped = escapeCsvCell(value);
     const decoded = escaped.startsWith('"') ? escaped.slice(1, -1).replace(/""/g, '"') : escaped;

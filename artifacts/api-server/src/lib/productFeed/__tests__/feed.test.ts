@@ -1,4 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+// feedCsv uses the real seller-export serializer, but not its DB/auth plumbing.
+vi.mock("@workspace/db", () => ({ db: {}, products: {}, orders: {}, customers: {} }));
+vi.mock("../../../middlewares/requireAuth", () => ({ requireAuth: vi.fn() }));
+vi.mock("../../../middlewares/requireRole", () => ({ teamContext: () => vi.fn(), requireRole: () => vi.fn() }));
+vi.mock("../../customerPrivacySettings", () => ({
+  DEFAULT_CUSTOMER_PRIVACY: {}, loadCustomerPrivacy: vi.fn(), maskExportRows: vi.fn(),
+}));
 import { absoluteImages, buildFeedItems, feedCsv, formatFeedPrice, googleCategoryFor, META_COLUMNS, TIKTOK_COLUMNS } from "../feed";
 
 const origin = "https://brandthread.app";
@@ -111,5 +118,42 @@ describe("feed CSV", () => {
 
   it("an empty catalog is a header-only file", () => {
     expect(feedCsv("meta", [])).toBe(`${META_COLUMNS.join(",")}\n`);
+  });
+
+  describe.each(["meta", "tiktok"] as const)("%s spreadsheet safety", platform => {
+    it.each(["=", "+", "-", "@", "\t", "\r"])("escapes prefix %j in every free-text feed column", prefix => {
+      const value = `${prefix}payload,"quoted"\nnext\rline`;
+      const encoded = `"'${prefix}payload,""quoted""\nnext\rline"`;
+      // FeedItem is the actual serializer input; do not mock toCSV.
+      const item = {
+        ...items[0], id: value, itemGroupId: value, title: value, description: value,
+        brand: value, size: value, color: value,
+      };
+      const header = platform === "meta"
+        ? "id,title,description,availability,condition,price,link,image_link,brand,additional_image_link,item_group_id,sale_price,google_product_category,size,color"
+        : "sku_id,title,description,availability,condition,price,link,image_link,brand,additional_image_link,item_group_id,sale_price,google_product_category,size,color";
+      expect(feedCsv(platform, [item])).toBe(
+        `${header}\n${encoded},${encoded},${encoded},in stock,new,12.00 USD,https://brandthread.app/store/product/p1,https://cdn.example.com/a.jpg,${encoded},"https://brandthread.app/api/storage/b.jpg,https://cdn.example.com/c.jpg",${encoded},,Apparel & Accessories > Clothing > Shirts & Tops,${encoded},${encoded}\n`,
+      );
+      expect(feedCsv(platform, [])).toBe(`${header}\n`);
+    });
+
+    it.each(["=", "+", "-", "@", "\t", "\r"])("keeps the product-to-feed pipeline safe after whitespace normalization for prefix %j", prefix => {
+      const value = `${prefix}payload,"quoted"\nnext\rline`;
+      const pipelineItems = buildFeedItems({
+        products: [{ ...product, name: value, description: value }],
+        variants: [{ id: "v1", productId: "p1", size: value, color: value, priceCents: 1200, compareAtPriceCents: null, stock: 1 }],
+        brand: value, origin,
+      });
+      const cleanValue = `${prefix === "\t" || prefix === "\r" ? "" : prefix}payload,"quoted" next line`;
+      expect(pipelineItems).toHaveLength(1);
+      expect(pipelineItems[0]).toMatchObject({
+        title: cleanValue, description: cleanValue, brand: cleanValue, size: cleanValue, color: cleanValue,
+      });
+      const expected = `"${prefix === "\t" || prefix === "\r" ? "" : `'${prefix}`}payload,""quoted"" next line"`;
+      const csv = feedCsv(platform, pipelineItems);
+      expect(csv).toContain(`\nv1,${expected},${expected},in stock,new,12.00 USD,`);
+      expect(csv.endsWith(`,${expected},${expected}\n`)).toBe(true);
+    });
   });
 });

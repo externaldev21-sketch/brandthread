@@ -21,13 +21,14 @@ const txns = [
 ];
 
 let connected = true;
+let accountId = "acct_1";
 let server: Server;
 let base = "";
 
 beforeAll(async () => {
   const router = createStatementsRouter({
     now: () => NOW,
-    getStripeAccount: async () => (connected ? "acct_1" : null),
+    getStripeAccount: async () => (connected ? accountId : null),
     listTransactions: async () => txns,
     orderNumbersBySource: async () => new Map([["ch_1", "BT-1"]]),
     firstSaleAt: async () => new Date("2026-07-20T00:00:00Z"),
@@ -61,6 +62,31 @@ describe("finance statements routes", () => {
     expect(res.headers.get("content-type")).toContain("text/csv");
     expect(res.headers.get("content-disposition")).toBe('attachment; filename="brandthread-statement-2026-08.csv"');
     expect(await res.text()).toContain("'=evil()");
+  });
+
+  it.each(["=", "+", "-", "@", "\t", "\r"])("protects monthly statement downloads with prefix %j", async prefix => {
+    const original = txns[0].description;
+    const originalAccountId = accountId;
+    const value = `${prefix}payload,"quoted"\nnext\rline`;
+    const encoded = `"'${prefix}payload,""quoted""\nnext\rline"`;
+    txns[0].description = value;
+    // Closed monthly statements are cached by Connect account + month. Give
+    // each fixture its own account so every payload reaches the serializer.
+    accountId = `acct_csv_${prefix.charCodeAt(0)}`;
+    try {
+      const res = await fetch(`${base}/2026-08.csv`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/csv");
+      expect(res.headers.get("content-disposition")).toBe('attachment; filename="brandthread-statement-2026-08.csv"');
+      const csv = await res.text();
+      expect(csv).toContain("Summary,Amount\r\nGross sales,50.00\r\n");
+      expect(csv).toContain("Date,Category,Type,Order,Description,Amount,Platform fee,Stripe fee,Net,Currency,Transaction ID\r\n");
+      expect(csv).toContain(`2026-08-05T10:00:00.000Z,sale,charge,BT-1,${encoded},50.00,'-2.50,0.00,47.50,USD,txn_a\r\n`);
+      expect(csv.endsWith("\r\n")).toBe(true);
+    } finally {
+      txns[0].description = original;
+      accountId = originalAccountId;
+    }
   });
 
   it("returns a PDF", async () => {

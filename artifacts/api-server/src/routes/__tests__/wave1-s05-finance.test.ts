@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   attempts: [] as any[],
   txnListParams: [] as any[],
   payoutListParams: [] as any[],
+  transactions: [] as any[],
 }));
 
 vi.mock("../../middlewares/requireAuth", () => ({
@@ -90,7 +91,7 @@ vi.mock("../../lib/stripe", () => ({
       balance: { retrieve: async () => ({ available: [{ currency: "usd", amount: state.available }], pending: [] }) },
       payouts: { list: async () => ({ data: [], has_more: false }) },
       balanceTransactions: {
-        list: async (params: any) => { state.txnListParams.push(params); return { data: [], has_more: false }; },
+        list: async (params: any) => { state.txnListParams.push(params); return { data: state.transactions, has_more: false }; },
       },
     };
   },
@@ -119,6 +120,32 @@ beforeEach(() => {
   state.attempts = [];
   state.txnListParams.length = 0;
   state.payoutListParams.length = 0;
+  state.transactions = [];
+});
+
+describe("GET /statement.csv spreadsheet safety", () => {
+  it.each(["=", "+", "-", "@", "\t", "\r"])("escapes prefix %j through the finance download route", async prefix => {
+    const value = `${prefix}payload,"quoted"\nnext\rline`;
+    const encoded = `"'${prefix}payload,""quoted""\nnext\rline"`;
+    state.transactions = [{
+      created: 0, type: "refund", amount: -12345, net: -12350, fee: 5,
+      currency: "usd", status: "available", reporting_category: value, description: value,
+    }];
+    const res = await fetch(`${baseUrl}/api/finance/statement.csv`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/csv");
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="brandthread-statement-\d{4}-\d{2}-\d{2}\.csv"$/);
+    expect(await res.text()).toBe(
+      `Date,Type,Amount,Net,Fee,Currency,Status,Category,Description\n"1970-01-01T00:00:00.000Z","refund","'-123.45","'-123.50","0.05","USD","available",${encoded},${encoded}`,
+    );
+    expect(state.txnListParams).toEqual([{ limit: 100 }]);
+  });
+
+  it("keeps a header-only download when Stripe returns no transactions", async () => {
+    const res = await fetch(`${baseUrl}/api/finance/statement.csv`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("Date,Type,Amount,Net,Fee,Currency,Status,Category,Description");
+  });
 });
 
 describe("GET /summary available matches /balance", () => {
