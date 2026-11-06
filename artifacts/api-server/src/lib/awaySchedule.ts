@@ -107,7 +107,7 @@ function dayIsOpen(mask: number, weekday: number): boolean {
 interface Interval { start: number; end: number }
 
 /** Business-hour intervals (UTC ms) that start on the local days surrounding
- *  `now` (seven days back covers weekly schedules and overnight spill). */
+ *  `now` (eight days back covers weekly schedules and overnight spill). */
 function businessIntervals(s: AwaySettings, now: Date): Interval[] {
   const today = localParts(now, s.timezone);
   const out: Interval[] = [];

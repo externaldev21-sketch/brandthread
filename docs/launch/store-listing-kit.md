@@ -25,7 +25,7 @@ fails if a value goes over its limit or if the **Used** column here goes stale.
 | Promotional text | 147 | 170 | App Store | `app-store-metadata.md` |
 | Keywords | 96 | 100 | App Store | `app-store-metadata.md` (no spaces after commas) |
 | Short description | 72 | 80 | Google Play | `app-store-metadata.md` |
-| Long description | 1030 | 4000 | App Store and Play | `app-store-metadata.md` |
+| Long description | 1023 | 4000 | App Store and Play | `app-store-metadata.md` |
 
 Release notes are checked against 4000 (App Store) and 500 (Google Play) below.
 
@@ -85,7 +85,7 @@ Play Console, App content, Data safety.
 | --- | --- |
 | Does the app collect or share required user data types? | Yes |
 | Is all collected data encrypted in transit? | Yes (HTTPS only) |
-| Do you provide a way for users to request data deletion? | Yes. In app: Settings, Danger zone, Delete account. Play also asks for a URL that works outside the app: see "Open items" below. |
+| Do you provide a way for users to request data deletion? | Yes. Buyers: Settings and activity → Delete account. Sellers: Settings → Delete account or store. Play also asks for a URL that works outside the app: see "Open items" below. |
 | Independent security review | No |
 
 **Data types**

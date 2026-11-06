@@ -887,3 +887,17 @@ mtime_ms = 1793953089752
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/b937fbd8-1cc9-47bb-916d-4dc626a81583/52b1cc02-85c8-4605-9625-e9adebdc10c7"
 storage_version_token = "1793953126184578"
 content_type = "text/html"
+
+[[outputs]]
+id = "n2E5RutPH2wDJxyLfu2KT"
+uri = "file://.local/validation/batch-c-results.html"
+type = "html"
+title = "Batch C — files, checks and legal notes"
+description = "Files changed for every item, exact typecheck failures, all 31 remaining lawyer-review notes, and both legal entity/address placeholders."
+logical_id = "a71979ef-86fd-4a70-bb73-59e10a09e113"
+content_hash = "sha256:492f43faec13859406567145392788c5829275ba2ac2eb81da82ebebdb69b227"
+size = 16413
+mtime_ms = 1793955740570
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/a71979ef-86fd-4a70-bb73-59e10a09e113/7e3f4ed8-ca2d-46b5-bc59-53be53c93555"
+storage_version_token = "1793955789925306"
+content_type = "text/html"

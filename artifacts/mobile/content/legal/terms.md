@@ -8,9 +8,9 @@ Version: 2026-10-31
 - You need to be 13 or older to use Brandthread, and 18 or older to sell, get payouts or work with manufacturers.
 - Sellers, not Brandthread, sell the products in their stores. Seller policies and your legal rights apply. A not-received claim for a parcel still in transit or out for delivery allows one five-day extension of its original item deadline; see “Delivery deadlines and carrier delays” below.
 - Money for preorders and drops is held until the seller adds tracking for your order. If a drop is cancelled, fails to reach production, or the seller can’t ship your order, you get a full refund to your original payment method.
-- Sellers pay a 5% platform fee on item prices after discounts plus shipping, excluding sales tax.
+- Sellers pay a 5% platform fee on item prices after discounts plus shipping, never tax. Stripe's standard processing fee (2.9% + 30¢ for US cards) is also deducted from the seller's payout.
 - You own what you post and give Brandthread a license to show it. Break the Community Guidelines and we can remove content or suspend or close your account.
-- You can delete your account in Settings → Delete account. Questions: legal@brandthread.app.
+- You can delete your account in Settings and activity → Delete account (buyers) or Settings → Delete account or store (sellers). Questions: legal@brandthread.app.
 
 This summary isn’t the agreement. The full text below is.
 
@@ -69,7 +69,7 @@ Some products are sold as preorders or limited drops before they are made or shi
 
 ## Selling on Brandthread
 
-- Platform fee: Brandthread charges sellers 5% of item prices after discounts plus shipping, excluding sales tax. The fee is deducted automatically when the payment is made or when held drop funds are released.
+- Platform fee: Brandthread charges sellers 5% of item prices after discounts plus shipping, never tax. Stripe's standard processing fee (2.9% + 30¢ for US cards) is also deducted from the seller's payout. The platform fee is deducted automatically when the payment is made or when held drop funds are released.
 [LAWYER REVIEW] Confirm how Stripe processing fees are handled between Brandthread and sellers.
 - Payouts require a Stripe Connect account in good standing. Stripe may request identity, business, tax and bank details and may delay, hold or reverse payouts under its terms. You authorize Brandthread and Stripe to deduct refunds, chargebacks, disputes, platform fees and other amounts you owe from your balance.
 - Seller subscriptions give access to plan features and limits shown before you subscribe. Subscriptions renew automatically until cancelled. Billing is handled by Stripe or the app store you subscribed through; cancel there. Cancelling stops future renewals; access continues to the end of the paid period. Refunds follow the billing provider’s rules and the law.
@@ -117,7 +117,7 @@ Brandthread uses providers such as Clerk (sign-in), Stripe (payments, payouts an
 
 ## Ending your account
 
-You can delete your account at any time in Settings → Delete account, after settling any open orders, held drop funds, returns, disputes and payouts. Deletion removes your profile and content and deletes your sign-in; we keep limited records as described in the Privacy Policy.
+You can delete your account at any time in Settings and activity → Delete account (buyers) or Settings → Delete account or store (sellers), after settling any open orders, held drop funds, returns, disputes and payouts. Deletion removes your profile and content and deletes your sign-in; we keep limited records as described in the Privacy Policy.
 
 We may suspend or terminate accounts as described above. Terms that by their nature should survive — such as payment obligations, content licenses for shared content, disclaimers, limits of liability and dispute terms — survive.
 

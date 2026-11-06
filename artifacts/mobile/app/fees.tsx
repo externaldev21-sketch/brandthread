@@ -39,7 +39,7 @@ export default function FeesScreen() {
             <>
               <Text style={styles.sectionTitle}>Selling fees</Text>
               <View style={styles.card} testID="fees-table">
-                <FeeRow styles={styles} label="Brandthread fee" note="On the item price + shipping" value={bpsToPercentLabel(schedule.platformFeeBps)} />
+                <FeeRow styles={styles} label="Brandthread fee" note="On items after discounts + shipping, never tax" value={bpsToPercentLabel(schedule.platformFeeBps)} />
                 <FeeRow styles={styles} label="Payment processing" note="On the total the buyer pays" value={processingRateLabel(schedule)} last />
               </View>
 
@@ -83,7 +83,7 @@ export default function FeesScreen() {
                   </View>
                 ) : null}
               </View>
-              <Text testID="fees-tax-note" style={styles.feeNote}>Payment processing is also charged on any sales tax the buyer pays.</Text>
+              <Text testID="fees-tax-note" style={styles.feeNote}>Stripe's standard processing fee (2.9% + 30¢ for US cards) is deducted from your payout and also applies to any sales tax the buyer pays.</Text>
             </>
           )}
         </ScrollView>

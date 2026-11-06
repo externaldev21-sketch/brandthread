@@ -145,7 +145,7 @@ export default function FindFriendsContacts() {
     }
   }
 
-  if (!CONTACT_SYNC_ENABLED && !demo) {
+  if (Platform.OS === 'android' || (!CONTACT_SYNC_ENABLED && !demo)) {
     return (
       <View style={s.page}>
         <ScreenHeader title="Find friends" onBack={() => goBackOr(router)} />
@@ -160,7 +160,7 @@ export default function FindFriendsContacts() {
     return (
       <NativeOnlyFeature
         title="Find friends from contacts"
-        description="Checking your contacts works in the Brandthread app on iOS and Android."
+        description="Checking your contacts works in the Brandthread app on iOS."
         icon="users"
       />
     );

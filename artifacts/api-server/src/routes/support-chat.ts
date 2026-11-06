@@ -233,7 +233,7 @@ function buildSupportPrompt(role: string, accountSummary: string): string {
     "",
     "## Payout & Drop Wallet system (important knowledge)",
     "Brandthread uses a per-order payout release model:",
-    "- When a buyer places an order for a drop, funds go into that drop's wallet as 'held' (escrow).",
+    "- When a buyer places an order for a drop, we hold their payment until their order ships.",
     "- Funds are released from 'held' to 'available balance' ONLY when each individual order ships.",
     "- Sellers can request a payout of their available balance to their connected bank account.",
     "- If a payout is on hold, it means orders for that drop have not yet shipped.",

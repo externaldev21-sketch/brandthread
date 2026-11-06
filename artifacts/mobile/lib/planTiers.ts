@@ -140,7 +140,7 @@ export function compareRows(tiers: PlanTier[], commissionPercent: number | null)
     { label: 'Analytics', cells: tiers.map((t) => analyticsCell(t.features)) },
     { label: 'AI credits a month', cells: tiers.map((t) => limitValue(t.limits.aiCreditsPerMonth)) },
     { label: 'Live selling', cells: tiers.map((t) => flag(t.features.liveSelling)) },
-    { label: 'Drops and pre-orders with escrow', cells: tiers.map((t) => flag(t.features.dropsPreorders)) },
+    { label: 'Drops and pre-orders — we hold your payment until your order ships', cells: tiers.map((t) => flag(t.features.dropsPreorders)) },
     { label: 'Marketing emails a month', cells: tiers.map((t) => limitValue(t.limits.marketingEmailsPerMonth)) },
     { label: 'Boost and featured slots', cells: tiers.map((t) => flag(t.features.boostSlots)) },
     { label: 'Custom domain', cells: tiers.map((t) => flag(t.features.customDomain)) },

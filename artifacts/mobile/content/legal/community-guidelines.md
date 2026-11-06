@@ -61,8 +61,8 @@ They cover posts, videos, slideshows, captions, comments, stories, live streams 
 
 - Report anything — a post, video, live stream, comment, story, product, profile or message — from its ⋯ menu. Reports are anonymous.
 - Block anyone from their profile, a comment, a live chat or a conversation. You won’t see each other’s content or be able to message each other, and they aren’t notified.
-- Mute words and phrases in Settings → Muted words to hide comments and posts that contain them.
-- Manage everything in Settings → Blocked accounts and Settings → Muted words.
+- Mute words and phrases in Settings and activity → Muted words (buyers) or Settings → Muted words (sellers) to hide comments and posts that contain them.
+- Manage blocked people in Settings and activity → Blocked (buyers) or Settings → Blocked accounts (sellers).
 
 ## How we enforce these Guidelines
 
@@ -79,7 +79,7 @@ We use automated filters and human review. Our safety team reviews reports and f
 - Each time we take action on something you posted or listed — removing it, warning you, or suspending your account — you get one strike, however many people reported it. Upheld intellectual property takedowns count too.
 - A strike stays active for 90 days.
 - At 3 active strikes, a moderator reviews your account for suspension.
-- See your strikes, and what happened to the reports you filed, in Settings → Accounts Center → Account status.
+- See your strikes, and what happened to the reports you filed, in Settings and activity → Accounts Center → Account status (buyers) or Settings → Security → Account status (sellers).
 
 ## Appeals and contact
 

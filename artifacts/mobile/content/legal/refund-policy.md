@@ -8,7 +8,7 @@ Version: 2026-10-31
 - You can cancel an order from your order page before it ships. A preorder can be cancelled while its drop is still collecting orders.
 - Once an order ships, you can request a return from your order page. The seller approves or denies it under their return policy.
 - If a drop is cancelled or isn’t fulfilled by its deadline, every unshipped order is refunded in full automatically. You don’t need to ask.
-- Refunds go back to your original payment method. Any part you paid with Thread Cash goes back to your Thread Cash balance.
+- Depending on the return and how you paid, the app offers your original payment method, Thread Cash or store credit. Any part paid with Thread Cash returns to Thread Cash.
 - Not received? Report it from your order. A parcel still in transit or out for delivery gets one five-day extension of its original item deadline, then a refund if still undelivered; carrier failure can end the extension early. See below, or contact support@brandthread.app.
 
 ## Overview
@@ -21,7 +21,7 @@ This policy explains how cancellations, returns and refunds work when you buy on
 - Every checkout on Brandthread is paid through Brandthread. Keep your conversation and payment on Brandthread so we can help if something goes wrong.
 - If an order doesn’t arrive, isn’t as described, or a seller can’t ship it, contact the seller first from your order. If you can’t resolve it, contact Brandthread support and we’ll review it.
 - Funds for preorders and drops are held by Brandthread until the seller ships your order, which is what lets us refund you if the drop doesn’t happen.
-- Refunds always go back to the original payment method. If you paid any part with Thread Cash, that part returns to your Thread Cash balance.
+- The app shows the refund choices available for your return: original payment method, Thread Cash or store credit, as applicable. Any part paid with Thread Cash returns to Thread Cash.
 
 ## Delivery deadlines and carrier delays
 
@@ -48,7 +48,7 @@ This is not a general guarantee of every purchase and does not limit your statut
 - Only one return request can be open for an order at a time. You can submit a new request if the earlier one was denied.
 - The seller reviews your request and approves or denies it, and you are notified by email of the outcome. The seller’s return policy, including any return window and who pays for return shipping, determines what is accepted.
 [LAWYER REVIEW] Decide whether Brandthread sets a minimum return window and return-shipping rule for all sellers, and confirm regional statutory return rights (for example cooling-off periods).
-- When a return is approved, the seller issues the refund for the full order or for the amount they approve. The refund goes to your original payment method and usually appears within a few business days, depending on your bank.
+- For an approved return with a prepaid return label, the refund is issued automatically when the carrier first scans the return package. For returns without a prepaid label, the seller issues the refund for the approved amount. The app shows the available refund methods: original payment method, Thread Cash or store credit. Card refunds usually appear within a few business days, depending on your bank.
 [LAWYER REVIEW] Confirm how shipping and sales tax are treated on partial refunds.
 
 ## Preorders and drops

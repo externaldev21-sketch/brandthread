@@ -79,7 +79,7 @@ describe('Fees & payments calculator', () => {
     await type('fees-shipping-input', '8');
     const resultText = text(byId('fees-calculator-result'));
     expect(resultText).toBe('Sale price$50.00Shipping$8.00Brandthread fee (5%)-$2.90Payment processing-$1.98You receive$53.12');
-    expect(labels()).toContain('Payment processing is also charged on any sales tax the buyer pays.');
+    expect(labels()).toContain("Stripe's standard processing fee (2.9% + 30¢ for US cards) is deducted from your payout and also applies to any sales tax the buyer pays.");
     await type('fees-shipping-input', '');
     expect(text(byId('fees-calculator-result'))).not.toContain('Shipping');
     expect(text(byId('fees-calculator-result'))).toContain('$45.75');

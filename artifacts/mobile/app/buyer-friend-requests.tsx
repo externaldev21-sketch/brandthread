@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, ScrollView, FlatList,
+  View, Text, ScrollView, FlatList, Platform,
   StyleSheet,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -458,7 +458,7 @@ export default function BuyerFriendRequestsScreen() {
         {loadFailed && !loading && incoming.length === 0 && sent.length === 0 && suggestions.length === 0 ? (
           <View style={{ padding: SPACING.md }}><RetryRow label="Couldn't load people" onRetry={() => { void loadData(); }} /></View>
         ) : (<>
-        {CONTACT_SYNC_ENABLED && (
+        {CONTACT_SYNC_ENABLED && Platform.OS !== 'android' && (
           <PressableScale
             testID="find-from-contacts"
             style={s.contactsRow}

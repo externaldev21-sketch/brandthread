@@ -19,24 +19,15 @@ the privacy answers below — do not let these two documents disagree).
 
 > **Brandthread is the home for independent streetwear — as a shopper and as a seller.**
 >
-> **Shop.** Scroll a video-first feed of drops from independent labels, shop the post
-> straight from a video or photo, follow the sellers you like, and check out securely.
-> Save pieces, track orders, and message sellers directly.
+> **Shop.** Scroll a video-first feed of drops from independent labels, shop the post straight from a video or photo, follow the sellers you like, and check out securely. Save pieces, track orders, and message sellers directly.
 >
-> **Sell.** Set up your own storefront in minutes: list products, run inventory, go live,
-> message customers, track orders and payouts, and grow with built-in analytics and
-> marketing tools.
+> **Sell.** Set up your own storefront in minutes: list products, run inventory, go live, message customers, track orders and payouts, and grow with built-in analytics and marketing tools.
 >
-> **Design.** Brandthread's built-in Design Studio gives sellers AI-assisted mockups,
-> background removal, and a canvas editor to turn an idea into a sellable product —
-> without leaving the app.
+> **Design.** Brandthread's built-in Design Studio gives sellers AI-assisted mockups, background removal, and a canvas editor to turn an idea into a sellable product — without leaving the app.
 >
-> Every account can switch between shopping and selling. Choose a look from twelve
-> built-in app themes. Your data is never sold, and account deletion is always one tap
-> away in Settings.
+> Every account can switch between shopping and selling. Choose a look from twelve built-in app themes. Your data is never sold, and you can delete your account anytime in Settings.
 >
-> Brandthread is free to browse and buy. Selling plans and premium seller tools are
-> available as auto-renewing subscriptions, managed through your Apple/Google account.
+> Brandthread is free to browse and buy. Selling plans and premium seller tools are available as auto-renewing subscriptions, managed through your App Store account.
 
 ## "What's new" template
 
@@ -100,7 +91,7 @@ reviewer notes field):
 > 1. **Physical goods checkout** (buyer cart/checkout, and manufacturer sample orders) —
 >    Stripe Checkout, opened via an in-app browser session. This is a marketplace of
 >    physical, shippable goods, consistent with guideline 3.1.3.
-> 2. **Seller subscription plans** (Settings → Plan & subscription, and the in-app
+> 2. **Seller subscription plans** (Settings → Plan, and the in-app
 >    paywall) — Apple/Google in-app purchase via RevenueCat. This is the only path to
 >    unlock premium seller tools.
 > 3. **Boost, Create ad and Featured on Discover** (seller Studio → Boost) — Apple/Google
@@ -113,7 +104,7 @@ reviewer notes field):
 > seller account are provided with instructions for reaching checkout, messaging, live
 > video, the Design Studio and the seller paywall.
 >
-> **Account deletion:** Settings → Danger zone → Delete account → type DELETE to confirm.
+> **Account deletion:** Settings and activity → Delete account (buyers) or Settings → Delete account or store (sellers) → type DELETE to confirm.
 > This permanently deletes the account; some order records are anonymized rather than
 > deleted where required for payment/tax/dispute records, consistent with our Privacy
 > Policy.
@@ -149,7 +140,7 @@ production database:
    - **Buyer:** browse the feed → open a product from a post ("shop the post") → add to
      cart → checkout → view the order in Orders → message the seller from the order.
    - **Seller:** Studio → Products (see existing listing) → Orders (see the buyer's
-     order) → Settings → Plan & subscription (see the active paid plan) → Studio → Go
+     order) → Settings → Plan (see the active paid plan) → Studio → Go
      live (camera permission prompt is expected here).
 5. Re-verify both accounts still work right before hitting Submit — Clerk sessions and
    Stripe test-mode data can expire between prep and the actual review window.

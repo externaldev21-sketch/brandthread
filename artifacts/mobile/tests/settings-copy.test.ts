@@ -68,7 +68,7 @@ describe('settings and support copy regression coverage', () => {
   it('matches the real order and account menu labels', () => {
     const help = source('app/help.tsx');
     for (const path of [
-      'Settings and activity → Accounts Center → Delete account',
+      'Settings and activity → Delete account',
       'Settings → Delete account or store',
       'Settings and activity → Orders and returns', 'Settings → Your purchases',
     ]) expect(help).toContain(path);

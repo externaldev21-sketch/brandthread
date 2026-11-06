@@ -202,7 +202,7 @@ export async function releaseJobPayout(
       await rollback();
       throw new FreelancerJobError(
         409,
-        "Couldn't verify the escrow payment for this job — try again shortly.",
+        "Couldn't verify the held payment for this job — try again shortly.",
         "SOURCE_CHARGE_UNAVAILABLE",
       );
     }

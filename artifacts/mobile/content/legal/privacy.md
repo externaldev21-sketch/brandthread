@@ -8,7 +8,7 @@ Version: 2026-10-31
 - We collect what you give us, like your account, orders, posts, messages and uploads, plus device and log data. Stripe handles card and bank details, and we never get the full numbers.
 - We don’t sell your personal information, and we don’t track you across other companies’ apps.
 - Public comments, captions, live chat and direct messages are checked automatically for slurs, threats and scams.
-- You can download your data in Settings → Download my data and delete your account in Settings → Delete account. Order, payment and tax records the law requires are kept, with your name, email and address removed.
+- Buyers: Settings and activity → Download my data or Settings and activity → Delete account. Sellers: Settings → Download my data or Settings → Delete account or store. Order, payment and tax records the law requires are kept, with your name, email and address removed.
 - Privacy questions and requests: privacy@brandthread.app.
 
 ## Who we are
@@ -26,12 +26,14 @@ Brandthread is operated by Brandthread, Inc. This policy covers the Brandthread 
 - Safety settings and reports: people you block, words you mute, and reports you submit (including the reason and any note).
 - Identity verification: seller identity checks are handled by Stripe Identity. We keep the verification status and session reference, not your ID images.
 - Payments and payouts: Stripe processes card, bank and payout details. We receive transaction references, status, card brand and last four digits, and payout-account status — never full card or bank numbers.
+- Drop text alerts and text order updates: phone numbers you provide for these texts are used only for those texts. Reply STOP to opt out.
 
 ## Information collected automatically
 
 - Device and log information: IP address, device and app version, operating system, request timestamps, pages and features used, crash and error reports, and security signals.
 - Crash and performance reports: when the app, website or our servers hit an error, the error, stack trace, device model, operating system, app version, recent in-app actions and performance timings go to our error-monitoring provider (Sentry). These reports are used only to find and fix problems, are not linked to your name, email or account, and are not used for advertising.
-- Sign-in sessions: Clerk records the device type, browser or app, approximate location (city and country, derived from IP address) and last-active time for each session. You can see and sign out these sessions in Settings → Login activity.
+- Sign-in sessions: Clerk records the device type, browser or app, approximate location (city and country, derived from IP address) and last-active time for each session. You can see and sign out these sessions in Login activity.
+- Brandthread also keeps its own sign-in history, including device information and approximate location, for login alerts and the Login activity screen. Buyers use Settings and activity → Accounts Center → Login activity; sellers use Settings → Login activity.
 - Notifications: your notification permission, push token and preferences.
 - Searches: when you're signed in, the searches you submit are saved to your account so you can see them under Recent searches on any device. You can remove one or clear them all in Search. We also count search terms without your account to show trending searches.
 - Location: we use the addresses you enter and carrier tracking locations. We don’t request precise GPS location. If that changes, we’ll ask first and update this policy.
@@ -42,6 +44,7 @@ Brandthread is operated by Brandthread, Inc. This policy covers the Brandthread 
 - Camera, microphone and photos — only when you choose to capture or upload media, record a voice message, go live, or make a call.
 - Face ID, Touch ID or fingerprint — only if you turn on App Lock. Your biometric data never leaves your device; the operating system only tells Brandthread whether unlocking succeeded.
 - Notifications — only after you allow them.
+- Contacts — only when you choose Find friends and grant access. Your device normalizes email addresses and phone numbers and turns them into SHA-256 codes with a fixed public prefix. Only those codes, not the original contact entries, are sent to match people who opted in to be found. The uploaded matching codes are not kept afterward. These codes are scrambled identifiers, not anonymous data; phone numbers can sometimes be worked out from them. If you opt in to be found, we keep codes for your own contact details until you opt out.
 
 ## How we use information
 
@@ -70,7 +73,7 @@ When content is reported or held, our moderators see the content, a snapshot sav
 
 ## Deleting your account
 
-You can delete your account in the app at any time: Settings → Delete account. The app first shows what will be deleted and anything that must be settled — for sellers, open orders, funds held for drops, returns, disputes or payouts in progress; for buyers, paid orders that haven’t shipped yet.
+You can delete your account in the app at any time: Settings and activity → Delete account (buyers) or Settings → Delete account or store (sellers). The app first shows what will be deleted and anything that must be settled — for sellers, open orders, funds held for drops, returns, disputes or payouts in progress; for buyers, paid orders that haven’t shipped yet.
 
 - Deleted: your profile, username, photo and bio; posts, comments, stories, likes, reposts and follows; messages you sent; saved items, cart, addresses, search history and notification settings; blocks and muted words; for sellers, your storefront, listings, discount codes and shipping settings; and your Clerk sign-in, which signs you out everywhere.
 - Kept in anonymized form: order, payment, refund and tax records required by law, with your name, email and address removed; reports you filed about others, without your identity; and reviews on past orders, shown as from a deleted account.
@@ -85,7 +88,7 @@ We keep information while your account is active and as long as needed for the p
 ## Your choices and rights
 
 - Edit your profile and content, control who can message you, block people and mute words.
-- Download a copy of your data in Settings → Download my data.
+- Download a copy of your data in Settings and activity → Download my data (buyers) or Settings → Download my data (sellers).
 - Turn off notifications or device permissions in your phone’s settings.
 - Manage cookie preferences on our website at any time.
 - Depending on where you live, you may have rights to access, correct, delete, port, restrict or object to processing of your personal information, and to appeal our decision or complain to a regulator. Contact privacy@brandthread.app; we may need to verify your identity.

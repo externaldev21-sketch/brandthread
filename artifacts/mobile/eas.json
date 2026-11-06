@@ -38,7 +38,7 @@
       "channel": "production",
       "pnpm": "10.26.1",
       "ios": {
-        "image": "latest",
+        "image": "macos-tahoe-26.5-xcode-26.6",
         "autoIncrement": "buildNumber"
       },
       "android": {
@@ -51,7 +51,7 @@
       "distribution": "store",
       "channel": "testflight",
       "ios": {
-        "image": "latest",
+        "image": "macos-tahoe-26.5-xcode-26.6",
         "autoIncrement": "buildNumber"
       }
     },
