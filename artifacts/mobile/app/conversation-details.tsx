@@ -25,7 +25,7 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
-import { FONT, FS, SP, RADIUS, ICON } from '@/lib/theme';
+import { FONT, FS, SP, RADIUS, ICON, OVERLAY } from '@/lib/theme';
 import { PressableScale, HapticSwitch} from '@/components/BrandthreadUI';
 import { showActionSheet } from '@/components/ui/ActionSheet';
 import { showAlert } from '@/lib/actionSheet';
@@ -587,6 +587,14 @@ const makeStyles = (theme: AppThemePreset) => StyleSheet.create({
   rowSubtitle: { fontSize: FS.meta, fontFamily: FONT.regular, marginTop: 2 },
   pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill, marginRight: SP.sm },
   pillText: { fontSize: 11, fontFamily: FONT.bold },
+  modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: OVERLAY },
+  muteSheet: {
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    borderTopLeftRadius: RADIUS.lg, borderTopRightRadius: RADIUS.lg,
+    paddingHorizontal: SP.lg, paddingTop: SP.sm,
+  },
+  sheetHandle: { width: 36, height: 4, borderRadius: RADIUS.pill, backgroundColor: theme.border, alignSelf: 'center', marginBottom: SP.md },
+  muteSheetTitle: { fontFamily: FONT.semibold, fontSize: FS.lg, textAlign: 'center', marginBottom: SP.md },
   muteOption: { paddingVertical: SP.md, alignItems: 'center' },
   muteOptionText: { fontFamily: FONT.regular, fontSize: FS.base },
   bugHint: { fontFamily: FONT.regular, fontSize: FS.sm, textAlign: 'center', marginBottom: SP.md },

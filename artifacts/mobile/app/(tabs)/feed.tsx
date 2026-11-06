@@ -1773,7 +1773,7 @@ function PhotoVisual({ uris, pageWidth, pageHeight, onPageChange, onFirstImagePa
 // presentational components to them below.
 
 function SpotlightPageImpl({
-  item, isActive, preload = false, isFirstItem = false, pageWidth, pageHeight, bottomClearance, headerClearance = 0, videoFrameInset, immersive: immersiveProp = false, hasTabBar = true, engagement, onLike, onDoubleTapLike, onSave, onRepost, onFollow, onOpenComments, onShopTag, onOpenCreator, onNotInterested, onVideoWatched, soundOn, onPausedChange, onChromeHiddenChange, onOpenShare, onFirstFramePainted, reduceMotion = false,
+  item, isActive, preload = false, isFirstItem = false, pageWidth, pageHeight, bottomClearance, headerClearance = 0, videoFrameInset, immersive: immersiveProp = false, hasTabBar = true, engagement, onLike, onDoubleTapLike, onSave, onRepost, onFollow, onOpenComments, onShopTag, onOpenCreator, onNotInterested, onBlockCreator, onVideoWatched, soundOn, onPausedChange, onChromeHiddenChange, onOpenShare, onFirstFramePainted, reduceMotion = false,
 }: {
   item: SpotlightItem;
   isActive: boolean;
@@ -1820,6 +1820,7 @@ function SpotlightPageImpl({
   onDoubleTapLike: (id: string) => void;
   onShopTag: (item: SpotlightItem, tag: SpotlightProductTag) => void;
   onNotInterested: (id: string, reason?: NotInterestedReason) => void;
+  onBlockCreator?: (item: SpotlightItem) => void;
   onVideoWatched: (id: string) => void;
   /** Feed sound (always on; on web, on after the first gesture — see useFeedSound). */
   soundOn: boolean;
@@ -2169,6 +2170,8 @@ function SpotlightPageImpl({
         canDownload={item.allowDownloads !== false && !!item.mediaUris[0]}
         onDownload={handleDownload}
         onNotInterested={(reason) => onNotInterested(item.id, reason)}
+        onBlock={onBlockCreator ? () => onBlockCreator(item) : undefined}
+        blockLabel={`Block ${item.creator}`}
         onReport={() => openReport({
           targetType: item.contentType === 'video' ? 'video' : 'post',
           targetId: item.id,

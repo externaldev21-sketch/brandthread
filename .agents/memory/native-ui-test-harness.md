@@ -8,3 +8,9 @@ Keep mocked cache clients stable and implement the methods exercised by the curr
 **Why:** An incomplete client mock caused a caught product-load failure that first appeared as a missing size control. Incomplete animation mocks then produced false native-component errors as the same test began rendering the shared sheets. Later merged-screen tests exposed cascading cache, media and lifecycle mock omissions before any behavioral assertion ran.
 
 **How to apply:** When a renderer test unexpectedly loses controls after a merge, inspect the caught load path and mock contracts before changing product behavior. Preserve behavioral assertions and use the canonical shared component rather than restoring an obsolete inline layout to satisfy a test.
+
+Sheet mocks must model dismissal completion, not only visibility and row presses.
+
+**Why:** Menu actions can intentionally wait until the sheet's hidden state has committed so navigation cannot leave an invisible modal trapping taps. A mock that never signals dismissal makes working actions appear broken.
+
+**How to apply:** Keep dismissal callbacks available in mocked sheet hosts. Assert that a row first requests closing, then run the dismissal callback and assert the deferred action runs exactly once.

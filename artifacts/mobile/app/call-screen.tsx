@@ -410,7 +410,7 @@ function NativeCallScreen() {
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <View style={s.header}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="End call"
+        <TouchableOpacity
           onPress={handleHangUp}
           style={s.backBtn}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -553,7 +553,7 @@ function NativeCallScreen() {
         )}
 
         {/* Hang up */}
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="End call"
+        <TouchableOpacity
           style={[s.ctrlBtn, s.hangUpBtn]}
           onPress={handleHangUp}
           activeOpacity={0.8}

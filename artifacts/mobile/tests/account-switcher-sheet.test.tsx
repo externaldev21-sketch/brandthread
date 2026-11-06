@@ -55,8 +55,7 @@ vi.mock('@/components/ui', () => ({
   ),
 }));
 
-declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+declare module 'react' {
   namespace JSX { interface IntrinsicElements { row: Record<string, unknown> } }
 }
 

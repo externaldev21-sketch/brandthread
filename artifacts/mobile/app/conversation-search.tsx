@@ -24,7 +24,6 @@ import { WEB_INPUT_RESET } from '@/lib/inputReset';
 import { UnavailableScreen, isMissingParam } from '@/components/ui/UnavailableScreen';
 
 const SEARCH_DEBOUNCE_MS = 250;
-import { setPendingChatFocus } from '@/lib/chatFocus';
 import { formatDate } from '@/lib/chatGrouping';
 import { hapticPrimaryAction } from '@/lib/haptics';
 
@@ -52,14 +51,6 @@ export default function ConversationSearchScreen() {
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestSearch = useRef(0);
   useEffect(() => () => { if (searchTimer.current) clearTimeout(searchTimer.current); }, []);
-
-  function openResult(messageId: string) {
-    hapticPrimaryAction();
-    setPendingChatFocus(params.id, messageId);
-    // Search sits on top of Chat details on top of the chat.
-    if (router.canDismiss()) router.dismiss(2);
-    else goBackOr(router);
-  }
 
   function runSearch(q: string) {
     setQuery(q);
@@ -132,7 +123,7 @@ export default function ConversationSearchScreen() {
         </PressableScale>
         <View style={[s.searchPill, { backgroundColor: theme.cardElevated }]}>
           <Icon name="search" size={ICON.sm} color={theme.muted} />
-          <TextInput returnKeyType="search"
+          <TextInput
             style={[s.searchInput, { color: theme.text }, WEB_INPUT_RESET]}
             value={query}
             onChangeText={runSearch}
@@ -176,7 +167,7 @@ export default function ConversationSearchScreen() {
             <PressableScale
               rippleEnabled={false}
               style={[s.resultRow, { borderBottomColor: theme.border }]}
-              onPress={() => openResult(item.id)}
+              onPress={() => openResult(item)}
               accessibilityRole="button"
               accessibilityLabel={`${item.fromName}: ${item.text}`}
               testID="conversation-search-result"
