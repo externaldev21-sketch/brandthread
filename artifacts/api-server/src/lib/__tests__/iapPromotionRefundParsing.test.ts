@@ -3,6 +3,10 @@ import { findPurchaseInPayload, grantPromotionPurchase, promotionRefundFromWebho
 const refund = { type: "CANCELLATION", app_user_id: "seller", transaction_id: "tx",
   product_id: "brandthread_boost_25", cancel_reason: "CUSTOMER_SUPPORT" };
 describe("store promotion refund boundaries", () => {
+  it("routes REFUND through the same permanent promotion revocation", () => {
+    expect(promotionRefundFromWebhookEvent({ ...refund, type: "REFUND", cancel_reason: undefined }))
+      .toMatchObject({ transactionId: "tx", reason: "REFUND" });
+  });
   it.each(["CUSTOMER_SUPPORT", "DEVELOPER_INITIATED"])("handles %s revocations", reason => {
     expect(promotionRefundFromWebhookEvent({ ...refund, cancel_reason: reason })).toMatchObject({ transactionId: "tx", reason });
   });

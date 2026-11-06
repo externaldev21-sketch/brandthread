@@ -12,6 +12,15 @@ import crypto from "node:crypto";
 import { db, drops, dropSmsBlasts, dropSmsWaitlist, users } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { computeTwilioSignature } from "../../lib/sms";
+import { deliverDropSmsBlast, sendDeferredDropSms } from "../../lib/dropSmsWaitlist";
+
+// Existing blast endpoint cases run inside the marketing window. Dedicated
+// cases below supply explicit dates to exercise deferral (including DST).
+vi.mock("../../lib/dropSmsWaitlist", async (original) => {
+  const actual = await original<typeof import("../../lib/dropSmsWaitlist")>();
+  return { ...actual, deliverDropSmsBlast: (id: string, seller: string, now?: Date) =>
+    actual.deliverDropSmsBlast(id, seller, now ?? new Date(new Date(Date.now() + 864e5).setUTCHours(17, 0, 0, 0))) };
+});
 
 const RUN = crypto.randomBytes(4).toString("hex");
 const SELLER = `test-sms-seller-${RUN}`;
@@ -132,7 +141,7 @@ describe("public drop waitlist page data", () => {
     expect(res.body.state).toBe("upcoming");
     expect(res.body.waitlistOpen).toBe(true);
     expect(res.body.drop).toMatchObject({ id: upcomingDropId, name: "Summer Capsule", heroImageUrl: "https://cdn.test/hero.jpg", launchTimezone: "America/New_York" });
-    expect(res.body.consentText).toBe("By joining you agree to get texts from Nova <Studio> via Brandthread about this drop. Msg & data rates may apply. Reply STOP to opt out.");
+    expect(res.body.consentText).toBe("Reply YES to confirm texts from Nova <Studio> via Brandthread about this drop. Message frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to cancel. Consent is not a condition of purchase.");
   });
 
   it("still opens the waitlist when the brand has no drop", async () => {
@@ -162,6 +171,8 @@ describe("joining the waitlist", () => {
   });
 
   it("stores the normalized number with the server's consent text, once per brand", async () => {
+    configureTwilio();
+    stubTwilio();
     const first = await call("POST", `/api/public/drop-waitlist/${HANDLE}`, { phone: "(415) 555-0101", consent: true });
     expect(first.status).toBe(200);
     expect(first.body).toEqual({ ok: true, phone: "+1 ••• ••• 0101" });
@@ -174,6 +185,13 @@ describe("joining the waitlist", () => {
     expect(rows.map((r) => r.phoneE164).sort()).toEqual(["+14155550101", "+14155550102", "+447700900123"]);
     const row = rows.find((r) => r.phoneE164 === "+14155550101")!;
     expect(row.dropId).toBe(upcomingDropId);
+    expect(row.confirmedAt).toBeNull();
+    expect(twilioCalls[0].body).toBe("Reply YES to get drop alerts from Nova <Studio> on Brandthread. Msg & data rates may apply. Msg frequency varies. Reply HELP for help, STOP to cancel.");
+    for (const phone of ["+14155550101", "+14155550102", "+447700900123"]) {
+      expect((await twilioInbound({ From: phone, Body: "YES" })).status).toBe(200);
+    }
+    const confirmed = await db.select().from(dropSmsWaitlist).where(eq(dropSmsWaitlist.sellerId, SELLER));
+    expect(confirmed.every((r) => r.confirmedAt !== null)).toBe(true);
     expect(row.consentText).toContain("texts from Nova <Studio> via Brandthread about this drop");
     expect(Object.keys(row)).not.toContain("ip");
   });
@@ -187,18 +205,18 @@ describe("joining the waitlist", () => {
   });
 });
 
-describe("Twilio inbound STOP/START webhook", () => {
+describe("Twilio inbound confirmation and opt-out webhook", () => {
   it("rejects a bad signature and 503s when SMS isn't configured", async () => {
     expect((await twilioInbound({ From: "+14155550102", Body: "STOP" })).status).toBe(503);
     configureTwilio();
     expect((await twilioInbound({ From: "+14155550102", Body: "STOP" }, "bogus")).status).toBe(403);
   });
 
-  it("opts a number out on STOP and back in on START", async () => {
+  it("STOP stays effective after a web resubmission or START; only YES re-enrolls", async () => {
     configureTwilio();
     const stop = await twilioInbound({ From: "+14155550102", Body: " stop ", MessageSid: "SMx" });
     expect(stop.status).toBe(200);
-    expect(stop.text).toContain("<Response></Response>");
+    expect(stop.text).toContain("<Response");
     let [row] = await db.select().from(dropSmsWaitlist)
       .where(and(eq(dropSmsWaitlist.sellerId, SELLER), eq(dropSmsWaitlist.phoneE164, "+14155550102")));
     expect(row.optedOutAt).not.toBeNull();
@@ -206,7 +224,16 @@ describe("Twilio inbound STOP/START webhook", () => {
     await twilioInbound({ From: "+14155550102", Body: "START" });
     [row] = await db.select().from(dropSmsWaitlist)
       .where(and(eq(dropSmsWaitlist.sellerId, SELLER), eq(dropSmsWaitlist.phoneE164, "+14155550102")));
+    expect(row.optedOutAt).not.toBeNull();
+    stubTwilio();
+    expect((await call("POST", `/api/public/drop-waitlist/${HANDLE}`, { phone: "4155550102", consent: true })).status).toBe(200);
+    [row] = await db.select().from(dropSmsWaitlist).where(eq(dropSmsWaitlist.id, row.id));
+    expect(row.optedOutAt).not.toBeNull();
+    expect(row.confirmedAt).toBeNull();
+    await twilioInbound({ From: "+14155550102", Body: "YES" });
+    [row] = await db.select().from(dropSmsWaitlist).where(eq(dropSmsWaitlist.id, row.id));
     expect(row.optedOutAt).toBeNull();
+    expect(row.confirmedAt).not.toBeNull();
 
     // Leave it opted out for the blast exclusion test below.
     await twilioInbound({ From: "+14155550102", Body: "UNSUBSCRIBE" });
@@ -214,6 +241,29 @@ describe("Twilio inbound STOP/START webhook", () => {
 });
 
 describe("drop is live text blast", () => {
+  it("defers outside the Eastern window and the existing deferred job can drain it", async () => {
+    configureTwilio();
+    stubTwilio();
+    const [drop] = await db.insert(drops).values({
+      ownerId: SELLER, name: "Deferred", type: "pre-made", status: "active",
+      releaseAt: new Date("2026-01-01T00:00:00Z"),
+    }).returning();
+    dropIds.push(drop.id);
+    expect(await deliverDropSmsBlast(drop.id, SELLER, new Date("2026-11-07T01:00:00Z"))).toEqual({ kind: "deferred" });
+    expect(twilioCalls).toHaveLength(0);
+    expect((await db.select().from(dropSmsBlasts).where(eq(dropSmsBlasts.dropId, drop.id)))[0].status).toBe("deferred");
+    await sendDeferredDropSms(new Date("2026-11-07T15:59:00Z"));
+    expect(twilioCalls).toHaveLength(0);
+    twilioFailAll = true;
+    await sendDeferredDropSms(new Date("2026-11-07T16:00:00Z"));
+    expect((await db.select().from(dropSmsBlasts).where(eq(dropSmsBlasts.dropId, drop.id)))[0].status).toBe("deferred");
+    twilioFailAll = false;
+    twilioCalls.length = 0;
+    await sendDeferredDropSms(new Date("2026-11-07T16:00:00Z"));
+    expect(twilioCalls).toHaveLength(2);
+    expect((await db.select().from(dropSmsBlasts).where(eq(dropSmsBlasts.dropId, drop.id)))[0].status).toBe("sent");
+    await db.update(drops).set({ status: "closed" }).where(eq(drops.id, drop.id));
+  });
   it("previews the waitlist without sending", async () => {
     const res = await call("GET", `/api/drops/${upcomingDropId}/sms-blast`);
     expect(res.status).toBe(200);
@@ -288,12 +338,20 @@ describe("drop is live text blast", () => {
     expect(preview.body.blast).toMatchObject({ status: "sent", recipientCount: 2, sentCount: 2, failedCount: 0 });
   });
 
-  it("re-signup after an opt-out re-consents", async () => {
+  it("re-signup after an opt-out still requires YES", async () => {
+    configureTwilio();
+    stubTwilio();
     await db.update(drops).set({ status: "closed" }).where(eq(drops.id, liveDropId));
-    const res = await call("POST", `/api/public/drop-waitlist/${HANDLE}`, { phone: "415-555-0102", consent: true });
+    // A fresh connection avoids exhausting the test's shared signup/IP bucket.
+    const response = await realFetch(`${base}/api/public/drop-waitlist/${HANDLE}`, {
+      method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "10.254.254.254" },
+      body: JSON.stringify({ phone: "415-555-0102", consent: true }),
+    });
+    const res = { status: response.status, body: await response.json() };
     expect(res.status).toBe(200);
     const [row] = await db.select().from(dropSmsWaitlist)
       .where(and(eq(dropSmsWaitlist.sellerId, SELLER), eq(dropSmsWaitlist.phoneE164, "+14155550102")));
-    expect(row.optedOutAt).toBeNull();
+    expect(row.optedOutAt).not.toBeNull();
+    expect(row.confirmedAt).toBeNull();
   });
 });

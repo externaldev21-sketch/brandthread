@@ -29,7 +29,7 @@ import { eq, and, ne, sql, inArray } from "drizzle-orm";
 import { stripe, STRIPE_WEBHOOK_SECRET } from "../lib/stripe";
 import { refundJobPayment } from "../lib/freelancerEscrow";
 import { logger } from "../lib/logger";
-import { reconcileRevenueCatEntitlement } from "../lib/nativeEntitlements";
+import { reconcileRevenueCatEntitlement, nativeRefundFromEvent, revokeNativePurchase } from "../lib/nativeEntitlements";
 import { grantPromotionPurchase, iapPromotionsEnabled, isUndelivered, promotionPurchaseFromWebhookEvent, promotionRefundFromWebhookEvent } from "../lib/iapPromotions";
 import { refundPromotionPurchase } from "../lib/iapPromotionRefunds";
 import { checkStripeTrial, recordNativeTrialClaim } from "../lib/sellerTrial";
@@ -104,6 +104,7 @@ import {
 import { attributeOrder as attributeAffiliateOrder } from "../lib/affiliate/service";
 import { recordDiscountCodeUse, releaseCheckoutDiscount } from "../lib/discounts";
 import { splitOrder, formatMoney } from "../lib/money/fees";
+import { recordCartTaxTransaction } from "../lib/money/taxTransactions";
 import { fetchChargeDetails, type ChargeDetails } from "../lib/money/stripeMoney";
 import {
   lockDrop, recordBulkPaidFromHeld, recordBulkReversalToHeld, recordOrderPaid,
@@ -677,6 +678,11 @@ router.post("/revenuecat", async (req: Request, res: Response): Promise<void> =>
       res.json({ received: true, promotion: result.status });
       return;
     }
+    const nativeRefund = nativeRefundFromEvent(event);
+    if (nativeRefund) {
+      await revokeNativePurchase(appUserId, nativeRefund);
+      syncProductsToPlanSoon(appUserId);
+    }
     const [recorded] = await db.insert(revenueCatWebhookEvents).values({
       eventId, appUserId, eventType: typeof event.type === "string" ? event.type : null, occurredAt,
     }).onConflictDoNothing().returning({ id: revenueCatWebhookEvents.id });
@@ -870,23 +876,6 @@ export async function handleCartPaymentSucceeded(pi: any, providerEventId: strin
       logger.error({ err, checkoutSessionId: group.id }, "Stripe Tax transaction record failed");
     });
   }
-}
-
-/** Record on the account that priced this checkout, not the current flag state. */
-async function recordCartTaxTransaction(group: typeof checkoutSessions.$inferSelect): Promise<void> {
-  if (!group.stripeTaxCalculationId || !stripe) return;
-  const [order] = await db.select({ id: orders.id }).from(orders)
-    .where(eq(orders.stripeCheckoutSessionId, group.stripeSessionId!)).limit(1);
-  const [seller] = await db.select({ stripeAccountId: users.stripeAccountId })
-    .from(users).where(eq(users.clerkId, group.sellerId)).limit(1);
-  if (!order || (group.stripeTaxLiability !== "platform" && !seller?.stripeAccountId)) return;
-  await stripe.tax.transactions.createFromCalculation(
-    { calculation: group.stripeTaxCalculationId, reference: order.id },
-    {
-      ...(group.stripeTaxLiability === "platform" ? {} : { stripeAccount: seller!.stripeAccountId! }),
-      idempotencyKey: `tax-transaction/${order.id}`,
-    },
-  );
 }
 
 /** The cart's payment failed or was cancelled: give back the reserved stock (and cancel a failed intent so it can't succeed later). */

@@ -4,8 +4,8 @@
  *
  * - `drop_sms_waitlist`: one row per (seller, phone). Holds the exact consent
  *   text the person agreed to and when. `opted_out_at` is set by an inbound
- *   STOP reply (and cleared by START or by a fresh web signup, which
- *   re-consents). No IP address or device data is stored.
+ *   STOP reply. Web signup only requests confirmation; YES confirms the
+ *   most recent pending brand. No IP address or device data is stored.
  * - `drop_sms_blasts`: the once-only claim per drop. The unique drop_id is the
  *   idempotency boundary; counts are written after delivery.
  */
@@ -21,6 +21,8 @@ export const dropSmsWaitlist = pgTable('drop_sms_waitlist', {
   consentText: text('consent_text').notNull(),
   consentAt:   timestamp('consent_at', { withTimezone: true }).defaultNow().notNull(),
   optedOutAt:  timestamp('opted_out_at', { withTimezone: true }),
+  confirmationRequestedAt: timestamp('confirmation_requested_at', { withTimezone: true }),
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   createdAt:   timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt:   timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({

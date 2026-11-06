@@ -9,9 +9,32 @@ vi.mock("@workspace/db", () => ({
   users: {},
 }));
 
-import { resolveEffectiveEntitlement } from "../nativeEntitlements";
+import { resolveEffectiveEntitlement, nativeRefundFromEvent, subscriptionWasRefunded } from "../nativeEntitlements";
 
 const now = new Date("2026-08-31T12:00:00.000Z");
+
+describe("native purchase refund tombstones", () => {
+  const purchase = { product_identifier: "brandthread_pro_monthly", transaction_id: "tx",
+    purchase_date: "2026-08-01T00:00:00Z", expires_date: "2027-08-01T00:00:00Z" };
+  const event = { type: "REFUND", product_id: purchase.product_identifier, transaction_id: "tx",
+    purchased_at_ms: Date.parse(purchase.purchase_date) };
+  it.each(["REFUND", "CANCELLATION"])("recognizes %s refunds despite future expiry", type => {
+    const refund = nativeRefundFromEvent({ ...event, type, cancel_reason: "CUSTOMER_SUPPORT" })!;
+    expect(subscriptionWasRefunded(purchase, [refund])).toBe(true);
+    expect(subscriptionWasRefunded({ ...purchase, transaction_id: undefined }, [refund])).toBe(true);
+    expect(resolveEffectiveEntitlement(stripe(), { ...native(), status: "expired" }, now))
+      .toMatchObject({ provider: "stripe", planId: "growth" });
+  });
+  it("recognizes developer refunds but not normal cancellation", () => {
+    expect(nativeRefundFromEvent({ ...event, type: "CANCELLATION", cancel_reason: "DEVELOPER_INITIATED" })).not.toBeNull();
+    expect(nativeRefundFromEvent({ ...event, type: "CANCELLATION", cancel_reason: "UNSUBSCRIBE" })).toBeNull();
+  });
+  it("permits a genuinely new purchase, but not a stale/undated restoration", () => {
+    const refund = nativeRefundFromEvent(event)!;
+    expect(subscriptionWasRefunded({ ...purchase, transaction_id: "new", purchase_date: "2026-09-01T00:00:00Z" }, [refund])).toBe(false);
+    expect(subscriptionWasRefunded({ ...purchase, transaction_id: "unknown", purchase_date: undefined }, [refund])).toBe(true);
+  });
+});
 
 function native(overrides: Record<string, unknown> = {}) {
   return {

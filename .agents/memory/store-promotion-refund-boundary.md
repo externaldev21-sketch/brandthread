@@ -16,3 +16,13 @@ Replay protection must not permanently suppress an unfinished refund.
 refund tombstones across future promotion delivery changes. Repeat-refund
 thresholds are review signals, not automatic fraud findings; existing review
 policy uses three distinct lifetime refunded purchases, never webhook counts.
+
+Native seller-plan purchase refunds are also terminal for that purchase, even
+when a later RevenueCat snapshot still reports future access. Independent valid
+Stripe subscription access must survive native purchase revocation.
+
+**Why:** A live provider read can lag an authenticated store refund. Trusting
+future expiration alone can restore an already-refunded plan.
+
+**How to apply:** Preserve refund history across entitlement refreshes, while
+allowing genuinely newer purchases rather than permanently blocking a product.

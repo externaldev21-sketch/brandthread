@@ -23,7 +23,7 @@ const UPCOMING = {
   },
   state: "upcoming",
   waitlistOpen: true,
-  consentText: "By joining you agree to get texts from Nova <Studio> via Brandthread about this drop. Msg & data rates may apply. Reply STOP to opt out.",
+  consentText: "Reply YES to confirm texts from Nova <Studio> via Brandthread about this drop. Message frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to cancel. Consent is not a condition of purchase.",
 };
 
 describe("drop waitlist page renderer", () => {
@@ -38,7 +38,9 @@ describe("drop waitlist page renderer", () => {
     expect(html).toMatch(/data-u="d">02<.*data-u="h">04<.*data-u="m">04<.*data-u="s">05</s);
     expect(html).toContain('id="phone"');
     expect(html).toContain('value="+1"');
-    expect(html).toContain("texts from Nova &lt;Studio&gt; via Brandthread about this drop. Msg &amp; data rates may apply. Reply STOP to opt out.");
+    expect(html).toContain("texts from Nova &lt;Studio&gt; via Brandthread about this drop. Message frequency varies. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel. Consent is not a condition of purchase.");
+    expect(html).toContain("Confirm your number");
+    expect(html).toContain("Reply YES to get drop alerts");
     expect(html).toContain(">Notify me</button>");
     expect(html).toContain("/api/v1/public/drop-waitlist/nova");
     expect(html).not.toContain("noindex");
@@ -111,7 +113,7 @@ describe("drop waitlist path matching", () => {
 });
 
 describe("drop waitlist request handling", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
   it("fetches the API and serves the page with a nonce CSP", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => UPCOMING });
@@ -140,6 +142,9 @@ describe("drop waitlist request handling", () => {
   });
 
   it("serve.js routes /@handle/drop to the page instead of the SPA", async () => {
+    // This route is intentionally sealed on the published pre-launch site.
+    // Exercise its opened-app renderer without changing the production gate.
+    vi.stubEnv("PUBLIC_APP_ENABLED", "true");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => UPCOMING }));
     const result = await new Promise<{ status: number; headers: Record<string, string>; body: string }>((resolve) => {
       let status = 0;

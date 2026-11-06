@@ -668,6 +668,9 @@ router.post("/:id/sms-blast", requireRole("manager"), async (req, res): Promise<
 
   const outcome = await deliverDropSmsBlast(drop.id, sellerId);
   switch (outcome.kind) {
+    case "deferred":
+      res.json({ ok: true, deferred: true, recipients: 0, sent: 0, failed: 0 });
+      return;
     case "not_configured":
       res.status(503).json({ error: "Texting isn't set up yet.", code: "SMS_NOT_CONFIGURED" });
       return;

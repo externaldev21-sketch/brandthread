@@ -6,7 +6,7 @@
  * rechecks that the drop is still active and live, then inserts the unique
  * per-drop claim. Only the inserting caller sends.
  */
-import { and, asc, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { db, drops, dropSmsBlasts, dropSmsWaitlist, products, users } from "@workspace/db";
 import { CANONICAL_WEB_ORIGIN } from "./webOrigin";
 import { getSmsConfig, sendSms } from "./sms/index";
@@ -115,14 +115,24 @@ export async function findWaitlistDrop(sellerId: string, now = new Date()): Prom
 
 /** The exact consent line shown on the page and stored with the signup. */
 export function buildConsentText(brandName: string, hasDrop: boolean): string {
-  return `By joining you agree to get texts from ${brandName} via Brandthread about ${hasDrop ? "this drop" : "their next drop"}. Msg & data rates may apply. Reply STOP to opt out.`;
+  return `Reply YES to confirm texts from ${brandName} via Brandthread about ${hasDrop ? "this drop" : "their next drop"}. Message frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to cancel. Consent is not a condition of purchase.`;
+}
+
+export function confirmationMessage(brandName: string): string {
+  return `Reply YES to get drop alerts from ${brandName} on Brandthread. Msg & data rates may apply. Msg frequency varies. Reply HELP for help, STOP to cancel.`;
+}
+
+/** Drop marketing only; order-update texts keep their existing local window. */
+export function dropSmsWindowOpen(now: Date): boolean {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(now));
+  return hour >= 11 && hour < 20;
 }
 
 export function buildBlastMessage(brandName: string, dropName: string, dropId: string): string {
   return `${brandName}: ${dropName} is live. Shop now: ${CANONICAL_WEB_ORIGIN}/drops/${dropId} Reply STOP to opt out.`;
 }
 
-/** Insert or re-consent (clears an earlier opt-out) one waitlist entry. */
+/** Web submissions never clear STOP. Only a subsequent signed YES can do so. */
 export async function joinWaitlist(input: {
   sellerId: string;
   dropId: string | null;
@@ -130,27 +140,34 @@ export async function joinWaitlist(input: {
   consentText: string;
 }): Promise<void> {
   const now = new Date();
-  await db.insert(dropSmsWaitlist).values({
-    sellerId: input.sellerId,
-    dropId: input.dropId,
-    phoneE164: input.phoneE164,
-    consentText: input.consentText,
-    consentAt: now,
-  }).onConflictDoUpdate({
-    target: [dropSmsWaitlist.sellerId, dropSmsWaitlist.phoneE164],
-    set: {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`drop-sms:${input.phoneE164}`}))`);
+    // Supersede older brand confirmation prompts on this shared sender.
+    await tx.update(dropSmsWaitlist).set({ confirmationRequestedAt: null })
+      .where(eq(dropSmsWaitlist.phoneE164, input.phoneE164));
+    await tx.insert(dropSmsWaitlist).values({
+      sellerId: input.sellerId,
       dropId: input.dropId,
+      phoneE164: input.phoneE164,
       consentText: input.consentText,
       consentAt: now,
-      optedOutAt: null,
-      updatedAt: now,
-    },
+      confirmationRequestedAt: now,
+    }).onConflictDoUpdate({
+      target: [dropSmsWaitlist.sellerId, dropSmsWaitlist.phoneE164],
+      set: {
+        dropId: input.dropId,
+        consentText: input.consentText,
+        consentAt: now,
+        confirmationRequestedAt: now,
+        updatedAt: now,
+      },
+    });
   });
 }
 
 export async function activeWaitlistCount(sellerId: string): Promise<number> {
   const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(dropSmsWaitlist)
-    .where(and(eq(dropSmsWaitlist.sellerId, sellerId), isNull(dropSmsWaitlist.optedOutAt)));
+    .where(and(eq(dropSmsWaitlist.sellerId, sellerId), isNull(dropSmsWaitlist.optedOutAt), isNotNull(dropSmsWaitlist.confirmedAt)));
   return Number(row?.n ?? 0);
 }
 
@@ -162,14 +179,22 @@ export async function applyInboundKeyword(fromE164: string, body: string): Promi
   const keyword = body.trim().toUpperCase();
   const now = new Date();
   if (OPT_OUT_KEYWORDS.has(keyword)) {
-    await db.update(dropSmsWaitlist).set({ optedOutAt: now, updatedAt: now })
-      .where(and(eq(dropSmsWaitlist.phoneE164, fromE164), isNull(dropSmsWaitlist.optedOutAt)));
+    await db.update(dropSmsWaitlist).set({ optedOutAt: now, confirmedAt: null, confirmationRequestedAt: null, updatedAt: now })
+      .where(eq(dropSmsWaitlist.phoneE164, fromE164));
     return "opted_out";
   }
-  if (OPT_IN_KEYWORDS.has(keyword)) {
-    await db.update(dropSmsWaitlist).set({ optedOutAt: null, updatedAt: now })
-      .where(and(eq(dropSmsWaitlist.phoneE164, fromE164), isNotNull(dropSmsWaitlist.optedOutAt)));
-    return "opted_in";
+  if (keyword === "YES") {
+    // The shared sender must not re-enroll every brand on one YES reply.
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`drop-sms:${fromE164}`}))`);
+      const [pending] = await tx.select().from(dropSmsWaitlist)
+        .where(and(eq(dropSmsWaitlist.phoneE164, fromE164), isNotNull(dropSmsWaitlist.confirmationRequestedAt)))
+        .orderBy(desc(dropSmsWaitlist.confirmationRequestedAt)).limit(1).for("update");
+      if (!pending) return null;
+      await tx.update(dropSmsWaitlist).set({ optedOutAt: null, confirmedAt: now,
+        consentAt: now, confirmationRequestedAt: null, updatedAt: now }).where(eq(dropSmsWaitlist.id, pending.id));
+      return "opted_in" as const;
+    });
   }
   return null;
 }
@@ -184,6 +209,7 @@ export type DeliverDropSmsBlastOutcome =
   | { kind: "sent"; result: DropSmsBlastResult }
   | { kind: "not_configured" }
   | { kind: "not_eligible" }
+  | { kind: "deferred" }
   | { kind: "already_sent" };
 
 const SEND_CONCURRENCY = 5;
@@ -210,7 +236,7 @@ export function isDropLive(drop: { status: string; releaseAt: Date | null; endsA
   return true;
 }
 
-export async function deliverDropSmsBlast(dropId: string, sellerId: string): Promise<DeliverDropSmsBlastOutcome> {
+export async function deliverDropSmsBlast(dropId: string, sellerId: string, now = new Date()): Promise<DeliverDropSmsBlastOutcome> {
   const config = getSmsConfig();
   if (!config) return { kind: "not_configured" };
 
@@ -221,13 +247,26 @@ export async function deliverDropSmsBlast(dropId: string, sellerId: string): Pro
       .where(and(eq(drops.id, dropId), eq(drops.ownerId, sellerId)))
       .for("update")
       .limit(1);
-    if (!drop || !isDropLive(drop)) return { kind: "not_eligible" as const };
+    if (!drop || !isDropLive(drop, now)) {
+      await tx.delete(dropSmsBlasts).where(and(eq(dropSmsBlasts.dropId, dropId), eq(dropSmsBlasts.status, "deferred")));
+      return { kind: "not_eligible" as const };
+    }
+    const [existing] = await tx.select().from(dropSmsBlasts).where(eq(dropSmsBlasts.dropId, dropId)).limit(1);
+    if (existing && existing.status !== "deferred") return { kind: "already_sent" as const };
+    if (!dropSmsWindowOpen(now)) {
+      await tx.insert(dropSmsBlasts).values({ dropId, sellerId, status: "deferred" }).onConflictDoNothing();
+      return { kind: "deferred" as const };
+    }
+    if (existing) {
+      await tx.update(dropSmsBlasts).set({ status: "sending" }).where(eq(dropSmsBlasts.id, existing.id));
+      return { kind: "claimed" as const, claimId: existing.id, drop, wasDeferred: true };
+    }
     const [inserted] = await tx.insert(dropSmsBlasts)
       .values({ dropId: drop.id, sellerId, status: "sending" })
       .onConflictDoNothing()
       .returning({ id: dropSmsBlasts.id });
     if (!inserted) return { kind: "already_sent" as const };
-    return { kind: "claimed" as const, claimId: inserted.id, drop };
+    return { kind: "claimed" as const, claimId: inserted.id, drop, wasDeferred: false };
   });
   if (claim.kind !== "claimed") return claim;
 
@@ -237,21 +276,38 @@ export async function deliverDropSmsBlast(dropId: string, sellerId: string): Pro
   const message = buildBlastMessage(brandDisplayName(seller ?? {}), claim.drop.name, claim.drop.id);
 
   const recipients = await db.select({ phone: dropSmsWaitlist.phoneE164 }).from(dropSmsWaitlist)
-    .where(and(eq(dropSmsWaitlist.sellerId, sellerId), isNull(dropSmsWaitlist.optedOutAt)));
+    .where(and(eq(dropSmsWaitlist.sellerId, sellerId), isNull(dropSmsWaitlist.optedOutAt), isNotNull(dropSmsWaitlist.confirmedAt)));
   const phones = [...new Set(recipients.map((r) => r.phone))];
 
-  const results = await mapWithConcurrency(phones, SEND_CONCURRENCY, (phone) => sendSms(phone, message, config));
+  const results = await mapWithConcurrency(phones, SEND_CONCURRENCY, async (phone) => {
+    const [stillConsented] = await db.select({ id: dropSmsWaitlist.id }).from(dropSmsWaitlist)
+      .where(and(eq(dropSmsWaitlist.sellerId, sellerId), eq(dropSmsWaitlist.phoneE164, phone),
+        isNull(dropSmsWaitlist.optedOutAt), isNotNull(dropSmsWaitlist.confirmedAt))).limit(1);
+    return stillConsented ? sendSms(phone, message, config) : { ok: false };
+  });
   const sent = results.filter((r) => r.ok).length;
   const failed = results.length - sent;
 
   if (phones.length > 0 && sent === 0) {
     // Nothing reached anyone (bad credentials, provider outage): release the
     // claim so the seller can retry without anyone getting a duplicate.
-    await db.delete(dropSmsBlasts).where(eq(dropSmsBlasts.id, claim.claimId));
+    if (claim.wasDeferred) {
+      await db.update(dropSmsBlasts).set({ status: "deferred" }).where(eq(dropSmsBlasts.id, claim.claimId));
+    } else {
+      await db.delete(dropSmsBlasts).where(eq(dropSmsBlasts.id, claim.claimId));
+    }
   } else {
     await db.update(dropSmsBlasts).set({
       status: "sent", recipientCount: phones.length, sentCount: sent, failedCount: failed, completedAt: new Date(),
     }).where(eq(dropSmsBlasts.id, claim.claimId));
   }
   return { kind: "sent", result: { recipients: phones.length, sent, failed } };
+}
+
+/** Called by the existing deferred-SMS job, not a second scheduler. */
+export async function sendDeferredDropSms(now = new Date()): Promise<void> {
+  if (!dropSmsWindowOpen(now) || !getSmsConfig()) return;
+  const due = await db.select().from(dropSmsBlasts).where(eq(dropSmsBlasts.status, "deferred"))
+    .orderBy(asc(dropSmsBlasts.createdAt)).limit(100);
+  for (const row of due) await deliverDropSmsBlast(row.dropId, row.sellerId, now);
 }

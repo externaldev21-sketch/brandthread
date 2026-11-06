@@ -30,6 +30,60 @@ const connectors = new ReplitConnectors();
 
 type ProviderSubscription = Record<string, unknown>;
 
+type NativeRefund = { productId: string; transactionId: string; purchasedAt: number | null };
+
+export function nativeRefundFromEvent(event: Record<string, unknown>): NativeRefund | null {
+  if (event.type !== "REFUND" && !(event.type === "CANCELLATION"
+    && ["CUSTOMER_SUPPORT", "DEVELOPER_INITIATED"].includes(String(event.cancel_reason)))) return null;
+  const productId = String(event.product_id ?? "");
+  if (!PRODUCT_TO_PLAN[productId]) return null;
+  const transactionId = event.transaction_id ?? event.original_transaction_id;
+  if (typeof transactionId !== "string" || !transactionId) throw new Error("Missing subscription refund transaction");
+  return { productId, transactionId, purchasedAt: typeof event.purchased_at_ms === "number" ? event.purchased_at_ms
+    : typeof event.event_timestamp_ms === "number" ? event.event_timestamp_ms : Date.now() };
+}
+
+function refundHistory(data: unknown): NativeRefund[] {
+  return ((data as { _brandthreadRefunds?: NativeRefund[] } | null)?._brandthreadRefunds ?? []);
+}
+
+/** A stale provider snapshot cannot restore a refunded purchase. A genuinely
+ * newer purchase may restore access; unknown purchase dates fail closed. */
+export function subscriptionWasRefunded(subscription: ProviderSubscription, refunds: NativeRefund[]): boolean {
+  const productId = String(subscription.product_identifier ?? subscription.product_id ?? "");
+  const purchasedAt = dateFrom(subscription.purchased_at ?? subscription.purchase_date ?? subscription.started_at)?.valueOf();
+  const transactionId = subscription.store_transaction_id ?? subscription.transaction_id;
+  return refunds.some((refund) => refund.productId === productId
+    && (transactionId === refund.transactionId || purchasedAt == null
+      || refund.purchasedAt == null || purchasedAt <= refund.purchasedAt));
+}
+
+/** Persist revocation BEFORE provider reconciliation, even if RevenueCat is
+ * unavailable or still returns a future expiration. Shares its reconciliation lock. */
+export async function revokeNativePurchase(clerkUserId: string, refund: NativeRefund): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`revenuecat:${clerkUserId}`}))`);
+    const [cached] = await tx.select().from(sellerSubscriptionEntitlements)
+      .where(and(eq(sellerSubscriptionEntitlements.clerkUserId, clerkUserId), eq(sellerSubscriptionEntitlements.provider, "revenuecat"))).limit(1);
+    const refunds = refundHistory(cached?.providerData);
+    if (!refunds.some((r) => r.transactionId === refund.transactionId && r.productId === refund.productId)) refunds.push(refund);
+    const providerData = { ...(cached?.providerData as Record<string, unknown> ?? {}), _brandthreadRefunds: refunds };
+    const otherActivePurchase = findSubscriptions(cached?.providerData, {}).some((subscription) =>
+      !subscriptionWasRefunded(subscription, refunds) && normalizeSubscription(subscription).status !== "expired");
+    await tx.insert(sellerSubscriptionEntitlements).values({
+      clerkUserId, provider: "revenuecat", status: "expired", providerData,
+    }).onConflictDoUpdate({
+      target: [sellerSubscriptionEntitlements.provider, sellerSubscriptionEntitlements.clerkUserId],
+      set: {
+        providerData,
+        ...(!otherActivePurchase && (cached?.productIdentifier === refund.productId || !cached?.productIdentifier)
+          ? { status: "expired", expiresAt: new Date() } : {}),
+        updatedAt: new Date(),
+      },
+    });
+  });
+}
+
 function dateFrom(value: unknown): Date | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const date = new Date(typeof value === "number" ? value * (value < 10_000_000_000 ? 1000 : 1) : value);
@@ -102,6 +156,10 @@ export async function reconcileRevenueCatEntitlement(clerkUserId: string) {
   // webhook deliveries then observe and persist live state in one order.
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`revenuecat:${clerkUserId}`}))`);
+    const [cached] = await tx.select({ providerData: sellerSubscriptionEntitlements.providerData })
+      .from(sellerSubscriptionEntitlements).where(and(eq(sellerSubscriptionEntitlements.clerkUserId, clerkUserId),
+        eq(sellerSubscriptionEntitlements.provider, "revenuecat"))).limit(1);
+    const refunds = refundHistory(cached?.providerData);
     const basePath = `/v2/projects/${encodeURIComponent(projectId)}`;
   const [subscriptionResponse, productsResponse] = await Promise.all([
     connectors.proxy("revenuecat", `${basePath}/customers/${encodeURIComponent(clerkUserId)}/subscriptions?limit=100`, {
@@ -127,7 +185,9 @@ export async function reconcileRevenueCatEntitlement(clerkUserId: string) {
       product.id && product.store_identifier ? [[product.id, product.store_identifier]] : [],
     ),
   );
-  const candidates = findSubscriptions(payload, productIdentifiers).map(normalizeSubscription);
+  const candidates = findSubscriptions(payload, productIdentifiers)
+    .filter((subscription) => !subscriptionWasRefunded(subscription, refunds)).map(normalizeSubscription);
+  const providerData = { ...(payload as Record<string, unknown>), _brandthreadRefunds: refunds };
   const selected = candidates
     .sort((a, b) => (b.status === "expired" ? 0 : 1) - (a.status === "expired" ? 0 : 1)
       || PLAN_RANK[b.planId] - PLAN_RANK[a.planId]
@@ -147,7 +207,7 @@ export async function reconcileRevenueCatEntitlement(clerkUserId: string) {
     provider: "revenuecat",
     ...record,
     lastSyncedAt: new Date(),
-    providerData: payload as Record<string, unknown>,
+    providerData,
     updatedAt: new Date(),
   }).onConflictDoUpdate({
     target: [sellerSubscriptionEntitlements.provider, sellerSubscriptionEntitlements.clerkUserId],
@@ -155,7 +215,7 @@ export async function reconcileRevenueCatEntitlement(clerkUserId: string) {
       planId: record.planId, status: record.status, expiresAt: record.expiresAt,
       trialEndsAt: record.trialEndsAt, isSandbox: record.isSandbox,
       productIdentifier: record.productIdentifier, providerUpdatedAt: record.providerUpdatedAt,
-      lastSyncedAt: new Date(), providerData: payload as Record<string, unknown>, updatedAt: new Date(),
+      lastSyncedAt: new Date(), providerData, updatedAt: new Date(),
     },
   });
   return record;

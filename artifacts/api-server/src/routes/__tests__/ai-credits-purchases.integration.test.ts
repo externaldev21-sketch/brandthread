@@ -34,7 +34,8 @@ vi.mock("../../middlewares/requireAuth", () => ({
   requireAuth: (req: any, _res: any, next: any) => { req.clerkUserId = req.headers["x-test-user"]; next(); },
 }));
 vi.mock("../../lib/stripe", () => ({ requireStripe: () => stripeFake, stripe: null, STRIPE_WEBHOOK_SECRET: "" }));
-vi.mock("../../lib/nativeEntitlements", () => ({
+vi.mock("../../lib/nativeEntitlements", async (original) => ({
+  ...(await original<typeof import("../../lib/nativeEntitlements")>()),
   getEffectiveEntitlement: vi.fn(async (id: string) =>
     id.includes("-pro-") ? { planId: "pro", provider: "revenuecat" }
     : id.includes("-free-") ? { planId: "starter", provider: "none" }

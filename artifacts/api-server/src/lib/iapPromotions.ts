@@ -273,11 +273,11 @@ export function promotionRefundFromWebhookEvent(event: unknown): {
   appUserId: string; transactionId: string; productId: string; reason: string;
 } | null {
   const e = event as Record<string, unknown> | null;
-  if (!e || e.type !== "CANCELLATION") return null;
+  if (!e || (e.type !== "CANCELLATION" && e.type !== "REFUND")) return null;
   // RevenueCat documents CUSTOMER_SUPPORT for store refunds.
   // DEVELOPER_INITIATED is also a revocation of a one-off store purchase.
-  if (!["CUSTOMER_SUPPORT", "DEVELOPER_INITIATED"].includes(String(e.cancel_reason))) return null;
+  if (e.type !== "REFUND" && !["CUSTOMER_SUPPORT", "DEVELOPER_INITIATED"].includes(String(e.cancel_reason))) return null;
   const purchase = promotionPurchaseFromWebhookEvent({ ...e, type: "NON_RENEWING_PURCHASE" });
   if (!purchase && parsePromoProductId(e.product_id)) throw new Error("Missing promotion refund transaction");
-  return purchase ? { ...purchase, reason: String(e.cancel_reason) } : null;
+  return purchase ? { ...purchase, reason: String(e.cancel_reason ?? "REFUND") } : null;
 }

@@ -2151,7 +2151,7 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
         get<DropSmsBlastPreview>(`/api/drops/${encodeURIComponent(dropId)}/sms-blast`),
       /** Text "drop is live" to the waitlist. Once per drop; 503 SMS_NOT_CONFIGURED without Twilio. */
       smsBlast: (dropId: string) =>
-        post<{ ok: boolean; recipients: number; sent: number; failed: number }>(
+        post<{ ok: boolean; deferred?: boolean; recipients: number; sent: number; failed: number }>(
           `/api/drops/${encodeURIComponent(dropId)}/sms-blast`, {}
         ),
       /** Schedule the follower broadcast for the drop's releaseAt. */

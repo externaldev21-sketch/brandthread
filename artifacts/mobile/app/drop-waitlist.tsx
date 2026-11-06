@@ -150,7 +150,7 @@ export default function DropWaitlistScreen() {
       setPreview((p) => p && ({
         ...p,
         blast: res.sent > 0 || res.recipients === 0
-          ? { status: 'sent', recipientCount: res.recipients, sentCount: res.sent, failedCount: res.failed, createdAt: now, completedAt: now }
+          ? { status: res.deferred ? 'deferred' : 'sent', recipientCount: res.recipients, sentCount: res.sent, failedCount: res.failed, createdAt: now, completedAt: res.deferred ? null : now }
           : null,
       }));
       if (res.recipients > 0 && res.sent === 0) {
@@ -274,9 +274,9 @@ export default function DropWaitlistScreen() {
               <View style={styles.sentRow}>
                 <Feather name="check-circle" size={16} color={theme.text} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.sentTitle}>Sent to {peopleLabel(preview.blast.sentCount)}</Text>
+                  <Text style={styles.sentTitle}>{preview.blast.status === 'deferred' ? 'Texts queued' : `Sent to ${peopleLabel(preview.blast.sentCount)}`}</Text>
                   <Text style={styles.muted}>
-                    {sentAtLabel(preview.blast.completedAt ?? preview.blast.createdAt)}
+                    {preview.blast.status === 'deferred' ? 'Will send between 11 AM and 8 PM Eastern.' : sentAtLabel(preview.blast.completedAt ?? preview.blast.createdAt)}
                     {preview.blast.failedCount > 0 ? ` · ${preview.blast.failedCount} not delivered` : ''}
                   </Text>
                 </View>

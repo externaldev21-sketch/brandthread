@@ -39,7 +39,8 @@ vi.mock("../../lib/stripe", () => ({
   stripe: null,
   STRIPE_WEBHOOK_SECRET: "",
 }));
-vi.mock("../../lib/nativeEntitlements", () => ({
+vi.mock("../../lib/nativeEntitlements", async (original) => ({
+  ...(await original<typeof import("../../lib/nativeEntitlements")>()),
   getEffectiveEntitlement: vi.fn(async () => ({ planId: "pro", provider: "revenuecat" })),
   reconcileRevenueCatEntitlement: vi.fn(async () => undefined),
 }));
@@ -267,7 +268,7 @@ describe("RevenueCat store promotion refunds", () => {
       app_user_id: seller, transaction_id: tx, product_id: productId,
       cancel_reason: "CUSTOMER_SUPPORT", store, event_timestamp_ms: Date.now() };
   }
-  const deliver = (e: ReturnType<typeof event>) =>
+  const deliver = (e: Omit<ReturnType<typeof event>, "cancel_reason"> & { cancel_reason?: string }) =>
     call(null, "POST", "/api/webhooks/revenuecat", { event: e }, { authorization: RC_AUTH });
   async function purchase(tx: string) {
     return (await db.select().from(iapPromotionPurchases).where(eq(iapPromotionPurchases.transactionId, tx)))[0];
@@ -342,6 +343,16 @@ describe("RevenueCat store promotion refunds", () => {
     expect((await deliver(event(p.tx, p.product))).status).toBe(200);
     const result = await db.execute(sql`SELECT status FROM ${p.table} WHERE id = ${p.id}::uuid`);
     expect(result.rows[0]).toMatchObject({ status: "cancelled" });
+  });
+
+  it("revokes and tombstones a REFUND event through the same path", async () => {
+    const p = await funded("boost", "active");
+    const refund = { ...event(p.tx, p.product), type: "REFUND", cancel_reason: undefined };
+    expect((await deliver(refund)).body.promotion).toBe("refunded");
+    expect((await purchase(p.tx)).refundedAt).toBeTruthy();
+    const result = await db.execute(sql`SELECT status FROM boosts WHERE id = ${p.id}::uuid`);
+    expect(result.rows[0]).toMatchObject({ status: "cancelled" });
+    expect((await deliver(refund)).body.promotion).toBe("already_refunded");
   });
 
   it("records a completed promotion's refund without rewriting its completed status", async () => {

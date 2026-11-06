@@ -48,6 +48,10 @@ router.post("/sms", async (req, res): Promise<void> => {
   if (from && body) {
     try {
       const outcome = await applyInboundKeyword(from, body);
+      if (outcome === "opted_in") {
+        res.type("text/xml").send(twiml("You're confirmed for drop alerts on Brandthread. Reply HELP for help, STOP to cancel."));
+        return;
+      }
       const { reply } = await handleInboundSms(from, body);
       if (reply) { res.type("text/xml").send(twiml(reply)); return; }
       if (outcome) logger.info({ outcome }, "Drop SMS waitlist keyword applied");

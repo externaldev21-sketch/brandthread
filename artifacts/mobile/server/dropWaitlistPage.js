@@ -186,7 +186,7 @@ ${countdown}
 </form>
 </div>
 <div id="doneView" class="done" hidden>
-<h2>You're all set</h2>
+<h2>Confirm your number</h2>
 <p id="doneText"></p>
 <a class="btn btn-outline" href="/u/${encodeURIComponent(handle)}">Visit ${escapeHtml(brandName)}</a>
 </div>`;
@@ -226,7 +226,7 @@ var b=res.b||{},e=b.error&&typeof b.error==='object'?b.error:{message:b.error,co
 if(res.status===409&&e.code==='DROP_LIVE'){location.reload();return}
 if(!res.ok){btn.disabled=false;btn.textContent='Notify me';return show((typeof e.message==='string'&&e.message)||'Something went wrong. Try again.')}
 var who=res.b&&res.b.phone?res.b.phone:'your number';
-document.getElementById('doneText').textContent='We\\u2019ll text '+who+' when '+(C.dropName||(C.brandName+'\\u2019s next drop'))+' goes live.';
+document.getElementById('doneText').textContent='Check '+who+' for a confirmation text. Reply YES to get drop alerts from '+C.brandName+'.';
 document.getElementById('formView').hidden=true;document.getElementById('doneView').hidden=false;
 })
 .catch(function(){btn.disabled=false;btn.textContent='Notify me';show('Check your connection and try again.')});

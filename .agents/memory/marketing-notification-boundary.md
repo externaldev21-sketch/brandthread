@@ -28,3 +28,14 @@ New-dispute and evidence-deadline emails are financial transactional notices; pr
 **Why:** The owner requires email as an independent warning because missing a dispute deadline can cost the seller the payment and a dispute fee even when push notifications are disabled.
 
 **How to apply:** Keep these notices outside marketing preference checks, retain age/suppression safety controls, and express deadlines in the seller's resolved timezone.
+
+Drop marketing texts require a brand-specific YES confirmation and use an
+11 AM–8 PM America/New_York sending window. A web form resubmission never
+overrides STOP; transactional order texts retain their separate policy.
+
+**Why:** The owner explicitly requires phone confirmation and a conservative
+continental-US marketing window. One shared sender must not treat a YES for one
+brand as permission to re-enroll every brand.
+
+**How to apply:** Preserve this separation when changing shared inbound keywords
+or deferred SMS delivery; recheck consent when deferred marketing is delivered.

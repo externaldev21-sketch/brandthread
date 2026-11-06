@@ -292,7 +292,7 @@ router.post("/calculate", async (req, res) => {
     // Same switches as /status and every checkout path (lib/sellerTaxSwitches.ts):
     // on unless the seller explicitly opted out. The legacy stripe_tax_enabled /
     // charge_shipping_tax columns default to false and are not authoritative.
-    const switches = effectiveTaxSwitches(config);
+    const switches = await loadSellerTaxSwitches(sellerId);
 
     if (!stripe || !switches.automaticTax) {
       // Return zero tax if Stripe Tax not enabled
@@ -306,7 +306,7 @@ router.post("/calculate", async (req, res) => {
       .where(eq(users.clerkId, sellerId))
       .limit(1);
 
-    if (!user?.stripeAccountId) {
+    if (switches.liability !== "platform" && !user?.stripeAccountId) {
       res.json({ taxAmountCents: 0, taxBreakdown: [], currency, estimated: true });
       return;
     }
@@ -332,7 +332,7 @@ router.post("/calculate", async (req, res) => {
           },
           ...(switches.shippingTax ? { shipping_cost: { amount: req.body.shippingCents ?? 0 } } : {}),
         },
-        { stripeAccount: user.stripeAccountId },
+        switches.liability === "platform" ? {} : { stripeAccount: user!.stripeAccountId! },
       );
 
       res.json({

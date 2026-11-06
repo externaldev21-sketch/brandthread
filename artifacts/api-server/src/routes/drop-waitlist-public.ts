@@ -10,8 +10,9 @@ import { consumeRateLimitBucket, normalizeClientIp, rateLimit, type RateLimitPol
 import { setPublicCacheHeaders } from "../lib/httpCache";
 import { maskPhone, normalizePhone } from "../lib/sms";
 import {
-  HANDLE_RE, buildConsentText, findWaitlistDrop, joinWaitlist, resolvePublicBrand,
+  HANDLE_RE, buildConsentText, confirmationMessage, findWaitlistDrop, joinWaitlist, resolvePublicBrand,
 } from "../lib/dropSmsWaitlist";
+import { getSmsConfig, sendSms } from "../lib/sms/index";
 
 const router = Router();
 
@@ -79,12 +80,22 @@ router.post("/:handle", rateLimit("drop-waitlist"), async (req, res): Promise<vo
   }
 
   // Consent copy is rebuilt server-side — never trusted from the client.
+  const config = getSmsConfig();
+  if (!config) {
+    res.status(503).json({ error: "Texting isn't set up yet.", code: "SMS_NOT_CONFIGURED" });
+    return;
+  }
   await joinWaitlist({
     sellerId: brand.sellerId,
     dropId: drop?.id ?? null,
     phoneE164: phone,
     consentText: buildConsentText(brand.name, state === "upcoming"),
   });
+  const confirmation = await sendSms(phone, confirmationMessage(brand.name), config);
+  if (!confirmation.ok) {
+    res.status(503).json({ error: "We couldn't send the confirmation text. Please try again.", code: "SMS_SEND_FAILED" });
+    return;
+  }
   res.json({ ok: true, phone: maskPhone(phone) });
 });
 
