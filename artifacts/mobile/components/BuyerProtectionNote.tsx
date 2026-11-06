@@ -49,7 +49,7 @@ export function BuyerProtectionNote({
         accessibilityLabel={`${BUYER_PROTECTION_TITLE}. Read the ${terms.title}`}
       >
         <Icon name="shield" size={15} color={theme.muted} />
-        <Text style={[styles.flatText, { color: theme.muted }]} numberOfLines={1}>
+        <Text style={[styles.flatText, { color: theme.muted }]}>
           {BUYER_PROTECTION_TITLE}
         </Text>
         <Icon name="chevron-right" size={14} color={theme.muted} />
@@ -95,9 +95,10 @@ const styles = StyleSheet.create({
   headCopy: { flex: 1 },
   title: { fontFamily: FONT.semibold, fontSize: FS.sm },
   status: { fontFamily: FONT.regular, fontSize: FS.xs, marginTop: 1 },
-  body: { fontFamily: FONT.regular, fontSize: FS.xs, lineHeight: 14 },
+  // Natural line metrics keep wrapped disclosures readable at accessibility sizes.
+  body: { fontFamily: FONT.regular, fontSize: FS.xs },
   link: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', minHeight: 44 },
-  linkText: { fontFamily: FONT.semibold, fontSize: FS.xs },
+  linkText: { flexShrink: 1, fontFamily: FONT.semibold, fontSize: FS.xs },
   flatRow: { flexDirection: 'row', alignItems: 'center', gap: SP.sm, paddingVertical: SP.md },
   flatText: { flex: 1, fontFamily: FONT.regular, fontSize: FS.sm },
 });

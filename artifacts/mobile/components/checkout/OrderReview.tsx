@@ -286,7 +286,7 @@ export function ReviewTotals({
 // ─── Legal line ───────────────────────────────────────────────────────────────
 
 /**
- * One line under Pay: "Secure checkout · Returns Policy".
+ * Links under Pay: "Secure checkout · Returns Policy" (wrap at large sizes).
  * Secure checkout opens the shared payment/support disclosures, including
  * held-funds information only for preorders and drops.
  */
@@ -297,7 +297,7 @@ export function ReviewLegal({ preorder }: { preorder: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Text style={s.legal} numberOfLines={1} testID="order-review-legal">
+      <Text style={s.legal} testID="order-review-legal">
         <Text style={s.link} onPress={() => setOpen(true)} accessibilityRole="link" testID="order-review-buyer-protection">Secure checkout</Text>
         {' · '}
         <Text style={s.link} onPress={() => router.push(LEGAL_DOCUMENTS['refund-policy'].route as never)} accessibilityRole="link">Returns Policy</Text>
@@ -367,7 +367,7 @@ const makeStyles = (ck: CheckoutColors) => StyleSheet.create({
   lineLabel: { fontFamily: FONT.regular, fontSize: FS.sm, color: ck.muted },
   lineValue: { fontFamily: FONT.regular, fontSize: FS.sm, color: ck.muted, ...TABULAR_NUMS },
 
-  legal: { fontFamily: FONT.regular, fontSize: FS.xs, lineHeight: 14, color: ck.muted, textAlign: 'center' },
+  legal: { fontFamily: FONT.regular, fontSize: FS.xs, color: ck.muted, textAlign: 'center' },
   detailRow: {
     flexDirection: 'row', alignItems: 'center', gap: SP.sm, minHeight: 56, paddingVertical: SP.sm + 4,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ck.divider,
@@ -378,6 +378,6 @@ const makeStyles = (ck: CheckoutColors) => StyleSheet.create({
   detailText: { fontFamily: FONT.regular, fontSize: FS.sm, color: ck.text },
   sheetBody: { paddingHorizontal: SP.md, paddingBottom: SP.lg, gap: SP.sm + 2 },
   sheetTitle: { fontFamily: FONT.semibold, fontSize: FS.md, color: ck.text, marginBottom: SP.xs },
-  sheetText: { fontFamily: FONT.regular, fontSize: FS.sm, lineHeight: 18, color: ck.muted },
+  sheetText: { fontFamily: FONT.regular, fontSize: FS.sm, color: ck.muted },
   link: { color: ck.text, textDecorationLine: 'underline' },
 });
