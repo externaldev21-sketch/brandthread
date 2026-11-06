@@ -6,13 +6,14 @@
 import React from 'react';
 vi.mock('@/components/first-run-tips/FirstRunTip', () => ({ FirstRunTip: () => null }));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Alert } from 'react-native';
 import { File } from 'expo-file-system';
-import { shareAsync } from 'expo-sharing';
+import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { openPullDownMenu } from '@/lib/contextMenu';
 
 vi.mock('expo-sharing', () => ({
-  isAvailableAsync: async () => true,
+  isAvailableAsync: vi.fn(async () => true),
   shareAsync: vi.fn(async (_uri: string, _options?: unknown) => {}),
 }));
 vi.mock('@/lib/contextMenu', () => ({ openPullDownMenu: vi.fn() }));
@@ -265,10 +266,120 @@ function apiOrderRow(overrides: Record<string, unknown> = {}) {
 }
 
 describe('seller Orders screen states', () => {
+  beforeEach(() => {
+    vi.mocked(Alert.alert).mockReset();
+    vi.mocked(isAvailableAsync).mockReset().mockResolvedValue(true);
+    vi.mocked(shareAsync).mockReset().mockResolvedValue(undefined);
+    vi.mocked(openPullDownMenu).mockClear();
+  });
+
   afterEach(() => {
+    vi.restoreAllMocks();
     mockUserId = 'seller-1';
     mockAuthLoaded = true;
     mockPreviewMode = false;
+  });
+
+  async function pressExport(renderer: ReactTestRenderer, selected = false) {
+    await act(async () => {
+      if (selected) {
+        const button = renderer.root.findAll(node =>
+          typeof node.type === 'string' && node.props.accessibilityLabel === 'Export selected orders',
+        )[0];
+        expect(button).toBeDefined();
+        await button.props.onPress();
+      } else {
+        const more = renderer.root.findAll(node =>
+          typeof node.type === 'string' && node.props.accessibilityLabel === 'More order actions',
+        )[0];
+        more.props.onPress();
+        const options = vi.mocked(openPullDownMenu).mock.calls.at(-1)![1];
+        const action = options.find(option => option.label === 'Export CSV');
+        expect(action).toBeDefined();
+        await action!.onPress!();
+      }
+    });
+  }
+
+  it('reports Nothing to export on repeated empty header exports without writing or sharing', async () => {
+    mockOrdersList = async () => [];
+    const write = vi.spyOn(File.prototype, 'write');
+    const createFile = vi.spyOn(File.prototype, 'create');
+    let renderer!: ReactTestRenderer;
+    try {
+      await act(async () => { renderer = create(renderOrdersScreen()); });
+      await flush();
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        await pressExport(renderer);
+        expect(Alert.alert).toHaveBeenCalledTimes(attempt);
+        expect(Alert.alert).toHaveBeenLastCalledWith('Nothing to export', 'There are no orders to export yet.');
+      }
+      expect(createFile).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(isAvailableAsync).not.toHaveBeenCalled();
+      expect(shareAsync).not.toHaveBeenCalled();
+    } finally {
+      if (renderer) await act(async () => { renderer.unmount(); });
+    }
+  });
+
+  describe.each(['header', 'selected'] as const)('%s export recovery', route => {
+    it.each(['write failure', 'sharing unavailable', 'availability rejection', 'sharing rejection'] as const)(
+      'reports %s and allows a fresh successful attempt',
+      async failure => {
+        mockOrdersList = async () => [apiOrderRow({ createdAt: '2026-01-15T12:00:00Z' })];
+        const write = vi.spyOn(File.prototype, 'write');
+        const deleteFile = vi.spyOn(File.prototype, 'delete');
+        if (failure === 'write failure') write.mockImplementationOnce(() => { throw new Error('disk full'); });
+        if (failure === 'sharing unavailable') vi.mocked(isAvailableAsync).mockResolvedValueOnce(false);
+        if (failure === 'availability rejection') vi.mocked(isAvailableAsync).mockRejectedValueOnce(new Error('availability failed'));
+        if (failure === 'sharing rejection') vi.mocked(shareAsync).mockRejectedValueOnce(new Error('share failed'));
+        let renderer!: ReactTestRenderer;
+        try {
+          await act(async () => { renderer = create(renderOrdersScreen()); });
+          await flush();
+          if (route === 'selected') {
+            const row = renderer.root.findAll(node =>
+              typeof node.type === 'string' &&
+              node.props.accessibilityLabel?.startsWith('Order BT-1001,') &&
+              typeof node.props.onLongPress === 'function',
+            )[0];
+            await act(async () => { row.props.onLongPress(); });
+          }
+          await pressExport(renderer, route === 'selected');
+          expect(Alert.alert).toHaveBeenCalledExactlyOnceWith(
+            failure === 'sharing unavailable' ? 'Export saved' : 'Export failed',
+            failure === 'sharing unavailable'
+              ? 'Sharing is not available on this device.'
+              : 'Could not export orders. Please try again.',
+          );
+          expect(write).toHaveBeenCalledTimes(1);
+          expect(isAvailableAsync).toHaveBeenCalledTimes(failure === 'write failure' ? 0 : 1);
+          expect(shareAsync).toHaveBeenCalledTimes(failure === 'sharing rejection' ? 1 : 0);
+          if (failure !== 'write failure') {
+            const uri = (write.mock.instances[0] as File).uri;
+            expect(await new File(uri).text()).toMatch(/^\uFEFFOrder #,Customer,/);
+          }
+
+          // Retry through the still-mounted screen, reusing today's filename.
+          deleteFile.mockClear();
+          await pressExport(renderer, route === 'selected');
+          expect(deleteFile).toHaveBeenCalledTimes(1);
+          expect(write).toHaveBeenCalledTimes(2);
+          expect(shareAsync).toHaveBeenCalledTimes(failure === 'sharing rejection' ? 2 : 1);
+          const [uri, options] = vi.mocked(shareAsync).mock.calls.at(-1)!;
+          expect(uri).toBe((write.mock.instances[1] as File).uri);
+          expect(options).toEqual({ mimeType: 'text/csv', dialogTitle: 'Export orders' });
+          expect(await new File(uri).text()).toBe(
+            '\uFEFFOrder #,Customer,Email,Date,Status,Payment,Fulfillment,Items,Total,Carrier,Tracking\r\n' +
+            'BT-1001,Buyer Name,buyer@example.com,1/15/2026,new,pending,unfulfilled,2,$49.99,,\r\n',
+          );
+          expect(Alert.alert).toHaveBeenCalledTimes(1);
+        } finally {
+          if (renderer) await act(async () => { renderer.unmount(); });
+        }
+      },
+    );
   });
 
   it.each(['=', '+', '-', '@', '\t', '\r'])('exports only selected orders as safe CSV through the bulk bar with prefix %j', async prefix => {

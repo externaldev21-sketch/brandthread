@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Product, ProductFilter } from '@/services/productTypes';
 import { File } from 'expo-file-system';
-import { shareAsync } from 'expo-sharing';
+import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { openPullDownMenu } from '@/lib/contextMenu';
 
 vi.mock('expo-sharing', () => ({
-  isAvailableAsync: async () => true,
+  isAvailableAsync: vi.fn(async () => true),
   shareAsync: vi.fn(async (_uri: string, _options?: unknown) => {}),
 }));
 vi.mock('@/lib/contextMenu', () => ({ openPullDownMenu: vi.fn() }));
@@ -382,16 +382,87 @@ describe('seller products tab — "The Rack"', () => {
     routerMock.push.mockReset();
     showUndoMock.mockReset();
     alertMock.mockReset();
-    vi.mocked(shareAsync).mockClear();
+    vi.mocked(isAvailableAsync).mockReset().mockResolvedValue(true);
+    vi.mocked(shareAsync).mockReset().mockResolvedValue(undefined);
     vi.mocked(openPullDownMenu).mockClear();
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     if (renderer) {
       await act(async () => { renderer?.unmount(); });
       renderer = undefined;
     }
   });
+
+  async function pressExport() {
+    await act(async () => {
+      findByLabel(renderer!, 'More product actions').props.onPress();
+      const options = vi.mocked(openPullDownMenu).mock.calls.at(-1)![1];
+      const action = options.find(option => option.label === 'Export products');
+      expect(action).toBeDefined();
+      action!.onPress!();
+      // This menu callback returns void; callers wait for its observable outcome.
+    });
+  }
+
+  it('reports Nothing to export on repeated empty exports without writing or sharing', async () => {
+    getProductsMock.mockResolvedValue([]);
+    const write = vi.spyOn(File.prototype, 'write');
+    const createFile = vi.spyOn(File.prototype, 'create');
+    renderer = await renderScreen();
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      await pressExport();
+      expect(alertMock).toHaveBeenCalledTimes(attempt);
+      expect(alertMock).toHaveBeenLastCalledWith('Nothing to export', 'There are no products to export yet.');
+    }
+    expect(createFile).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    expect(isAvailableAsync).not.toHaveBeenCalled();
+    expect(shareAsync).not.toHaveBeenCalled();
+  });
+
+  it.each(['write failure', 'sharing unavailable', 'availability rejection', 'sharing rejection'] as const)(
+    'reports %s and allows a fresh successful export',
+    async failure => {
+      getProductsMock.mockResolvedValue([activeProduct]);
+      const write = vi.spyOn(File.prototype, 'write');
+      const deleteFile = vi.spyOn(File.prototype, 'delete');
+      if (failure === 'write failure') write.mockImplementationOnce(() => { throw new Error('disk full'); });
+      if (failure === 'sharing unavailable') vi.mocked(isAvailableAsync).mockResolvedValueOnce(false);
+      if (failure === 'availability rejection') vi.mocked(isAvailableAsync).mockRejectedValueOnce(new Error('availability failed'));
+      if (failure === 'sharing rejection') vi.mocked(shareAsync).mockRejectedValueOnce(new Error('share failed'));
+      renderer = await renderScreen();
+      await pressExport();
+      await vi.waitFor(() => expect(alertMock).toHaveBeenCalledExactlyOnceWith(
+        failure === 'sharing unavailable' ? 'Export saved' : 'Export failed',
+        failure === 'sharing unavailable'
+          ? 'Sharing is not available on this device.'
+          : 'Could not export products. Please try again.',
+      ));
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(isAvailableAsync).toHaveBeenCalledTimes(failure === 'write failure' ? 0 : 1);
+      expect(shareAsync).toHaveBeenCalledTimes(failure === 'sharing rejection' ? 1 : 0);
+      if (failure !== 'write failure') {
+        expect(await new File((write.mock.instances[0] as File).uri).text()).toBe(
+          '\uFEFFProduct,Status,Variants,Price,Inventory\r\nActive Hoodie,active,0,$45.00,20\r\n',
+        );
+      }
+
+      deleteFile.mockClear();
+      await pressExport();
+      await vi.waitFor(() => expect(shareAsync).toHaveBeenCalledTimes(failure === 'sharing rejection' ? 2 : 1));
+      expect(deleteFile).toHaveBeenCalledTimes(1);
+      expect(write).toHaveBeenCalledTimes(2);
+      const [uri, options] = vi.mocked(shareAsync).mock.calls.at(-1)!;
+      expect(uri).toBe((write.mock.instances[1] as File).uri);
+      expect(options).toEqual({ mimeType: 'text/csv', dialogTitle: 'Export products' });
+      expect(await new File(uri).text()).toBe(
+        '\uFEFFProduct,Status,Variants,Price,Inventory\r\nActive Hoodie,active,0,$45.00,20\r\n',
+      );
+      expect(alertMock).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each(['=', '+', '-', '@', '\t', '\r'])('exports safe product cells from the header action with prefix %j', async prefix => {
     getProductsMock.mockResolvedValue([
