@@ -38,13 +38,13 @@ router.post("/click", rateLimit("public-read"), async (req, res) => {
       affiliateId: affiliate.id, sellerId: affiliate.sellerId, creatorId: affiliate.creatorId,
       visitorHash: visitor, day: now.toISOString().slice(0, 10),
     }).onConflictDoNothing();
-    const [seller] = await db.select({ brandName: users.brandName, name: users.name, username: users.username })
+    const [seller] = await db.select({ brandName: users.brandName, displayName: users.displayName, username: users.username })
       .from(users).where(eq(users.clerkId, affiliate.sellerId)).limit(1);
     res.json({
       valid: true,
       code: affiliate.code,
       sellerId: affiliate.sellerId,
-      brand: { name: seller?.brandName || seller?.name || "Brand", username: seller?.username ?? null },
+      brand: { name: seller?.brandName || seller?.displayName || (seller?.username ? `@${seller.username}` : "Brand"), username: seller?.username ?? null },
       windowDays: program.windowDays,
       expiresAt: attributionExpiry(now, program.windowDays).toISOString(),
     });

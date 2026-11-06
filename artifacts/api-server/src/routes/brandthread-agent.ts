@@ -16,6 +16,7 @@ import { Router, type Request, type Response } from "express";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db, conversations, conversationParticipants, messages, users } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { summarizeProfile } from "../lib/safety";
 import { rateLimit } from "../middlewares/rateLimit";
 import { requireAiConsent } from "../middlewares/requireAiConsent";
 import { moderateMessage } from "../lib/contentModerator";
@@ -118,18 +119,19 @@ router.post("/message", rateLimit("agent-chat"), requireAiConsent(), async (req:
   }
 
   const [me] = await db
-    .select({ name: users.displayName, initials: users.username, accountType: users.accountType })
+    .select({ clerkId: users.clerkId, name: users.name, displayName: users.displayName, username: users.username, accountType: users.accountType })
     .from(users)
     .where(eq(users.clerkId, userId))
     .limit(1);
 
   const now = new Date();
+  const sender = me ? summarizeProfile({ ...me, avatarUrl: null }) : null;
   const [userMessage] = await db.insert(messages).values({
     conversationId,
     senderId: userId,
-    senderName: me?.name ?? "",
-    senderInitials: (me?.initials ?? "").slice(0, 2).toUpperCase(),
-    senderColor: "#8B5CF6",
+    senderName: sender?.name ?? "",
+    senderInitials: sender?.initials ?? "",
+    senderColor: "#3D3D42",
     body: trimmed,
     createdAt: now,
   }).returning();

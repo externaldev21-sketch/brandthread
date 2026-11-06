@@ -199,7 +199,7 @@ export function VariantPickerSheet({
   const price = variant?.priceCents ?? product?.priceCents ?? 0;
   const maxQty = product?.isPreOrder ? 99 : variant ? Math.max(1, variant.inventoryQuantity) : 10;
   const exceedsStock = !!variant && !product?.isPreOrder && quantity > variant.inventoryQuantity;
-  const lowStock = !!variant && variant.isAvailable && variant.inventoryQuantity > 0 && variant.inventoryQuantity <= 5;
+  const lowStock = !product?.isPreOrder && !!variant && variant.isAvailable && variant.inventoryQuantity > 0 && variant.inventoryQuantity <= 5;
 
   // Opens on the shared sheet curve; a drag down on the grabber dismisses.
   const sheetMotion = useSheetTransition(true, onClose);

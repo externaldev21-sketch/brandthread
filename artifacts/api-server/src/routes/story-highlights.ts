@@ -242,7 +242,7 @@ router.get("/highlights/:id", async (req, res) => {
   if (!found) { res.status(404).json({ error: "Highlight not found" }); return; }
 
   const [author] = await db.select().from(users).where(eq(users.clerkId, row.userId)).limit(1);
-  const name = (author?.accountType === "seller" ? author.brandName : null) || author?.displayName || author?.name || "Brandthread member";
+  const name = (author?.accountType === "seller" ? author.brandName : null) || author?.displayName || (author?.username ? `@${author.username}` : "Brandthread member");
   const parts = name.trim().split(/\s+/);
   const initials = (parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}` : name.slice(0, 2)).toUpperCase();
   const farFuture = Date.now() + 365 * 24 * 60 * 60 * 1000;

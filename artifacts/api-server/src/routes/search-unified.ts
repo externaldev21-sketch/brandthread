@@ -198,7 +198,7 @@ async function searchBrands(tx: Tx, o: { term: string; pattern: string; viewerId
 }
 
 async function searchPeople(tx: Tx, o: { term: string; pattern: string; viewerId: string | null; limit: number; offset: number }) {
-  const nameCol = sql`COALESCE(${users.displayName}, ${users.name}, ${users.username}, '')`;
+  const nameCol = sql`COALESCE(NULLIF(${users.displayName}, ''), '@' || NULLIF(${users.username}, ''), '')`;
   const tier = sql<number>`LEAST(${matchTierSql(users.displayName, o.term)}, ${matchTierSql(users.name, o.term)}, ${matchTierSql(users.username, o.term)})`;
   const sim = sql<number>`similarity(${nameCol}, ${o.term})`;
   const rows = await tx.select({
@@ -221,7 +221,7 @@ async function searchPeople(tx: Tx, o: { term: string; pattern: string; viewerId
     : new Set<string>();
 
   return rows.map((u) => {
-    const name = u.displayName || u.name || u.username || "Member";
+    const name = u.displayName || (u.username ? `@${u.username}` : "Member");
     return {
       id: u.clerkId, kind: "person" as const, userId: u.clerkId, name, username: u.username ?? null,
       handle: mkHandle(u.username, name), initials: mkInitials(name), color: avatarColor(u.clerkId),
@@ -239,7 +239,7 @@ async function searchPosts(tx: Tx, o: { term: string; pattern: string; viewerId:
   const rows = await tx.select({
     id: posts.id, caption: posts.caption, mediaType: posts.mediaType, mediaUrl: posts.mediaUrl,
     thumbnailUrl: posts.thumbnailUrl, authorId: posts.userId, createdAt: posts.createdAt,
-    authorName: sql<string | null>`(SELECT COALESCE(au.brand_name, au.display_name, au.name) FROM users au WHERE au.clerk_id = "posts"."user_id")`,
+    authorName: sql<string | null>`(SELECT COALESCE(NULLIF(au.brand_name, ''), NULLIF(au.display_name, ''), '@' || NULLIF(au.username, '')) FROM users au WHERE au.clerk_id = "posts"."user_id")`,
     authorUsername: sql<string | null>`(SELECT au.username FROM users au WHERE au.clerk_id = "posts"."user_id")`,
     authorAvatar: sql<string | null>`(SELECT COALESCE(CASE WHEN au.profile_image_url LIKE 'http%' THEN au.profile_image_url END, au.avatar_url) FROM users au WHERE au.clerk_id = "posts"."user_id")`,
     likesCount: likes, tier,

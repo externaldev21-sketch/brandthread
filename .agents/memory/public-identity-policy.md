@@ -16,3 +16,16 @@ must be blocked, but short technical words must not overblock unrelated names.
 **How to apply:** When adding an identity write path, enforce the same approval
 lookup. Do not trust client approval flags or apply username grants to store
 addresses. Changing the reviewed brand policy needs deliberate review.
+
+## Public display names
+
+Never use the private account name as a fallback in public or other-user-facing
+identity, including referral lists, affiliate pages, giveaways, notifications
+and store branding. Use display name, brand name, @username, or a generic label.
+
+**Why:** The owner explicitly identified the account name as potentially a real
+name or email prefix, not consent to publish that identity.
+
+**How to apply:** Preserve private names where legitimately needed for the
+account owner's own experience, authorized administration or shipping/contact
+details; do not reuse those fields as a public profile identity.

@@ -638,20 +638,21 @@ export async function notifyWinners(g: GiveawayRow, winnerRowIds: string[]) {
     .where(and(inArray(giveawayWinners.id, winnerRowIds), eq(users.ageBand, "18_plus")));
   const [seller] = await db.select({ displayName: users.displayName, username: users.username })
     .from(users).where(eq(users.clerkId, g.sellerId)).limit(1);
-  const sellerName = seller?.displayName || seller?.username || "The brand";
+  const sellerName = seller?.displayName?.trim() || (seller?.username ? `@${seller.username}` : "");
+  const winnerTitle = sellerName ? `You won ${sellerName}'s giveaway` : "You won a giveaway";
   for (const w of rows) {
     const deadline = giveawayClaimDeadline(w).toLocaleString("en-US", {
       month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
       timeZone: resolveUserTimezone({ userTimezone: w.timezone }),
     });
     const prize = g.prizeText.trim();
-    const body = `${sellerName} picked you for "${g.title}". ${prize}${/[.!?]$/.test(prize) ? "" : "."} Claim your prize and add your shipping address by ${deadline}.`;
+    const body = `${sellerName || "The seller"} picked you for "${g.title}". ${prize}${/[.!?]$/.test(prize) ? "" : "."} Claim your prize and add your shipping address by ${deadline}.`;
     try {
       await publishNotification({
         userId: w.userId,
         category: "giveaways",
         type: "giveaway_won",
-        title: "You won a giveaway",
+        title: winnerTitle,
         body,
         actorId: g.sellerId,
         actorName: sellerName,
@@ -669,9 +670,9 @@ export async function notifyWinners(g: GiveawayRow, winnerRowIds: string[]) {
       try {
         const safe = body.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
         await sendBrandthreadEmail({
-          to: w.email, subject: `You won ${sellerName}'s giveaway`,
+          to: w.email, subject: winnerTitle,
           html: renderBrandthreadEmail({
-            preheader: "Claim your prize before the deadline.", title: "You won a giveaway",
+            preheader: "Claim your prize before the deadline.", title: winnerTitle,
             bodyHtml: `<p>${safe}</p>`, cta: { label: "Claim prize", url: `${SHARE_BASE_URL}${encodeURIComponent(g.shareCode)}` },
           }), idempotencyKey: `giveaway-winner-${w.id}`,
         });

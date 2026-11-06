@@ -17,6 +17,10 @@ describe('variantStockLine', () => {
     expect(variantStockLine(v(4), { ...none, counterThreshold: 3 }).kind).toBe('in');
   });
 
+  it('hides the selected-size stock line for pre-orders even with positive stock', () => {
+    expect(variantStockLine(v(2), none, true)).toEqual({ kind: 'hidden', text: '' });
+  });
+
   it('hides when the stock counter already states the stock', () => {
     expect(variantStockLine(v(2), { ...none, remaining: 4, counterThreshold: 5 }).kind).toBe('hidden');
     expect(variantStockLine(v(0), { ...none, soldOut: true }).kind).toBe('hidden');
@@ -40,5 +44,7 @@ describe('stockCounterText', () => {
     expect(stockCounterText(none)).toBeNull();
     expect(stockCounterText({ ...none, remaining: 1 })).toBe('Only 1 left');
     expect(stockCounterText({ ...none, soldOut: true })).toBe('Sold out');
+    expect(stockCounterText({ ...none, remaining: 0 })).toBeNull();
+    expect(stockCounterText({ ...none, remaining: -1 })).toBeNull();
   });
 });

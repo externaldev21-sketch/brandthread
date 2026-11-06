@@ -883,7 +883,7 @@ router.get("/search", async (req, res): Promise<void> => {
         .from(users)
         .where(inArray(users.clerkId, videoAuthorIds));
       authorRows.forEach((a) => {
-        const name = a.brandName ?? a.displayName ?? a.name ?? "Member";
+        const name = a.brandName || a.displayName || (a.username ? `@${a.username}` : "Member");
         videoAuthorMap.set(a.clerkId, {
           name,
           handle: a.username ? `@${a.username}` : `@${name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20)}`,
@@ -2394,7 +2394,7 @@ router.get("/profiles/:username", async (req, res) => {
       id:          user.id,
       username:    user.username,
       accountType: user.accountType,
-      displayName: user.displayName ?? user.name ?? null,
+      displayName: user.displayName || (user.username ? `@${user.username}` : null),
       bio:         user.bio ?? null,
       avatarUrl,
       verified,

@@ -120,7 +120,7 @@ router.get("/brands/:ref", async (req, res) => {
     )).limit(1);
     res.json({
       sellerId: brand.clerkId,
-      brandName: brand.brandName || brand.name,
+      brandName: brand.brandName || (brand.username ? `@${brand.username}` : "Brand"),
       username: brand.username,
       imageUrl: brand.imageUrl,
       program: {
@@ -181,7 +181,7 @@ router.post("/brands/:sellerId/apply", async (req, res) => {
         }
         return existing;
       }
-      const code = await generateUniqueCode(tx, sellerId, creator.username || creator.displayName || creator.name);
+      const code = await generateUniqueCode(tx, sellerId, creator.username || creator.displayName || "creator");
       const [row] = await tx.insert(affiliateCreators).values({
         sellerId, creatorId, status, origin: "apply", code, approvedAt: status === "active" ? new Date() : null,
       }).returning();

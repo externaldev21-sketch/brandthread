@@ -63,7 +63,7 @@ export async function sellerCreatorRows(sellerId: string) {
     approvedAt: r.approved_at,
     createdAt: r.created_at,
     username: r.username ?? null,
-    displayName: r.display_name || r.name || null,
+    displayName: r.display_name || (r.username ? `@${r.username}` : null),
     avatarUrl: r.profile_image_url || r.avatar_url || null,
     stats: toStats(r),
   }));
@@ -87,7 +87,7 @@ export async function creatorBrandRows(creatorId: string) {
     sellerId: r.seller_id as string,
     status: r.status as string,
     code: r.code as string,
-    brandName: (r.brand_name || r.seller_display || r.seller_name || "Brand") as string,
+    brandName: (r.brand_name || r.seller_display || (r.seller_username ? `@${r.seller_username}` : "Brand")) as string,
     brandUsername: (r.seller_username ?? null) as string | null,
     brandImageUrl: (r.seller_image ?? null) as string | null,
     programEnabled: Boolean(r.enabled),
@@ -111,7 +111,7 @@ export async function creatorPayoutRows(creatorId: string, limit = 50) {
   return rowsOf(res).map((r) => ({
     id: r.id as string,
     sellerId: r.seller_id as string,
-    brandName: (r.brand_name || r.display_name || r.name || "Brand") as string,
+    brandName: (r.brand_name || r.display_name || "Brand") as string,
     amountCents: n(r.amount_cents),
     state: r.state as string,
     failureCode: (r.failure_code ?? null) as string | null,
@@ -130,7 +130,7 @@ export async function sellerPayoutRows(sellerId: string, limit = 50) {
   return rowsOf(res).map((r) => ({
     id: r.id as string,
     creatorId: r.creator_id as string,
-    creatorName: (r.display_name || r.name || r.username || "Creator") as string,
+    creatorName: (r.display_name || (r.username ? `@${r.username}` : "Creator")) as string,
     amountCents: n(r.amount_cents),
     state: r.state as string,
     paidAt: r.paid_at,

@@ -45,6 +45,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const USER_FIELDS = {
   name:            users.name,
   displayName:     users.displayName,
+  username:        users.username,
   avatarUrl:       users.avatarUrl,
   profileImageUrl: users.profileImageUrl,
 };
@@ -334,7 +335,7 @@ router.get("/", async (req, res) => {
       asHirer: hirerRows.map((r) =>
         shapeJob(r.job, {
           role: "hirer",
-          freelancerName: r.user?.displayName || r.user?.name || "Freelancer",
+          freelancerName: r.user?.displayName || (r.user?.username ? `@${r.user.username}` : "Freelancer"),
           freelancerAvatarUrl: r.user?.profileImageUrl || r.user?.avatarUrl || null,
           serviceType: r.freelancer.serviceType,
           review: r.reviewRatingTenths != null
@@ -345,7 +346,7 @@ router.get("/", async (req, res) => {
       asFreelancer: freelancerRows.map((r) =>
         shapeJob(r.job, {
           role: "freelancer",
-          hirerName: r.user?.displayName || r.user?.name || "Seller",
+          hirerName: r.user?.displayName || (r.user?.username ? `@${r.user.username}` : "Seller"),
           hirerAvatarUrl: r.user?.profileImageUrl || r.user?.avatarUrl || null,
         }),
       ),
@@ -397,9 +398,9 @@ router.get("/:id", async (req, res) => {
         role,
         serviceType: row.freelancer.serviceType,
         freelancerUserId: row.freelancer.userId,
-        freelancerName: fUser?.displayName || fUser?.name || "Freelancer",
+        freelancerName: fUser?.displayName || (fUser?.username ? `@${fUser.username}` : "Freelancer"),
         freelancerAvatarUrl: fUser?.profileImageUrl || fUser?.avatarUrl || null,
-        hirerName: hUser?.displayName || hUser?.name || "Seller",
+        hirerName: hUser?.displayName || (hUser?.username ? `@${hUser.username}` : "Seller"),
         hirerAvatarUrl: hUser?.profileImageUrl || hUser?.avatarUrl || null,
         review: review ?? null,
       }),

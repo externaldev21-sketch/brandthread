@@ -78,13 +78,13 @@ async function loadOwned(sellerId: string, id: string): Promise<GiveawayRow | nu
 async function profileFor(ids: string[]) {
   if (ids.length === 0) return new Map<string, { name: string; handle: string | null; avatarUrl: string | null }>();
   const rows = await db.select({
-    clerkId: users.clerkId, displayName: users.displayName, name: users.name,
+    clerkId: users.clerkId, displayName: users.displayName, brandName: users.brandName,
     username: users.username, avatarUrl: users.avatarUrl, profileImageUrl: users.profileImageUrl,
   }).from(users).where(inArray(users.clerkId, ids));
   const map = new Map<string, { name: string; handle: string | null; avatarUrl: string | null }>();
   for (const r of rows) {
     const img = [r.profileImageUrl, r.avatarUrl].find((u) => typeof u === "string" && u.startsWith("http")) ?? null;
-    map.set(r.clerkId, { name: r.displayName || r.name || r.username || "Member", handle: r.username ?? null, avatarUrl: img });
+    map.set(r.clerkId, { name: r.displayName || r.brandName || (r.username ? `@${r.username}` : "Member"), handle: r.username ?? null, avatarUrl: img });
   }
   return map;
 }

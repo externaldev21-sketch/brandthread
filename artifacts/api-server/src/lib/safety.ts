@@ -319,9 +319,9 @@ export function summarizeProfile(row: {
   username: string | null; avatarUrl: string | null; profileImageUrl?: string | null;
   accountType: string | null; suspendedAt?: Date | null; deletedAt?: Date | null; deletionRequestedAt?: Date | null;
 }): ProfileSummary {
-  const name = (row.accountType === "seller" ? row.brandName : null) || row.displayName || row.name || "Brandthread member";
+  const name = (row.accountType === "seller" ? row.brandName : null) || row.displayName || (row.username ? `@${row.username}` : "Brandthread member");
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  const initials = (parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}` : name.slice(0, 2)).toUpperCase();
+  const initials = parts.map(part => part.match(/[\p{L}\p{N}]/u)?.[0] ?? "").filter(Boolean).slice(0, 2).join("").toUpperCase();
   return {
     userId: row.clerkId,
     name,

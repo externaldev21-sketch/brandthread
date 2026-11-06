@@ -128,7 +128,7 @@ export async function sanitizeStoryMentions(
       // Normalise to server truth so a client can't forge the handle shown to viewers.
       c.overlay.mentionUserId = target.clerkId;
       c.overlay.mentionHandle = target.username ? `@${target.username}` : c.overlay.mentionHandle;
-      c.overlay.mentionName = target.displayName || target.name;
+      c.overlay.mentionName = target.displayName || (target.username ? `@${target.username}` : "Brandthread member");
       if (!MENTION_STYLES.includes(c.overlay.mentionStyle)) c.overlay.mentionStyle = "classic";
       keptOverlays.add(c.overlay);
     }
@@ -223,7 +223,7 @@ export async function ensureStoryReplyConversation(senderId: string, recipientId
   }).returning();
 
   const participant = (p: typeof sender) => {
-    const name = (p.accountType === "seller" ? p.brandName : null) || p.displayName || p.name;
+    const name = (p.accountType === "seller" ? p.brandName : null) || p.displayName || (p.username ? `@${p.username}` : "Brandthread member");
     const parts = name.trim().split(/\s+/);
     return {
       conversationId: conv.id,
@@ -302,7 +302,7 @@ export async function withOriginalInfo<T extends { originalStoryId?: string | nu
         storyId: v.originalStoryId,
         authorId: v.originalAuthorId,
         authorHandle: author?.username ? `@${author.username}` : "",
-        authorName: author?.displayName || author?.name || "Brandthread member",
+        authorName: author?.displayName || (author?.username ? `@${author.username}` : "Brandthread member"),
         available: live.has(v.originalStoryId) && !author?.deletedAt,
       },
     };

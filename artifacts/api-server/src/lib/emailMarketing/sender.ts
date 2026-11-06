@@ -69,7 +69,7 @@ export async function loadSenderContext(sellerId: string) {
     .from(storefronts).where(eq(storefronts.ownerId, sellerId)).limit(1);
   const [u] = await db.select({ name: users.name, displayName: users.displayName, email: users.email })
     .from(users).where(eq(users.clerkId, sellerId)).limit(1);
-  const storeName = (sf?.title || settings?.fromName || u?.displayName || u?.name || "Store").trim();
+  const storeName = (sf?.title || settings?.fromName || u?.displayName || "Store").trim();
   return {
     settings: settings ?? null,
     storeName,

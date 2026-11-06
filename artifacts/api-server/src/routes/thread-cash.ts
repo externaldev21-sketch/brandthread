@@ -534,7 +534,7 @@ async function announceLiveGift(streamId: string, buyerId: string, gift: { giftI
       gift: {
         id: `gift-${gift.giftId}`,
         kind: "gift",
-        name: publicBuyerName({ displayName: u?.display_name ?? u?.name, username: u?.username }),
+        name: publicBuyerName({ displayName: u?.display_name, username: u?.username }),
         text: giftText(gift.grossCents),
         amountCents: gift.grossCents,
         at: new Date().toISOString(),

@@ -119,7 +119,7 @@ router.get("/marketing", async (req, res) => {
       `),
       db.execute(sql`
         SELECT ac.affiliate_id,
-               coalesce(u.display_name, u.username, u.name) AS name,
+               coalesce(nullif(u.display_name, ''), '@' || nullif(u.username, '')) AS name,
                count(*)::int AS orders,
                coalesce(sum(ac.base_cents), 0)::bigint AS revenue_cents,
                coalesce(sum(ac.amount_cents - ac.reversed_cents), 0)::bigint AS commission_cents,

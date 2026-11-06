@@ -141,7 +141,7 @@
 - [Sign-in alert boundary](sign-in-alert-boundary.md) — one device-aware sender; preserve either historical opt-out and synchronize both settings APIs.
 - [Marketing notification boundary](marketing-notification-boundary.md) — seller engagement needs promotional consent and an email opt-out; setup advice must never use sales alerts.
 - [Giveaway safeguards](giveaway-eligibility.md) — adult-only entries, protected prize claims, and separate public sponsor/private winner addresses.
-- [Public identity policy](public-identity-policy.md) — server-owned brand approvals apply to exact accounts/names/surfaces; preserve existing identities and block impersonation.
+- [Public identity policy](public-identity-policy.md) — preserve approved identities; public labels must never fall back to private account names.
 - [Mystery-box disclosure](mystery-box-disclosure.md) — odds are mandatory buyer information; sellers control reveal timing, not probability disclosure.
 - [Gift card expiry policy](gift-card-expiry-policy.md) — purchased cards default to no expiry; legacy issued dates require separate review before remediation.
 - [Original-credit refund safety](original-credit-refund-safety.md) — restore original tender; preserve payout identity across ambiguous failures rather than expiring claims.

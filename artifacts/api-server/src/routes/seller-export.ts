@@ -17,12 +17,12 @@ export function toCSV(rows: Record<string, unknown>[], fields: string[]): string
   const escape = (v: unknown): string => {
     if (v === null || v === undefined) return "";
     const raw = typeof v === "object" ? JSON.stringify(v) : String(v);
-    const s = /^\s*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    const s = /^[=+\-@\t\r]/.test(raw) || /^\s*[=+\-@]/.test(raw) ? `'${raw}` : raw;
     return s.includes(",") || s.includes('"') || s.includes("\n") || s.includes("\r")
       ? `"${s.replace(/"/g, '""')}"`
       : s;
   };
-  const header = fields.join(",");
+  const header = fields.map(escape).join(",");
   const lines = rows.map((row) => fields.map((f) => escape(row[f])).join(","));
   return [header, ...lines].join("\n");
 }

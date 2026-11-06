@@ -47,7 +47,7 @@ async function findCandidates(now: Date): Promise<AnniversaryCandidate[]> {
   const to = new Date(now.getTime() - 363 * DAY_MS).toISOString();
   const result = await db.execute(sql`
     SELECT o.id AS "orderId", o.buyer_id AS "buyerId", o.owner_id AS "sellerId",
-           COALESCE(NULLIF(su.brand_name, ''), NULLIF(su.display_name, ''), su.name) AS "brandName",
+           COALESCE(NULLIF(su.brand_name, ''), NULLIF(su.display_name, ''), '@' || NULLIF(su.username, '')) AS "brandName",
            (SELECT oi.product_name FROM order_items oi
              WHERE oi.order_id = o.id AND oi.refunded_at IS NULL
              ORDER BY oi.price_cents DESC, oi.product_name LIMIT 1) AS "productName",

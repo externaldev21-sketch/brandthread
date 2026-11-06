@@ -220,7 +220,7 @@ export async function checkEligibility(
     product,
     paymentMethod,
     stripeCustomerId: buyer.stripeCustomerId,
-    sellerName: seller?.brandName || seller?.displayName || seller?.name || "this shop",
+    sellerName: seller?.brandName || seller?.displayName || "this shop",
   };
 }
 

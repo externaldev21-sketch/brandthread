@@ -75,7 +75,7 @@ async function displayNameOf(userId: string | null): Promise<string | null> {
   if (!userId) return null;
   const r = await db.execute(sql`SELECT username, display_name, name FROM users WHERE clerk_id = ${userId} LIMIT 1`);
   const u = r.rows[0] as any;
-  return bidderDisplayName({ username: u?.username, displayName: u?.display_name ?? u?.name });
+  return bidderDisplayName({ username: u?.username, displayName: u?.display_name });
 }
 
 /** The shape every client sees (socket events + GET). `viewerId` adds the "you" fields. */

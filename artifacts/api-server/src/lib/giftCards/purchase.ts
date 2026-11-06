@@ -85,7 +85,7 @@ export async function createGiftCardPurchase(stripeClient: StripePurchase, input
 async function sellerDisplayName(sellerId: string): Promise<string> {
   const [seller] = await db.select({ brandName: users.brandName, displayName: users.displayName, name: users.name })
     .from(users).where(eq(users.clerkId, sellerId)).limit(1);
-  return seller?.brandName || seller?.displayName || seller?.name || "a Brandthread store";
+  return seller?.brandName || seller?.displayName || "a Brandthread store";
 }
 
 export async function storeNameFor(sellerId: string): Promise<string> {
@@ -161,7 +161,7 @@ export async function completeGiftCardPurchase(cardId: string): Promise<{ card: 
     if (result.card.purchaserId) {
       const [buyer] = await db.select({ displayName: users.displayName, name: users.name }).from(users)
         .where(eq(users.clerkId, result.card.purchaserId)).limit(1);
-      sender = buyer?.displayName || buyer?.name || null;
+      sender = buyer?.displayName || null;
     }
     emailed = await deliverGiftCard(result.card, result.code, sender).catch((err) => {
       logger.error({ err, cardId }, "Gift card email failed");

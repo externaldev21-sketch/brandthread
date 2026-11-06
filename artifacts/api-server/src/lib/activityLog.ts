@@ -41,7 +41,7 @@ export async function logActivity(
         .from(users)
         .where(eq(users.clerkId, actorClerkId))
         .limit(1);
-      actorName = u?.displayName ?? u?.name ?? (actorRole === "owner" ? "Owner" : "Team member");
+      actorName = u?.displayName || (actorRole === "owner" ? "Owner" : "Team member");
     }
 
     await db.insert(teamActivityLogs).values({

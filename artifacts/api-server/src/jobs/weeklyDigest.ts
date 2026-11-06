@@ -58,7 +58,7 @@ async function candidatePage(afterId: string): Promise<Candidate[]> {
 async function followedSellers(userIds: string[]): Promise<Array<{ userId: string; sellerId: string; name: string }>> {
   const result = await db.execute(sql`
     SELECT f.follower_id AS "userId", f.following_id AS "sellerId",
-           COALESCE(NULLIF(su.brand_name, ''), NULLIF(su.display_name, ''), su.name) AS "name"
+           COALESCE(NULLIF(su.brand_name, ''), NULLIF(su.display_name, ''), '@' || NULLIF(su.username, '')) AS "name"
     FROM follows f
     JOIN users su ON su.clerk_id = f.following_id
     WHERE f.follower_id IN (${sql.join(userIds.map((id) => sql`${id}`), sql`, `)})

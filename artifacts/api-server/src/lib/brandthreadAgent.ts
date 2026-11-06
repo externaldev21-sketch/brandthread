@@ -15,6 +15,7 @@ import {
   db, users, conversations, conversationParticipants, messages, agentConversations,
 } from "@workspace/db";
 import { logger } from "./logger";
+import { summarizeProfile } from "./safety";
 
 /** The single well-known system account. Matches the preview seed's
  *  `participantUserId` (artifacts/mobile/lib/previewInboxData.ts) so real and
@@ -325,8 +326,9 @@ export async function runAgentWelcomeBackfill(
 
     for (const row of rows) {
       scanned++;
-      const name = row.displayName ?? row.name;
-      const initials = name.trim().slice(0, 2).toUpperCase() || "U";
+      const profile = summarizeProfile({ ...row, displayName: row.displayName || row.name, brandName: null, avatarUrl: null });
+      const name = profile.name;
+      const initials = profile.initials;
       const result = await createWelcomeConversationOnce(
         row.clerkId,
         row.accountType as "buyer" | "seller",
@@ -334,7 +336,7 @@ export async function runAgentWelcomeBackfill(
           name,
           handle: row.username ? `@${row.username}` : "",
           initials,
-          color: "#8B5CF6",
+          color: "#3D3D42",
         },
       );
       if (result.created) created++;

@@ -50,8 +50,10 @@ function currencyFormatter(currency: string, locale?: string): Intl.NumberFormat
  * one the price is charged in; nothing is converted. Falls back to the
  * fixed en-US style if Intl is unavailable. `locale` is for tests.
  */
-export function formatCents(cents: number, currency = 'USD', locale?: string): string {
-  assertCents(cents);
+export function formatCents(cents?: number | null, currency = 'USD', locale?: string): string {
+  if (typeof cents !== 'number' || !Number.isFinite(cents)) return '—';
+  cents = Math.round(cents);
+  if (!Number.isSafeInteger(cents)) return '—';
   // -0 (e.g. from `-x` or `a - b` math) would otherwise format as "-$0.00".
   if (cents === 0) cents = 0;
   const formatter = currencyFormatter(currency.toUpperCase(), locale);
@@ -123,8 +125,8 @@ export function integerPercent(numerator: number, denominator: number, rounding:
  * Accepts the magnitude or a signed value. Zero renders as a plain "$0.00",
  * never "-$0.00" — a negative zero reads as a charge that never happened.
  */
-export function formatDeductionCents(cents: number, currency = 'USD'): string {
-  assertCents(cents);
-  const magnitude = Math.abs(cents);
+export function formatDeductionCents(cents?: number | null, currency = 'USD'): string {
+  if (typeof cents !== 'number' || !Number.isFinite(cents)) return '—';
+  const magnitude = Math.round(Math.abs(cents));
   return magnitude === 0 ? formatCents(0, currency) : formatCents(-magnitude, currency);
 }

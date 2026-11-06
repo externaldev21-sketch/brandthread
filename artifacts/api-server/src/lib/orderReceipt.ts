@@ -32,7 +32,7 @@ type StoreRow = {
 
 export function storeBrandingFromRow(row: StoreRow | null | undefined): EmailStoreBranding | null {
   if (!row) return null;
-  const name = row.brandName?.trim() || row.displayName?.trim() || row.name?.trim() || "";
+  const name = row.brandName?.trim() || row.displayName?.trim() || "";
   if (!name) return null;
   return {
     name,

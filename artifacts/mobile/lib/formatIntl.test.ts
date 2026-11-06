@@ -20,6 +20,9 @@ describe('formatMoney (minor units)', () => {
 
   it.each([null, undefined, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1])('renders a placeholder for invalid cents: %s', value => {
     expect(fmtCents(value)).toBe('—');
+    expect(formatMoney(value as number)).toBe('—');
+    expect(formatMoney(value as number, 'USD', 'en-US')).toBe('—');
+    if (value !== Number.MAX_SAFE_INTEGER + 1) expect(formatMoneyMajor(value as number)).toBe('—');
   });
 
   it('matches the existing en-US output', () => {

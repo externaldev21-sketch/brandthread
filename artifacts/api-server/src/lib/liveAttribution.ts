@@ -141,7 +141,7 @@ export async function announceLivePurchase(orderId: string, checkoutSessionId?: 
   try {
     const [row] = await db.execute(sql`
       SELECT o.source_live_stream_id AS stream_id, o.owner_id, o.buyer_id, cs.id AS checkout_session_id,
-             COALESCE(NULLIF(split_part(trim(COALESCE(NULLIF(u.display_name, ''), u.name, '')), ' ', 1), ''), 'Someone') AS first_name,
+             COALESCE(NULLIF(split_part(trim(COALESCE(NULLIF(u.display_name, ''), '@' || NULLIF(u.username, ''), '')), ' ', 1), ''), 'Someone') AS first_name,
              (SELECT oi.product_name FROM order_items oi WHERE oi.order_id = o.id ORDER BY oi.price_cents * oi.quantity DESC LIMIT 1) AS product_name,
              (SELECT COALESCE(SUM(oi.quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS units
       FROM orders o LEFT JOIN users u ON u.clerk_id = o.buyer_id

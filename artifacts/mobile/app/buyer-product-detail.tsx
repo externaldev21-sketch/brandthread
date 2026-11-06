@@ -1789,7 +1789,7 @@ export default function BuyerProductDetailScreen() {
               {productDraw.phase.kind === 'entered' ? 'Entered' : 'Draw'} · {closesLabel(productDraw.draw.closesAt)}
             </Text>
           ) : null}
-          {!sellerPreview && !productDraw.draw && <StockCounter productId={product.id} />}
+          {!sellerPreview && !productDraw.draw && !product.isPreOrder && <StockCounter productId={product.id} />}
           {sellerPreview && (
             <Text style={s.previewNote} testID="product-seller-preview-note">
               {sellerPreview === 'local'

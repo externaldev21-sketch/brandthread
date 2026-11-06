@@ -810,7 +810,7 @@ async function settleNonCardRefund(input: {
     } else {
       const [contact] = rows<{ email: string | null; name: string | null }>(await tx.execute(sql`
         SELECT COALESCE(u.email, o.guest_email) AS email,
-               COALESCE(u.display_name, u.name) AS name
+               COALESCE(NULLIF(u.display_name, ''), '@' || NULLIF(u.username, '')) AS name
         FROM orders o LEFT JOIN users u ON u.clerk_id = o.buyer_id
         WHERE o.id = ${locked.id}::uuid
       `));

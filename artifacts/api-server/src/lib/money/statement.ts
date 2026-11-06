@@ -270,13 +270,13 @@ export function centsToDecimal(cents: number): string {
   return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
 
-/** Numeric cells come from centsToDecimal (never user text), so they bypass the injection prefix. */
+/** Apply the same spreadsheet safety to formatted amounts and text cells. */
 export function statementToCsv(s: Statement): string {
   const rows: string[] = [];
   const raw = (c: number) => ({ raw: centsToDecimal(c) });
   type Cell = string | number | null | { raw: string };
   const out = (cells: Cell[]) =>
-    rows.push(cells.map((c) => (c !== null && typeof c === "object" ? c.raw : csvCell(c))).join(","));
+    rows.push(cells.map((c) => csvCell(c !== null && typeof c === "object" ? c.raw : c)).join(","));
   const cur = s.currency.toUpperCase();
   out(["Brandthread seller statement", s.period.label]);
   out(["Period start", s.period.start.slice(0, 10)]);

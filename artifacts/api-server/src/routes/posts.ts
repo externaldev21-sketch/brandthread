@@ -275,7 +275,7 @@ router.get("/repost-context", requireAuth, async (req, res) => {
       SELECT
         i.post_id,
         u.clerk_id AS user_id,
-        COALESCE(NULLIF(u.display_name, ''), NULLIF(u.name, '')) AS display_name,
+        COALESCE(NULLIF(u.display_name, ''), '@' || NULLIF(u.username, '')) AS display_name,
         COALESCE(NULLIF(u.profile_image_url, ''), NULLIF(u.avatar_url, '')) AS avatar_url,
         i.created_at
       FROM interactions i
@@ -2018,7 +2018,7 @@ router.get("/watched-videos", requireAuth, async (req, res) => {
   const rows = await db.select({
     postId: posts.id,
     authorId: posts.userId,
-    authorName: sql<string>`COALESCE(${users.brandName}, ${users.displayName}, ${users.name}, 'Someone')`,
+    authorName: sql<string>`COALESCE(NULLIF(${users.brandName}, ''), NULLIF(${users.displayName}, ''), '@' || NULLIF(${users.username}, ''), 'Someone')`,
     authorAccountType: users.accountType,
     caption: posts.caption,
     thumbnailUrl: posts.thumbnailUrl,
@@ -2085,7 +2085,7 @@ router.get("/my-reposts", requireAuth, async (req, res) => {
   const rows = await db.select({
     postId: posts.id,
     authorId: posts.userId,
-    authorName: sql<string>`COALESCE(${users.brandName}, ${users.displayName}, ${users.name}, 'Someone')`,
+    authorName: sql<string>`COALESCE(NULLIF(${users.brandName}, ''), NULLIF(${users.displayName}, ''), '@' || NULLIF(${users.username}, ''), 'Someone')`,
     authorAccountType: users.accountType,
     caption: posts.caption,
     mediaType: posts.mediaType,

@@ -173,6 +173,9 @@ function currencyFormatter(currency: string, locale: string): Intl.NumberFormat 
  * @example formatMoney(1250) → "$12.50" (en-US)   formatMoney(1250, 'EUR', 'de-DE') → "12,50 €"
  */
 export function formatMoney(amountMinor: number, currency?: string, locale?: string): string {
+  if (typeof amountMinor !== 'number' || !Number.isFinite(amountMinor)) return '—';
+  amountMinor = Math.round(amountMinor);
+  if (!Number.isSafeInteger(amountMinor)) return '—';
   // Keep the existing explicit currency/locale contract while adopting
   // the voice guide's compact USD display for unqualified screen amounts.
   if (currency === undefined && locale === undefined) return formatVoiceMoney(amountMinor);
@@ -190,6 +193,7 @@ export function formatMoney(amountMinor: number, currency?: string, locale?: str
 
 /** Formats an amount in MAJOR units (dollars, euros). Prefer formatMoney with integer minor units for money math. */
 export function formatMoneyMajor(amount: number, currency = 'USD', locale?: string): string {
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) return '—';
   const code = (currency || 'USD').toUpperCase();
   try {
     return currencyFormatter(code, locale ?? getDeviceLocale()).format(amount);

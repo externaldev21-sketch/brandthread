@@ -219,12 +219,15 @@ describe("referral program: give $5 / get $5 Thread Cash", () => {
   });
 
   it("reports pending vs earned in stats", async () => {
+    await db.update(users).set({ displayName: "", brandName: "", username: `friend_${suffix}`, name: "PRIVATE NAME" }).where(eq(users.clerkId, friendC));
     expect((await call("POST", "/apply", friendC, { code })).status).toBe(200);
     const stats = await call("GET", "/stats", inviterId);
     expect(stats.status).toBe(200);
     expect(stats.body).toMatchObject({ total: 3, earnedCents: 500, pendingCents: 500, pointsEarned: 1500 });
     const statuses = Object.fromEntries(stats.body.referrals.map((r: any) => [r.inviteeId, r.status]));
     expect(statuses).toMatchObject({ [friendA]: "rewarded", [friendB]: "capped", [friendC]: "pending" });
+    expect(stats.body.referrals.find((r: any) => r.inviteeId === friendC).name).toBe(`@friend_${suffix}`);
+    expect(JSON.stringify(stats.body)).not.toContain("PRIVATE NAME");
   });
 
   it("pays nothing while rewards are paused or the budget is spent, and the referral stays pending", async () => {

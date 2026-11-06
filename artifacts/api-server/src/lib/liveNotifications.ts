@@ -21,7 +21,7 @@ export async function notifyFollowersLiveStarted(input: {
     .from(users)
     .where(eq(users.clerkId, input.sellerId))
     .limit(1);
-  const sellerName = seller?.brandName || seller?.displayName || seller?.name || "A brand you follow";
+  const sellerName = seller?.brandName || seller?.displayName || "A brand you follow";
 
   const rows = await db
     .select({ userId: follows.followerId })

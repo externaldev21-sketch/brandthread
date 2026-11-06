@@ -305,7 +305,7 @@ export async function displayName(clerkId: string, fallback: string): Promise<st
       .from(users)
       .where(eq(users.clerkId, clerkId))
       .limit(1);
-    return u?.displayName || u?.name || fallback;
+    return u?.displayName || fallback;
   } catch {
     return fallback;
   }

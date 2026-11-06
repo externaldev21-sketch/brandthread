@@ -24,7 +24,7 @@ export async function giveawayLanding(req: Request, res: Response): Promise<void
       .where(and(eq(giveaways.shareCode, code), ne(giveaways.status, "cancelled"))).limit(1);
     if (!g) { res.status(404).send("Giveaway not found"); return; }
     const [seller] = await db.select({
-      displayName: users.displayName, name: users.name, username: users.username,
+      displayName: users.displayName, brandName: users.brandName, username: users.username,
       avatarUrl: users.avatarUrl, profileImageUrl: users.profileImageUrl,
     }).from(users).where(eq(users.clerkId, g.sellerId)).limit(1);
     // og:image (BT-319): the prize product's photo, else the brand's avatar.
@@ -37,7 +37,7 @@ export async function giveawayLanding(req: Request, res: Response): Promise<void
     image ??= [seller?.profileImageUrl, seller?.avatarUrl].find(isHttpsUrl) ?? null;
     const webEntry = `${getWebOrigin()}/giveaway?code=${encodeURIComponent(g.shareCode)}`;
     const stores = appStoreLinks();
-    const brand = escapeHtml(seller?.displayName || seller?.name || seller?.username || "Brandthread");
+    const brand = escapeHtml(seller?.displayName || seller?.brandName || (seller?.username ? `@${seller.username}` : "Brand"));
     const phase = giveawayPhase(g);
     const status = phase === "live" ? "Open now" : phase === "upcoming" ? "Starts soon" : phase === "drawn" ? "Winners drawn" : "Ended";
     const ends = g.endsAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });

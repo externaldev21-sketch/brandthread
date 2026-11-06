@@ -37,7 +37,7 @@ router.get("/", async (req, res) => {
   const byId = new Map(people.map((p) => [p.clerkId, p]));
   res.json(rows.map((r) => {
     const p = byId.get(r.mutedUserId);
-    const name = (p?.accountType === "seller" ? p?.brandName : null) || p?.displayName || p?.name || "Brandthread member";
+    const name = (p?.accountType === "seller" ? p?.brandName : null) || p?.displayName || (p?.username ? `@${p.username}` : "Brandthread member");
     return {
       mutedUserId: r.mutedUserId,
       name,

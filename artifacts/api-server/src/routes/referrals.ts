@@ -95,7 +95,7 @@ router.get("/code", async (req, res) => {
   const myId = (req as any).clerkUserId as string;
 
   const [user] = await db
-    .select({ inviteCode: users.inviteCode, name: users.name, displayName: users.displayName })
+    .select({ inviteCode: users.inviteCode, username: users.username, brandName: users.brandName, displayName: users.displayName })
     .from(users)
     .where(eq(users.clerkId, myId))
     .limit(1);
@@ -136,7 +136,7 @@ router.get("/code", async (req, res) => {
     }
   }
 
-  const senderName = user.displayName || user.name || "someone";
+  const senderName = user.displayName || user.brandName || (user.username ? `@${user.username}` : "someone");
   const link = inviteLink(code);
 
   res.json({
@@ -194,7 +194,7 @@ router.get("/stats", async (req, res) => {
   // Hydrate with invitee names
   const inviteeIds = rows.map((r) => r.inviteeId);
   const profiles = await db
-    .select({ clerkId: users.clerkId, name: users.name, displayName: users.displayName })
+    .select({ clerkId: users.clerkId, brandName: users.brandName, username: users.username, displayName: users.displayName })
     .from(users)
     .where(inArray(users.clerkId, inviteeIds));
 
@@ -208,7 +208,7 @@ router.get("/stats", async (req, res) => {
         const p = profileMap.get(r.inviteeId);
         return {
           inviteeId: r.inviteeId,
-          name:      p ? (p.displayName || p.name) : null,
+          name:      p ? (p.displayName || p.brandName || (p.username ? `@${p.username}` : null)) : null,
           joinedAt:  r.joinedAt,
           status:    r.status,
           rewardCents: r.inviterRewardCents,

@@ -162,7 +162,7 @@ async function activeMembershipsFor(userId: string) {
         ownerId: membership.ownerId,
         role: membership.role,
         acceptedAt: membership.acceptedAt,
-        ownerName: owner?.brandName ?? owner?.displayName ?? owner?.name ?? "Another store",
+        ownerName: owner?.brandName || owner?.displayName || "Another store",
       };
     });
 }
@@ -239,7 +239,7 @@ async function ownerRow(ownerClerkId: string, viewerIsOwner: boolean) {
   return {
     id: "owner",
     email: u?.email ?? "",
-    name: u?.displayName ?? u?.name ?? "Owner",
+    name: u?.displayName || "Owner",
     role: "owner",
     status: "active",
     invitedAt: null,
@@ -285,7 +285,7 @@ router.get("/invite/accept/:token", async (req, res) => {
     invitedAt: invite.invitedAt,
     expiresAt: invite.expiresAt ?? null,
     owner: {
-      name: owner?.displayName ?? owner?.name ?? "A Brandthread seller",
+      name: owner?.displayName || "A Brandthread seller",
       brandName: owner?.brandName ?? null,
     },
   });

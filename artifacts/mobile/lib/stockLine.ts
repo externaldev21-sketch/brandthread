@@ -16,6 +16,7 @@ export const DEFAULT_LOW_STOCK_THRESHOLD = 5;
 /** The pill text <StockCounter> shows, or null when it shows nothing. */
 export function stockCounterText(info: StockInfo): string | null {
   if (info.soldOut) return info.limited ? 'Limited edition · Sold out' : 'Sold out';
+  if (info.remaining !== null && info.remaining <= 0) return null;
   if (info.limited && info.remaining !== null && info.editionSize) {
     return `Limited edition · ${info.remaining} of ${info.editionSize} left`;
   }

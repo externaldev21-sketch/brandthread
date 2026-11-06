@@ -414,7 +414,7 @@ router.get("/not-interested", requireAuth, async (req, res) => {
         mediaUrl: posts.mediaUrl,
         thumbnailUrl: posts.thumbnailUrl,
         authorId: posts.userId,
-        authorName: sql<string | null>`coalesce(${users.displayName}, ${users.name})`,
+        authorName: sql<string | null>`coalesce(nullif(${users.displayName}, ''), nullif(${users.brandName}, ''), '@' || nullif(${users.username}, ''))`,
         authorUsername: users.username,
       })
       .from(feedNotInterested)

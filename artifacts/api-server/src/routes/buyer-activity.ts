@@ -24,7 +24,7 @@ const router = Router();
 router.use(requireAuth);
 
 const ITEM_LIMIT = 20;
-const authorName = sql<string>`COALESCE(${users.brandName}, ${users.displayName}, ${users.name}, 'Someone')`;
+const authorName = sql<string>`COALESCE(NULLIF(${users.brandName}, ''), NULLIF(${users.displayName}, ''), '@' || NULLIF(${users.username}, ''), 'Someone')`;
 
 router.get("/", async (req, res) => {
   const viewerId = (req as any).clerkUserId as string;

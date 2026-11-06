@@ -18,4 +18,10 @@ describe("seller export CSV safety", () => {
   it("does not alter ordinary cells", () => {
     expect(toCSV([{ name: "Normal product" }], ["name"])).toBe("name\nNormal product");
   });
+
+  it.each(["=1+1", "+1", "-1", "@SUM(A1)", "\ttext", "\rtext"])("neutralizes every formula prefix in data and headers: %j", value => {
+    const csv = toCSV([{ [value]: value }], [value]);
+    const expected = /[",\r\n]/.test(value) ? `"'${value.replace(/"/g, '""')}"` : `'${value}`;
+    expect(csv).toBe(`${expected}\n${expected}`);
+  });
 });

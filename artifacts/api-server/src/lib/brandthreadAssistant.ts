@@ -25,6 +25,7 @@ import { aiConfigured } from "./aiHelpers/provider";
 import { helpDocsForPrompt } from "./aiHelpDocs";
 import { createWelcomeConversationOnce } from "./brandthreadAgent";
 import { logger } from "./logger";
+import { summarizeProfile } from "./safety";
 
 export type AssistantAccountType = "buyer" | "seller";
 
@@ -244,12 +245,13 @@ export async function ensureAgentWelcome(userId: string): Promise<string | null>
   if (!row || row.isSystemAccount || !row.onboardingComplete) return null;
   if (row.accountType !== "buyer" && row.accountType !== "seller") return null;
 
-  const name = row.displayName ?? row.name;
+  const profile = summarizeProfile({ ...row, clerkId: userId, displayName: row.displayName || row.name, brandName: null, avatarUrl: null });
+  const name = profile.name;
   const result = await createWelcomeConversationOnce(userId, row.accountType, {
     name,
     handle: row.username ? `@${row.username}` : "",
-    initials: name.trim().slice(0, 2).toUpperCase() || "U",
-    color: "#8B5CF6",
+    initials: profile.initials,
+    color: "#3D3D42",
   });
   ensured.add(userId);
   return result.conversationId;

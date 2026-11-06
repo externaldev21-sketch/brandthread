@@ -130,7 +130,7 @@ function initials(name: string): string {
 
 type UserRow = typeof users.$inferSelect;
 export function formatUser(u: UserRow) {
-  const nm = u.displayName || u.name || "Unknown";
+  const nm = u.displayName || u.brandName || (u.username ? `@${u.username}` : "Unknown");
   return {
     userId:      u.clerkId,
     name:        nm,
@@ -287,7 +287,7 @@ async function buildBuyerPosts(
   }
 
   const mapped = rows.map((row) => {
-    const name = row.displayName || row.name || "Buyer";
+    const name = row.displayName || (row.username ? `@${row.username}` : "Buyer");
     return {
       id: row.id,
       authorId: row.userId,
@@ -1317,7 +1317,7 @@ router.get("/search", async (req, res) => {
   const pattern = containsSearchPattern(term);
   const escapedTerm = term.replace(/[\\%_]/g, (character) => `\\${character}`);
   const prefixPattern = `${escapedTerm}%`;
-  const nameCol = sql`COALESCE(${users.displayName}, ${users.name}, ${users.username}, '')`;
+  const nameCol = sql`COALESCE(NULLIF(${users.displayName}, ''), NULLIF(${users.brandName}, ''), '@' || NULLIF(${users.username}, ''), '')`;
   const relevance = relevanceScore(nameCol, term);
   // 0 = exact match, 1 = prefix match, 2 = contains/fuzzy match — on either
   // the display name or the @handle, whichever ranks the row better.
@@ -1404,7 +1404,7 @@ router.get("/suggested", async (req, res) => {
     .select({
       candidateId: follows.followingId,
       mutualCount: sql<number>`count(*)::int`,
-      sampleMutualName: sql<string | null>`(array_agg(coalesce(${users.displayName}, ${users.name}) order by ${follows.createdAt} desc))[1]`,
+      sampleMutualName: sql<string | null>`(array_agg(coalesce(nullif(${users.displayName}, ''), '@' || nullif(${users.username}, '')) order by ${follows.createdAt} desc))[1]`,
     })
     .from(follows)
     .innerJoin(users, eq(users.clerkId, follows.followerId))
@@ -1600,7 +1600,7 @@ router.post("/stories", validateBody(createStoryBody), async (req, res) => {
     accountType: users.accountType,
   }).from(users).where(eq(users.clerkId, myId)).limit(1);
   if (!me) { res.status(403).json({ error: "Account not found" }); return; }
-  const myName = me.displayName || me.name || "Brandthread member";
+  const myName = me.displayName || (me.username ? `@${me.username}` : "Brandthread member");
   const accountPrivacy = await privacySettingsOf(myId);
 
   // Slurs and threats are filtered everywhere, including story text.
@@ -2074,7 +2074,7 @@ router.post("/notes", validateBody(createNoteBody), async (req, res) => {
     name: users.name, displayName: users.displayName, username: users.username,
   }).from(users).where(eq(users.clerkId, myId)).limit(1);
   if (!me) { res.status(403).json({ error: "Account not found" }); return; }
-  const myName = me.displayName || me.name || "Brandthread member";
+  const myName = me.displayName || (me.username ? `@${me.username}` : "Brandthread member");
   const myHandle = me.username ? `@${me.username}` : `@${myName.toLowerCase().replace(/\s+/g, "")}`;
 
   const now = new Date();

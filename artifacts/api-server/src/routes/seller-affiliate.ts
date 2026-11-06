@@ -181,7 +181,7 @@ router.post("/creators/invite", async (req, res) => {
         }
         return { row: existing, conflict: true };
       }
-      const code = await generateUniqueCode(tx, sellerId, creator.username || creator.displayName || creator.name);
+      const code = await generateUniqueCode(tx, sellerId, creator.username || creator.displayName || "creator");
       const [r] = await tx.insert(affiliateCreators).values({
         sellerId, creatorId: creator.clerkId, status: "invited", origin: "invite", code, commissionBpsOverride: overrideBps,
       }).returning();

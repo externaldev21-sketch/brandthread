@@ -116,7 +116,7 @@ export function BuyerProductPreview({ product, testID }: {
           </View>
         )}
 
-        {variant && (
+        {variant && !product.isPreOrder && variant.inventoryQuantity > 0 && (
           <View style={s.stockRow}>
             <View style={[s.stockDot, {
               backgroundColor: variant.isAvailable && variant.inventoryQuantity <= 5 ? theme.text : variant.isAvailable ? theme.muted : theme.subtle,

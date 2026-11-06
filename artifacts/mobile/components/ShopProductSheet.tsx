@@ -1261,7 +1261,7 @@ export function ShopProductSheet({
             <View style={ss.qtyRow}>
               <Text style={ss.optionLabel}>Qty</Text>
               <View style={{ flex: 1 }} />
-              {variant && variant.inventoryQuantity <= 5 && (
+              {variant && !product?.isPreOrder && variant.inventoryQuantity > 0 && variant.inventoryQuantity <= 5 && (
                 <Text style={ss.lowStock}>
                   Only {variant.inventoryQuantity} left
                 </Text>

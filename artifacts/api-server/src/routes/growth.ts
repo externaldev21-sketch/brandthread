@@ -290,7 +290,7 @@ router.post("/qr-sticker-link", requirePermission("marketing"), async (req, res)
       ...link,
       qrUrl: `${getWebOrigin()}/api/l/${row.code}`,
       username: profile?.username ?? null,
-      storeName: profile?.brandName || profile?.displayName || profile?.name || profile?.username || "",
+      storeName: profile?.brandName || profile?.displayName || (profile?.username ? `@${profile.username}` : ""),
     });
   } catch (err) {
     req.log.error({ err }, "qr sticker link failed");
@@ -313,7 +313,7 @@ async function profileDefaults(sellerId: string) {
     logoRef: u?.logoUrl ?? null,
     bannerRef: u?.bannerUrl ?? null,
     profileImageRef: u?.profileImageUrl ?? u?.avatarUrl ?? null,
-    displayName: u?.brandName || u?.displayName || u?.name || "",
+    displayName: u?.brandName || u?.displayName || (u?.username ? `@${u.username}` : ""),
     bio: u?.bio ?? "",
     avatarUrl: https(u?.profileImageUrl) ?? https(u?.avatarUrl),
   };

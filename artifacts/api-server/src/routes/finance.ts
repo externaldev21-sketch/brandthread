@@ -726,8 +726,12 @@ router.get("/statement.csv", requirePayoutsRead(), async (req, res) => {
       t.currency.toUpperCase(),
       t.status,
       t.reporting_category,
-      `"${(t.description ?? "").replace(/"/g, '""')}"`,
-    ].join(","));
+      t.description ?? "",
+    ].map(value => {
+      const raw = String(value);
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    }).join(","));
 
     const header = "Date,Type,Amount,Net,Fee,Currency,Status,Category,Description";
     const csv    = [header, ...rows].join("\n");

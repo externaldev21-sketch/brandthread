@@ -72,7 +72,7 @@ export async function buildPublicBundles(bundleRows: Array<typeof productBundles
   const sellerRows = await db.select({ clerkId: users.clerkId, displayName: users.displayName, name: users.name })
     .from(users).where(inArray(users.clerkId, sellerIds));
   const productById = new Map(productRows.map((p) => [p.id, p]));
-  const sellerName = new Map(sellerRows.map((s) => [s.clerkId, (s.displayName?.trim() || s.name?.trim() || null)]));
+  const sellerName = new Map(sellerRows.map((s) => [s.clerkId, (s.displayName?.trim() || null)]));
 
   const out: PublicBundle[] = [];
   for (const bundle of active) {

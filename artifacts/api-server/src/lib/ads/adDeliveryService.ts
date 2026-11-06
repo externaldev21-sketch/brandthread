@@ -246,7 +246,7 @@ async function hydrateServedAds(
       destination: adDestination(c),
       seller: {
         id: c.sellerId,
-        displayName: seller?.brandName || seller?.displayName || seller?.name || null,
+        displayName: seller?.brandName || seller?.displayName || null,
         username: seller?.username ?? null,
         avatarUrl: seller?.profileImageUrl ?? seller?.avatarUrl ?? null,
       },

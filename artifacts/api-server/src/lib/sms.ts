@@ -260,9 +260,9 @@ export async function notifyOrderSms(
 
     let storeName = ctx.storeName ?? null;
     if (!storeName && order.ownerId) {
-      const [seller] = await db.select({ brandName: users.brandName, name: users.name })
+      const [seller] = await db.select({ brandName: users.brandName, displayName: users.displayName, username: users.username })
         .from(users).where(eq(users.clerkId, order.ownerId)).limit(1);
-      storeName = seller?.brandName || seller?.name || null;
+      storeName = seller?.brandName || seller?.displayName || (seller?.username ? `@${seller.username}` : null);
     }
     let trackingUrl = ctx.trackingUrl ?? null;
     if (!trackingUrl && kind === "shipped" && order.trackingNumber) {

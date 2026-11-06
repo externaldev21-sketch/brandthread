@@ -118,7 +118,7 @@ router.get("/mention-search", async (req, res) => {
 
   const rows = await db.select().from(users)
     .where(and(usable, ...(nameMatch ? [nameMatch] : []), ...(q.length === 0 && followingIds.length ? [inArray(users.clerkId, followingIds)] : [])))
-    .orderBy(asc(sql`COALESCE(${users.username}, ${users.displayName}, ${users.name})`))
+    .orderBy(asc(sql`COALESCE(NULLIF(${users.username}, ''), ${users.displayName})`))
     .limit(q.length === 0 ? limit : 200);
 
   // Privacy screen: only people who let me mention them, and (unless I
@@ -127,7 +127,7 @@ router.get("/mention-search", async (req, res) => {
   const pickable = rows.filter((u) => mentionable.has(u.clerkId)
     && (followingSet.has(u.clerkId) || resolveAccountPrivacy(u.privacySettings).searchable));
   const people = pickable.map((u) => {
-    const name = (u.accountType === "seller" ? u.brandName : null) || u.displayName || u.name || "Brandthread member";
+    const name = (u.accountType === "seller" ? u.brandName : null) || u.displayName || (u.username ? `@${u.username}` : "Brandthread member");
     return {
       userId: u.clerkId,
       name,

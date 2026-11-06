@@ -49,7 +49,7 @@ export async function loadFeedItems(sellerId: string, origin = getWebOrigin()): 
   return buildFeedItems({
     products: prods,
     variants,
-    brand: seller.brandName || seller.displayName || seller.name || seller.username || "",
+    brand: seller.brandName || seller.displayName || (seller.username ? `@${seller.username}` : ""),
     origin,
   });
 }

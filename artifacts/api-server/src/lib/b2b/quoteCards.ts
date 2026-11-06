@@ -39,7 +39,7 @@ export function quoteCardInput(quote: Pick<QuoteRow, "type" | "productName" | "q
 async function sellerName(sellerId: string) {
   const [seller] = await db.select({ brandName: users.brandName, displayName: users.displayName, name: users.name })
     .from(users).where(eq(users.clerkId, sellerId)).limit(1);
-  return seller?.brandName?.trim() || seller?.displayName?.trim() || seller?.name?.trim() || "A Brandthread seller";
+  return seller?.brandName?.trim() || seller?.displayName?.trim() || "A Brandthread seller";
 }
 
 async function findOrCreateThread(sellerId: string, manufacturerId: string, subject: string) {

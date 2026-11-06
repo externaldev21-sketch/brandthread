@@ -175,7 +175,7 @@ async function withSellerNames<T extends { sellerId: string }>(orders: T[]): Pro
   const rows = sellerIds.length === 0 ? [] : await db.select({
     clerkId: users.clerkId, brandName: users.brandName, displayName: users.displayName, name: users.name,
   }).from(users).where(inArray(users.clerkId, sellerIds));
-  const names = new Map(rows.map((row) => [row.clerkId, row.brandName?.trim() || row.displayName?.trim() || row.name?.trim() || "Seller"]));
+  const names = new Map(rows.map((row) => [row.clerkId, row.brandName?.trim() || row.displayName?.trim() || "Seller"]));
   return orders.map((order) => ({ ...order, sellerName: names.get(order.sellerId) ?? "Seller" }));
 }
 
@@ -878,7 +878,7 @@ export function manufacturerInviteUrl(token: string) {
 async function sellerDisplayName(sellerId: string) {
   const [seller] = await db.select({ brandName: users.brandName, displayName: users.displayName, name: users.name })
     .from(users).where(eq(users.clerkId, sellerId)).limit(1);
-  return seller?.brandName?.trim() || seller?.displayName?.trim() || seller?.name?.trim() || "A Brandthread seller";
+  return seller?.brandName?.trim() || seller?.displayName?.trim() || "A Brandthread seller";
 }
 
 function serializeInvite(inv: typeof manufacturerInviteTokens.$inferSelect) {

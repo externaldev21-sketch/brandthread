@@ -18,7 +18,17 @@ describe('formatDeductionCents', () => {
     expect(formatCents(-0)).toBe('$0.00');
   });
 
-  it('rejects non-integer cents', () => {
-    expect(() => formatDeductionCents(1.5)).toThrow();
+  it('rounds fractional cents for deductions', () => {
+    expect(formatDeductionCents(1.5)).toBe('-$0.02');
+    expect(formatDeductionCents(-1.5)).toBe('-$0.02');
+  });
+
+  it.each([null, undefined, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1])('never throws for invalid money: %s', value => {
+    expect(formatCents(value)).toBe('—');
+    expect(formatDeductionCents(value)).toBe('—');
+  });
+
+  it('rounds fractional cents for regular money', () => {
+    expect(formatCents(1250.6, 'USD', 'en-US')).toBe('$12.51');
   });
 });

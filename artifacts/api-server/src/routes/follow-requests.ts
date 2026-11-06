@@ -37,7 +37,7 @@ function personFields(row: {
   clerkId: string; name: string | null; displayName: string | null; username: string | null;
   profileImageUrl: string | null; avatarUrl: string | null;
 }) {
-  const name = row.displayName || row.name || "Unknown";
+  const name = row.displayName || (row.username ? `@${row.username}` : "Unknown");
   return {
     userId: row.clerkId,
     name,

@@ -7,6 +7,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { serviceRequest } from '@/lib/serviceConfig';
 import { centsAtPercent, formatCents } from '@/lib/money';
+import { escapeCsvCell } from '@/lib/csvExport';
 import { isSellerDevPreview, isBuyerDevPreview, isPreviewDemoMode } from '@/lib/devPreview';
 import { mapDelivery } from '@/lib/deliveryGuarantee';
 import {
@@ -873,7 +874,7 @@ export async function getBuyerOrder(id: string): Promise<BuyerOrderView | undefi
 export async function exportOrdersCsv(orders: Order[]): Promise<string> {
   const header = 'Order #,Customer,Date,Total,Payment,Fulfillment';
   // Quote every field: "$1,234.00" and names like "Lee, Ana" contain commas.
-  const cell = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  const cell = escapeCsvCell;
   const rows = orders.map(o =>
     [o.orderNumber, o.customer.name, o.createdAt.slice(0, 10), formatCents(o.payment.totalCents), o.paymentStatus, o.fulfillmentStatus].map(cell).join(',')
   );

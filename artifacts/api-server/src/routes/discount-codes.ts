@@ -619,7 +619,7 @@ router.get("/:id/uses", async (req, res) => {
     // Same row shape as before, plus who redeemed it (buyer's name, or the guest's email).
     res.json(rows.map((r) => ({
       ...r.use,
-      customerName: r.displayName || r.name || (r.username ? `@${r.username}` : null)
+      customerName: r.displayName || (r.username ? `@${r.username}` : null)
         || (r.use.customerKey.startsWith("guest:") ? r.use.customerKey.slice("guest:".length) : null),
     })));
   } catch (err) {

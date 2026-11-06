@@ -51,7 +51,7 @@ async function recipientEmail(mfr: ManufacturerRecipient): Promise<string | null
 export async function sellerNameFor(sellerId: string): Promise<string> {
   const [seller] = await db.select({ brandName: users.brandName, displayName: users.displayName, name: users.name })
     .from(users).where(eq(users.clerkId, sellerId)).limit(1);
-  return seller?.brandName?.trim() || seller?.displayName?.trim() || seller?.name?.trim() || "A Brandthread seller";
+  return seller?.brandName?.trim() || seller?.displayName?.trim() || "A Brandthread seller";
 }
 
 /** Run a notification without blocking or failing the request that triggered it. */

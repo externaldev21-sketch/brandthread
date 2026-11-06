@@ -30,6 +30,9 @@ function scaleWithSuffix(magnitude: number): string {
  * long-press/tap reveal.
  */
 export function formatCentsCompact(cents: number): string {
+  if (typeof cents !== 'number' || !Number.isFinite(cents)) return '—';
+  cents = Math.round(cents);
+  if (!Number.isSafeInteger(cents)) return '—';
   const sign = cents < 0 ? '-' : '';
   const dollars = Math.abs(cents) / 100;
   if (dollars < 1000) return formatMoney(cents);
@@ -42,6 +45,9 @@ export function formatCentsCompact(cents: number): string {
  * number in the app ("$1.2K", "$12.4K") — one rule, uppercase suffix.
  */
 export function formatDollarsCompact(cents: number): string {
+  if (typeof cents !== 'number' || !Number.isFinite(cents)) return '—';
+  cents = Math.round(cents);
+  if (!Number.isSafeInteger(cents)) return '—';
   const sign = cents < 0 ? '-' : '';
   const dollars = Math.round(Math.abs(cents) / 100);
   if (dollars < 1000) return `${sign}$${dollars}`;

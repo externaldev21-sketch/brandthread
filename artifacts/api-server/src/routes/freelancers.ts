@@ -45,7 +45,7 @@ function shapeFreelancer(
   return {
     id:                  f.id,
     userId:              f.userId,
-    name:                u?.displayName || u?.name || "Freelancer",
+    name:                u?.displayName || (u?.username ? `@${u.username}` : "Freelancer"),
     username:            u?.username ?? null,
     avatarUrl:           u?.profileImageUrl || u?.avatarUrl || null,
     serviceType:         f.serviceType,
@@ -292,7 +292,7 @@ router.get("/:id/reviews", async (req, res) => {
         ratingTenths: r.ratingTenths,
         comment: r.comment,
         createdAt: r.createdAt,
-        reviewerName: r.reviewer?.displayName || r.reviewer?.name || "Seller",
+        reviewerName: r.reviewer?.displayName || (r.reviewer?.username ? `@${r.reviewer.username}` : "Seller"),
         reviewerAvatarUrl: r.reviewer?.profileImageUrl || r.reviewer?.avatarUrl || null,
       })),
     });

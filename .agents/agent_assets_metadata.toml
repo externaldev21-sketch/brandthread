@@ -859,3 +859,17 @@ mtime_ms = 1793484474024
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/8c08f9ae-8ebf-406c-8bda-f3ac76a57ae0/bb3b755b-cf5e-480b-9f66-d5869f0c1749"
 storage_version_token = "1793484653964543"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "YMWn_W4KrAKwJDy8byIzk"
+uri = "file://.local/validation/thirteen-fixes-report.html"
+type = "html"
+title = "Bug-fix results and complete per-item file list"
+description = "All 13 items, already-fixed findings, every changed file by item, and test/typecheck results."
+logical_id = "40b18815-d023-4b1a-9f32-737a23e0cb03"
+content_hash = "sha256:481b68f0c89431786616eba1776ee64e552b5e4e211082bdd29a1edb9f16f557"
+size = 10471
+mtime_ms = 1793952122177
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/40b18815-d023-4b1a-9f32-737a23e0cb03/fcc92149-8165-4184-8cc4-3d0c826a8f97"
+storage_version_token = "1793952187132483"
+content_type = "text/html"

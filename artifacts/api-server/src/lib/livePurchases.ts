@@ -73,7 +73,7 @@ export async function claimLivePurchase(checkoutSessionId: string, orderId: stri
     const activity: LiveActivity = {
       id: `purchase-${link.id}`,
       kind: "purchase",
-      name: publicBuyerName({ displayName: d?.display_name ?? d?.name, username: d?.username }),
+      name: publicBuyerName({ displayName: d?.display_name, username: d?.username }),
       text: purchaseText(items.map((i) => String(i.productName ?? ""))),
       at: new Date(link.announced_at).toISOString(),
     };
@@ -105,7 +105,7 @@ export async function listLiveActivity(streamId: string, since: Date): Promise<L
     LIMIT 20
   `);
   return (rows.rows as any[]).map((r) => {
-    const name = publicBuyerName({ displayName: r.display_name ?? r.name, username: r.username });
+    const name = publicBuyerName({ displayName: r.display_name, username: r.username });
     if (r.kind === "gift") {
       return { id: `gift-${r.id}`, kind: "gift" as const, name, text: giftText(Number(r.gross_cents)), at: new Date(r.at).toISOString() };
     }

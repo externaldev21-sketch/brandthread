@@ -91,7 +91,7 @@ export async function loadStoreSite(rawHandle: unknown): Promise<LoadedSite | nu
   const [page] = await db.select().from(bioPages).where(eq(bioPages.sellerId, u.clerkId)).limit(1);
   if (page && !page.published) return null;
 
-  const profileName = u.brandName || u.displayName || u.name || "";
+  const profileName = u.brandName || u.displayName || (u.username ? `@${u.username}` : "");
   return {
     sellerId: u.clerkId,
     handle: u.username.toLowerCase(),

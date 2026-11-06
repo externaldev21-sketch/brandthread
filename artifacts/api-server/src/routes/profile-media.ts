@@ -211,7 +211,7 @@ export async function hydrateVideoRows(rows: VideoRow[], viewerId: string | null
     authorAccountType: row.accountType === "seller" ? "seller" : "buyer",
     seller: {
       // Same field names as GET /api/public/posts so one client mapper reads both.
-      displayName: row.displayName ?? row.name,
+      displayName: row.displayName || row.brandName || (row.username ? `@${row.username}` : null),
       brandName:   row.accountType === "seller" ? row.brandName : null,
       username:    row.username,
       verified:    row.accountType === "seller" ? deriveSellerVerified(row as any) : false,
@@ -316,7 +316,7 @@ router.get("/users/:userId/videos", async (req, res) => {
     const user = {
       userId:      clerkId,
       accountType: isSeller ? "seller" : "buyer",
-      displayName: (isSeller ? owner.brandName : null) ?? owner.displayName ?? owner.name ?? null,
+      displayName: (isSeller ? owner.brandName : null) || owner.displayName || (owner.username ? `@${owner.username}` : null),
       username:    owner.username ?? null,
     };
 

@@ -111,7 +111,7 @@ interface Interval { start: number; end: number }
 function businessIntervals(s: AwaySettings, now: Date): Interval[] {
   const today = localParts(now, s.timezone);
   const out: Interval[] = [];
-  for (let back = 7; back >= -1; back--) {
+  for (let back = 8; back >= -1; back--) {
     // Calendar-day arithmetic on the local date via a UTC-noon anchor.
     const anchor = new Date(Date.UTC(today.year, today.month - 1, today.day, 12) - back * DAY_MS);
     const y = anchor.getUTCFullYear();

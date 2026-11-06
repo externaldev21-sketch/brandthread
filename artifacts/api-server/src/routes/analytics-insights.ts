@@ -478,7 +478,7 @@ export async function loadAdvanced(sellerId: string, w: RangeWindow) {
                SELECT 1 FROM orders o WHERE o.owner_id = ${sellerId} AND ${PAID} AND o.created_at < ${ts(w.start)} AND ${buyerKey} = cur.k))::int AS repeat
       FROM cur`),
     db.execute(sql`
-      SELECT ${buyerKey} AS k, max(coalesce(u.display_name, u.name, c.name)) AS name,
+      SELECT ${buyerKey} AS k, max(coalesce(nullif(u.display_name, ''), '@' || nullif(u.username, ''), c.name)) AS name,
              count(*)::int AS orders, coalesce(sum(o.total_cents), 0)::int AS total_cents, max(o.created_at) AS last_order_at
       FROM orders o
       LEFT JOIN users u ON u.clerk_id = o.buyer_id
