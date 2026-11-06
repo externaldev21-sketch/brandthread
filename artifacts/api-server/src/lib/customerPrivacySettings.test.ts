@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+// Pure helper tests should not require a configured database just because the
+// settings loader lives in the same module.
+vi.mock("@workspace/db", () => ({ db: {} }));
 import { maskExportRows, normalizeCustomerPrivacy } from "./customerPrivacySettings";
 
 describe("customer privacy settings", () => {
