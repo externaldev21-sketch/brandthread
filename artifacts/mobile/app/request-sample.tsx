@@ -201,7 +201,7 @@ export default function RequestSampleScreen() {
           disabled={sending}
           accessibilityRole="button"
           accessibilityLabel={sending ? 'Sending sample request' : `Send sample request to ${manufacturer.name}`}
-          accessibilityHint="Submits the selected product, quantity, and contact details"
+          accessibilityHint="Submits the selected product, quantity, size and notes"
           accessibilityState={{ disabled: sending, busy: sending }}
         >
           {sending && <ActivityIndicator size="small" color={colors.primaryForeground} />}

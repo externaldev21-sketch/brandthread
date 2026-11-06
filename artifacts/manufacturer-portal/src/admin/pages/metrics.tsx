@@ -120,7 +120,7 @@ function SellerTables() {
     <>
       <SectionTitle action={(tab === "sellers" || tab === "products") ? <Chips value={days} onChange={setDays} options={RANGE} /> : undefined}>Sellers and products</SectionTitle>
       <div className="mb-3">
-        <Chips<Tab> value={tab} onChange={setTab} options={[
+        <Chips value={tab} onChange={setTab} options={[
           { id: "sellers", label: "Top sellers" }, { id: "products", label: "Top products" },
           { id: "risk", label: "High refunds & disputes" }, { id: "inactive", label: "Inactive 14+ days" },
         ]} />
