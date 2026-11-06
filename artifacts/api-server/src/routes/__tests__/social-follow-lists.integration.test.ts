@@ -30,10 +30,27 @@ const fanB = `fl-fan-b-${suffix}`;
 const viewer = `fl-viewer-${suffix}`;
 const blocked = `fl-blocked-${suffix}`;
 const searchOwner = `fl-search-owner-${suffix}`;
+// Seed each SQL-special character in each public field independently. Ordinary
+// accounts below are decoys that an unescaped LIKE wildcard would also match.
+const literalSearchPeople = ["%", "_", "\\"].flatMap((character, index) => [
+  {
+    clerkId: `fl-literal-label-${index}-${suffix}`,
+    name: `PrivateLiteralLabel${index}${suffix}`,
+    displayName: `Literal ${character} Label`,
+    username: `literalLabel${index}${suffix}`,
+  },
+  {
+    clerkId: `fl-literal-handle-${index}-${suffix}`,
+    name: `PrivateLiteralHandle${index}${suffix}`,
+    displayName: `Literal Handle ${index}`,
+    username: `literal${character}handle${suffix}`,
+  },
+]);
 const searchPeople = [
   { clerkId: `fl-empty-${suffix}`, name: `PrivateEmpty${suffix}`, displayName: "", username: `publicempty${suffix}` },
   { clerkId: `fl-null-${suffix}`, name: `PrivateNull${suffix}`, displayName: null, username: `publicnull${suffix}` },
   { clerkId: `fl-named-${suffix}`, name: `PrivateNamed${suffix}`, displayName: `Public Label ${suffix}`, username: `publicnamed${suffix}` },
+  ...literalSearchPeople,
 ];
 const privateOwner = `fl-private-owner-${suffix}`;
 const approvedViewer = `fl-approved-${suffix}`;
@@ -84,10 +101,16 @@ beforeAll(async () => {
       { followerId: person.clerkId, followingId: blockSearchOwner },
       { followerId: blockSearchOwner, followingId: person.clerkId },
     ]),
-    ...searchPeople.flatMap((person) => [
-      { followerId: person.clerkId, followingId: searchOwner },
-      { followerId: searchOwner, followingId: person.clerkId },
-    ]),
+    ...searchPeople.flatMap((person, index) => {
+      // Distinct, interleaved timestamps make pages deterministic and put
+      // nonmatches ahead of/between matches in both lists' newest-first order.
+      const position = index < 3 ? index * 2 : (index - 3) * 2 + 1;
+      const createdAt = new Date(Date.UTC(2026, 0, 1) + position * 1_000);
+      return [
+        { followerId: person.clerkId, followingId: searchOwner, createdAt },
+        { followerId: searchOwner, followingId: person.clerkId, createdAt },
+      ];
+    }),
   ]);
   await db.insert(followRequests).values({ requesterId: viewer, targetId: privateOwner });
   await db.insert(blocks).values([
@@ -109,9 +132,13 @@ describe.each(["followers", "following"])("%s public-identity search", (list) =>
     { label: "own list", as: searchOwner, query: "" },
     { label: "another profile's list", as: viewer, query: `userId=${searchOwner}` },
   ])("$label", ({ as, query }) => {
-    async function search(term?: string) {
+    async function search(term?: string, page?: { limit: number; offset: number }) {
       const params = new URLSearchParams(query);
       if (term !== undefined) params.set("q", term);
+      if (page) {
+        params.set("limit", String(page.limit));
+        params.set("offset", String(page.offset));
+      }
       const response = await get(`/api/social/${list}?${params}`, as);
       expect(response.status).toBe(200);
       return response.json() as Promise<any[]>;
@@ -143,6 +170,40 @@ describe.each(["followers", "following"])("%s public-identity search", (list) =>
     it("still finds an account by its public display name", async () => {
       const rows = await search(searchPeople[2].displayName!.toLowerCase());
       expect(rows.map((row) => row.userId)).toEqual([searchPeople[2].clerkId]);
+    });
+    it.each([
+      { field: "display name", term: "bLiC LaB" },
+      { field: "username", term: "bLiCnAm" },
+    ])("matches a case-insensitive partial public $field", async ({ term }) => {
+      const rows = await search(term);
+      expect(rows.map((row) => row.userId)).toEqual([searchPeople[2].clerkId]);
+    });
+
+    it("filters in SQL before applying limit and offset", async () => {
+      const expectedIds = [searchPeople[2].clerkId, searchPeople[1].clerkId, searchPeople[0].clerkId];
+      const ids = async (limit: number, offset: number) =>
+        (await search("pUbLiC", { limit, offset })).map((row) => row.userId);
+
+      expect(await ids(2, 0)).toEqual(expectedIds.slice(0, 2));
+      expect(await ids(2, 2)).toEqual(expectedIds.slice(2));
+      expect(await ids(2, 3)).toEqual([]);
+      for (const offset of [0, 1, 2]) {
+        expect(await ids(1, offset)).toEqual([expectedIds[offset]]);
+      }
+    });
+
+    it.each(["%", "_", "\\"])("treats %j as a literal in public names and handles", async (term) => {
+      const expectedIds = literalSearchPeople
+        .filter((person) => person.displayName.includes(term) || person.username.includes(term))
+        .map((person) => person.clerkId)
+        .sort();
+      const rows = await search(term);
+      expect(rows.map((row) => row.userId).sort()).toEqual(expectedIds);
+      expect(rows).toHaveLength(2);
+    });
+
+    it.each(["%%", "__", "\\\\"])("does not broaden an unmatched literal query %j", async (term) => {
+      expect(await search(term, { limit: 1, offset: 0 })).toEqual([]);
     });
   });
 });
@@ -189,7 +250,6 @@ describe.each(["followers", "following"])("%s search access boundaries", (list) 
     expect((await get(`/api/social/${list}?${params}`, blocked)).status).toBe(404);
   });
 });
-
 afterAll(async () => {
   await db.delete(followRequests).where(or(inArray(followRequests.requesterId, userIds), inArray(followRequests.targetId, userIds)));
   await db.delete(follows).where(or(inArray(follows.followerId, userIds), inArray(follows.followingId, userIds)));
