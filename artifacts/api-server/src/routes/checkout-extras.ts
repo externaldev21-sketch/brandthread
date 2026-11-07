@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * The seller Checkout settings' post-purchase offer, conversion tracking and
  * the buyer checkout's store profile (language + checkout mode).
@@ -39,7 +40,7 @@ function userId(req: unknown): string {
 
 function sendKnownError(res: Response, error: unknown): boolean {
   if (error instanceof PostPurchaseError || error instanceof CartCheckoutError) {
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
     return true;
   }
   if (error instanceof StockReservationError) {

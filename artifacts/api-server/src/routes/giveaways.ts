@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 import { sellerNameSql } from "../lib/sellerName";
 /**
  * Giveaways.
@@ -92,7 +93,7 @@ async function profileFor(ids: string[]) {
 
 function sendError(res: any, req: any, err: unknown, fallback: string) {
   if (err instanceof GiveawayError) {
-    res.status(err.status).json({ error: err.message, code: err.code });
+    res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code });
     return;
   }
   req.log.error({ err }, fallback);

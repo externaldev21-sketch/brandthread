@@ -23,9 +23,10 @@ async function checkDatabase(): Promise<{ ok: boolean; error?: string }> {
     ]);
     return { ok: true };
   } catch (err) {
+    logger.error({ err }, "Database readiness check failed");
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Database check failed",
+      error: "Something went wrong. Try again.",
     };
   }
 }

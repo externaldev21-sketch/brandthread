@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Draws for limited drops. Engine: lib/productDraws.ts.
  *
@@ -36,7 +37,7 @@ function notFound(res: Response) { res.status(404).json({ error: "Not found" });
 
 function sendError(res: Response, error: unknown): boolean {
   if (error instanceof DrawError) {
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
     return true;
   }
   return false;

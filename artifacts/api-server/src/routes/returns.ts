@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 import express, { Router } from "express";
 import { sellerNameSql } from "../lib/sellerName";
 import { formatMoney } from "../lib/formatMoney";
@@ -653,7 +654,7 @@ router.patch("/:id/status", validateInput({ params: returnIdParams, body: return
         return res.json(await signEvidence(updated));
       } catch (refundErr: any) {
         if (refundErr instanceof RefundError && refundErr.status < 500) {
-          return res.status(refundErr.status).json({ error: refundErr.message, code: refundErr.code });
+          return res.status(refundErr.status).json({ error: publicErrorMessage(refundErr.status, refundErr), code: refundErr.code });
         }
         req.log.error({ err: refundErr, returnId: id }, "Return refund could not be completed");
         // Approved but not yet refunded; approving again retries safely.

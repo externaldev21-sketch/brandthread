@@ -110,7 +110,7 @@ const discountFields = {
   liveStreamId: z.string().max(160).nullish(),
 };
 const createDiscountBody = bodyObject(discountFields);
-const updateDiscountBody = bodyObject({ ...discountFields, active: z.boolean().nullish() });
+const updateDiscountBody = bodyObject({ ...discountFields, code: z.string().nullish(), active: z.boolean().nullish() });
 const validateCode: RequestHandler = (req, res, next) => {
   const result = discountFields.code.safeParse(req.body?.code);
   if (!result.success) {
@@ -486,7 +486,7 @@ router.get("/validate", async (req, res) => {
 // ─── Seller Parameterized Endpoints ──────────────────────────────────────────
 
 // PATCH /:id — update any editable field, or pause/resume via `active`
-router.patch("/:id", requirePermission("marketing"), validateCode, validateInput({ params: discountIdParams, body: updateDiscountBody }), async (req, res) => {
+router.patch("/:id", requirePermission("marketing"), validateInput({ params: discountIdParams, body: updateDiscountBody }), async (req, res) => {
   try {
     const sellerId = (req as any).clerkUserId as string;
     const id = req.params.id as string;
@@ -519,6 +519,10 @@ router.patch("/:id", requirePermission("marketing"), validateCode, validateInput
         .limit(1).for("update");
       if (!current) return { status: 404, body: { error: "Discount code not found" } };
 
+      if (code != null && code !== current.code && !discountFields.code.safeParse(code).success) {
+        return { status: 400, body: { error: "Use 3–32 letters, numbers, dashes or underscores." } };
+      }
+
       if (typeof value === "number") {
         if (current.type === "percentage" && (value < 1 || value > 100)) {
           return { status: 400, body: { error: "value must be between 1 and 100 for percentage codes" } };
@@ -548,7 +552,7 @@ router.patch("/:id", requirePermission("marketing"), validateCode, validateInput
       }
 
       const updates: Record<string, unknown> = {};
-      if (code != null) updates.code = code.trim().toUpperCase();
+      if (code != null && code !== current.code) updates.code = code.trim().toUpperCase();
       if (active !== undefined) updates.active = active;
       if (startsAt !== undefined || expiresAt !== undefined || scheduleTimeZone !== undefined) {
         // Compare against whichever side isn't being changed.

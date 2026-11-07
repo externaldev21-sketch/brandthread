@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Live auctions for 1-of-1s (F6 item 94), behind the `live_auctions` flag
  * (seeded OFF; when off every route answers 403 LIVE_AUCTIONS_DISABLED and
@@ -29,9 +30,9 @@ function fail(res: Response, e: unknown) {
   if (e instanceof AuctionError) {
     const auction = (e as any).auction;
     if (auction) {
-      return void publicAuction(auction).then((a) => res.status(e.status).json({ error: e.message, code: e.code, auction: a }));
+      return void publicAuction(auction).then((a) => res.status(e.status).json({ error: publicErrorMessage(e.status, e), code: e.code, auction: a }));
     }
-    return res.status(e.status).json({ error: e.message, code: e.code });
+    return res.status(e.status).json({ error: publicErrorMessage(e.status, e), code: e.code });
   }
   // Unexpected errors (e.g. a database error) must not echo internals to clients.
   logger.error({ err: e }, "live auction request failed");

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Finance / Payouts dashboard — Stripe Connect data
  * Mounted at /api/finance
@@ -359,7 +360,7 @@ router.get("/balance", requirePayoutsRead(), async (req, res) => {
     });
   } catch (err: any) {
     req.log.error({ err }, "Failed to load balance");
-    res.status(err.status ?? 500).json({ error: err.message ?? "Failed to load balance" });
+    res.status(err.status ?? 500).json({ error: publicErrorMessage(err.status ?? 500, err) });
   }
 });
 
@@ -649,7 +650,7 @@ router.get("/payouts", requirePayoutsRead(), async (req, res) => {
     });
   } catch (err: any) {
     req.log.error({ err }, "Failed to load payouts");
-    res.status(err.status ?? 500).json({ error: err.message ?? "Failed to load payouts" });
+    res.status(err.status ?? 500).json({ error: publicErrorMessage(err.status ?? 500, err) });
   }
 });
 
@@ -696,7 +697,7 @@ router.get("/transactions", requirePayoutsRead(), async (req, res) => {
     });
   } catch (err: any) {
     req.log.error({ err }, "Failed to load transactions");
-    res.status(err.status ?? 500).json({ error: err.message ?? "Failed to load transactions" });
+    res.status(err.status ?? 500).json({ error: publicErrorMessage(err.status ?? 500, err) });
   }
 });
 
@@ -1145,7 +1146,7 @@ router.post("/payout", requirePermission("payouts"), requireSellerTwoFactor(), v
   } catch (err: any) {
     req.log.error({ err }, "Failed to request payout");
     res.status(err.status ?? 500).json({
-      error: err.message ?? "Payout failed",
+      error: publicErrorMessage(err.status ?? 500, err),
       ...(err.code && { code: err.code }),
       ...(err.availableAfterReservations !== undefined && { availableAfterReservations: err.availableAfterReservations }),
     });
@@ -1256,7 +1257,7 @@ router.get("/payout-schedule", requirePayoutsRead(), async (req, res) => {
     });
   } catch (err: any) {
     req.log.error({ err }, "Failed to load payout schedule");
-    res.status(err.status ?? 500).json({ error: err.message ?? "Failed to load payout schedule" });
+    res.status(err.status ?? 500).json({ error: publicErrorMessage(err.status ?? 500, err) });
   }
 });
 
@@ -1466,7 +1467,7 @@ router.get("/payouts/:id", requirePayoutsRead(), async (req, res) => {
     });
   } catch (err: any) {
     req.log.error({ err }, "Failed to load payout breakdown");
-    res.status(err.status ?? 500).json({ error: err.message ?? "Failed to load payout" });
+    res.status(err.status ?? 500).json({ error: publicErrorMessage(err.status ?? 500, err) });
   }
 });
 

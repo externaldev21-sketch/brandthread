@@ -100,7 +100,7 @@ describe("API error handling", () => {
     expect(body).toEqual({
       error: {
         code: "PROVIDER_UNAVAILABLE",
-        message: "An external service is currently unavailable.",
+        message: "Something went wrong. Try again.",
       },
       requestId: "request-test-123",
     });

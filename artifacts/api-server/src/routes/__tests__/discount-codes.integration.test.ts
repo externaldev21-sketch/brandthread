@@ -137,6 +137,31 @@ async function createTargetingCode(targeting: Record<string, unknown>) {
   return result.body.id as string;
 }
 
+it("edits legacy codes without revalidating an unchanged code", async () => {
+  const codeId = await createTargetingCode({});
+  const legacy = "OLD CODE 🎉";
+  await db.update(discountCodes).set({ code: legacy }).where(eq(discountCodes.id, codeId));
+  for (const body of [{ minOrderCents: 1234 }, { code: legacy, active: false }]) {
+    const edited = await call("PATCH", `/${codeId}`, SELLER, body);
+    expect(edited.status).toBe(200);
+    expect(edited.body.code).toBe(legacy);
+  }
+  expect((await storedCode(codeId)).minOrderCents).toBe(1234);
+  const invalid = await call("PATCH", `/${codeId}`, SELLER, { code: "ANOTHER INVALID!" });
+  expect(invalid.status).toBe(400);
+  expect(invalid.body.error).toBe("Use 3–32 letters, numbers, dashes or underscores.");
+  expect((await storedCode(codeId)).code).toBe(legacy);
+  const changed = await call("PATCH", `/${codeId}`, SELLER, { code: " valid-new_1 " });
+  expect(changed.status).toBe(200);
+  expect(changed.body.code).toBe("VALID-NEW_1");
+});
+
+it("auto-generated codes satisfy the same code format", async () => {
+  const generated = await call("POST", "/", SELLER, { type: "percentage", value: 10 });
+  expect(generated.status).toBe(201);
+  expect(generated.body.code).toMatch(/^[A-Z0-9_-]{3,32}$/);
+});
+
 describe.each(targetingCases)("discount targeting: $label ownership in the database", ({ scope, field, ids }) => {
   const [owned, replacement, foreign] = ids;
   // Well-formed UUIDs exercise missing-row ownership checks, not input parsing.

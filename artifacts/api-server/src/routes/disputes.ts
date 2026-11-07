@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Disputes / Chargebacks API
  * Mounted at /api/disputes
@@ -361,7 +362,7 @@ router.post("/:id/submit", async (req, res) => {
     res.json({ success: true, dispute: rowToDispute(dbRow ?? row) });
   } catch (err: any) {
     req.log.error({ err, disputeId: req.params.id }, "Failed to submit dispute");
-    res.status(err.status ?? 500).json({ error: err.message ?? "Failed to submit" });
+    res.status(err.status ?? 500).json({ error: publicErrorMessage(err.status ?? 500, err) });
   }
 });
 

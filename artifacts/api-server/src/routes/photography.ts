@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 import { Router, type Request, type Response } from "express";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -140,7 +141,7 @@ function engineFailure(err: unknown, fallback: string): { status: number; body: 
     };
   }
   if (err instanceof AiProviderNotConfiguredError) {
-    return { status: 503, body: { error: err.message, code: err.code, retryable: false } };
+    return { status: 503, body: { error: publicErrorMessage(503, err), code: err.code, retryable: false } };
   }
   if (err instanceof ImageQualityError) {
     return { status: 422, body: { error: "The photo didn't pass our quality check. Please try again.", retryable: true } };

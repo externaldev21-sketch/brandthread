@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Sample & Bulk Order management — 6-stage production tracker with Stripe payments.
  * Mounted at /api/sample-orders
@@ -1079,7 +1080,7 @@ router.post("/:id/pay-from-wallet", async (req, res) => {
     });
   } catch (err) {
     if (err instanceof BulkBankIdentityError) {
-      res.status(err.status).json({ error: err.message, code: err.code }); return;
+      res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code }); return;
     }
     if (err instanceof Error && ["BULK_EXCEEDS_PREORDER_CAP", "DROP_FUNDS_UNAVAILABLE"].includes(err.message)) {
       res.status(409).json({ error: err.message === "BULK_EXCEEDS_PREORDER_CAP"
@@ -1100,7 +1101,7 @@ router.post("/:id/pay-from-wallet", async (req, res) => {
 // Admins refund through POST /api/admin/sample-orders/:id/refund.
 
 function sendRefundError(res: express.Response, err: unknown, req: express.Request, orderId: string) {
-  if (err instanceof B2bRefundError) { res.status(err.status).json({ error: err.message, code: err.code }); return; }
+  if (err instanceof B2bRefundError) { res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code }); return; }
   if ((err as { status?: number })?.status === 503) { res.status(503).json({ error: "Payments are not configured on this server." }); return; }
   req.log.error({ err, orderId }, "Sample order refund failed");
   res.status(500).json({ error: "The refund couldn't be completed. Try again." });

@@ -123,7 +123,7 @@ function makeRadioStyles(theme: AppThemePreset) {
   });
 }
 
-type Phase = 'loading' | 'error' | 'not_found' | 'notfound' | 'ineligible' | 'existing' | 'form' | 'submitted';
+type Phase = 'loading' | 'error' | 'not_found' | 'notfound' | 'existing' | 'form' | 'submitted';
 
 export default function BuyerReturnRequestScreen() {
   const { theme } = useAppTheme();
@@ -330,20 +330,6 @@ export default function BuyerReturnRequestScreen() {
     );
   }
 
-  if (phase === 'ineligible') {
-    return (
-      <BrandthreadScreen noSafeTop>
-        {header}
-        <EmptyState
-          icon="package"
-          title="Returns open after delivery"
-          description="Once your order is delivered you can ask the seller for a return here."
-          action={{ label: 'Back to order', onPress: () => goBackOr(router) }}
-        />
-      </BrandthreadScreen>
-    );
-  }
-
   if (phase === 'existing' && existingReturnId) {
     return (
       <BrandthreadScreen noSafeTop>
@@ -392,7 +378,7 @@ export default function BuyerReturnRequestScreen() {
   const returnWindow = order?.returnWindow;
   const unavailable = !items.length
     ? 'Everything in this order has already been returned.'
-    : !returnWindow?.eligible
+    : !(returnWindow?.eligible ?? order?.status === 'delivered')
       ? returnWindow?.reason === 'RETURN_WINDOW_CLOSED' && returnWindow.deadline
         ? `The ${returnWindow.days}-day return window for this order closed on ${fmtDate(returnWindow.deadline)}.`
         : 'You can request a return once delivery is confirmed.'
@@ -400,10 +386,12 @@ export default function BuyerReturnRequestScreen() {
   if (unavailable) return (
     <BrandthreadScreen noSafeTop>
       {header}
-      <View style={{ padding: SP.md }}>
-        <Text style={{ color: theme.text }}>{unavailable}</Text>
-        <Button label="Back to order" onPress={() => router.replace({ pathname: '/buyer-order-detail', params: { id: orderId } })} />
-      </View>
+      <EmptyState
+        icon="package"
+        title="Return unavailable"
+        description={unavailable}
+        action={{ label: 'Back to order', onPress: () => goBackOr(router) }}
+      />
     </BrandthreadScreen>
   );
 

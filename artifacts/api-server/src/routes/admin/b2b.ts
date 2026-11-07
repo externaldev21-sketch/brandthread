@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../../lib/apiError";
 /**
  * Admin → B2B money (sample/bulk order cards). Mounted inside /api/admin, so
  * every route already requires a platform admin (requireAdmin).
@@ -43,7 +44,7 @@ router.post("/sample-orders/:id/refund", async (req, res) => {
       replayed: result.replayed,
     });
   } catch (err) {
-    if (err instanceof B2bRefundError) return res.status(err.status).json({ error: err.message, code: err.code });
+    if (err instanceof B2bRefundError) return res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code });
     req.log.error({ err, orderId: id }, "Admin sample order refund failed");
     return res.status(500).json({ error: "The refund couldn't be completed." });
   }

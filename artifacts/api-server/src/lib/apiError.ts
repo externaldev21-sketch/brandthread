@@ -1,4 +1,17 @@
+import { logger } from "./logger";
+
 export type ApiErrorDetails = Record<string, unknown>;
+
+/** Preserve actionable client errors; keep unexpected failure details in server logs. */
+export function publicErrorMessage(status: number, error: unknown): string {
+  if (status >= 500) {
+    logger.error({ err: error, status }, "API request failed");
+    return "Something went wrong. Try again.";
+  }
+  return typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
+    ? error.message
+    : "Something went wrong. Try again.";
+}
 
 export interface ApiErrorEnvelope {
   error: {
@@ -52,7 +65,7 @@ function safeCode(value: unknown, status: number): string {
 }
 
 function safeClientMessage(status: number, body: unknown): string {
-  if (status >= 500) return STATUS_MESSAGES[status] ?? "An unexpected error occurred.";
+  if (status >= 500) return "Something went wrong. Try again.";
   if (typeof body === "string" && body.trim()) return body.trim().slice(0, 500);
   if (!isRecord(body)) return STATUS_MESSAGES[status] ?? "The request failed.";
 

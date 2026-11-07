@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Buyer-to-buyer social graph.
  *
@@ -1641,7 +1642,7 @@ router.post("/stories", validateBody(createStoryBody), async (req, res) => {
     cleanMedia = await sanitizeStoryOverlays(rawMedia, { authorId: myId, accountType: me.accountType });
   } catch (err) {
     if (err instanceof StickerValidationError) {
-      res.status(err.status).json({ error: err.message, code: err.code }); return;
+      res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code }); return;
     }
     throw err;
   }

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * "Add to this order": one-tap post-purchase add-on (lib/orderAddOn).
  * Mounted at /api/buyer/add-on.
@@ -218,7 +219,7 @@ router.post("/:orderId", validateRequest({ body: addSchema }), async (req, res) 
     tax = await calculateGroupTax(stripe, priced, shipping);
   } catch (error) {
     if (error instanceof CartCheckoutError) {
-      res.status(error.status).json({ error: error.message, code: error.code, ...error.details });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code, ...(error.status < 500 ? error.details : {}) });
       return;
     }
     throw error;

@@ -1019,7 +1019,7 @@ export default function BuyerOrderDetailScreen() {
       router.push(('/return-detail?returnId=' + encodeURIComponent(returnRequest.id)) as never);
       return;
     }
-    if (order.returnWindow?.eligible) {
+    if (order.returnWindow?.eligible ?? order.status === 'delivered') {
       router.push(('/return-request?orderId=' + encodeURIComponent(order.id)) as never);
     }
   }
@@ -1476,7 +1476,7 @@ export default function BuyerOrderDetailScreen() {
             </>
           )}
           {/* Once a return exists, its status card above is the one way in. */}
-          {(!returnRequest || returnRequest.status === 'refunded' || returnRequest.status === 'denied') && order.returnWindow?.eligible ? (
+          {(!returnRequest || returnRequest.status === 'refunded' || returnRequest.status === 'denied') && (order.returnWindow?.eligible ?? order.status === 'delivered') ? (
             <SecondaryButton
               label="Request return"
               icon="refresh-ccw"

@@ -292,7 +292,7 @@ export default function DiscountsScreen() {
         }
       }
     }
-    if (code.trim() && !/^[A-Z0-9_-]{3,32}$/i.test(code.trim())) {
+    if (!editingId && code.trim() && !/^[A-Z0-9_-]{3,32}$/i.test(code.trim())) {
       Alert.alert('Invalid code', 'Use 3–32 letters, numbers, dashes or underscores.');
       return;
     }
@@ -328,7 +328,7 @@ export default function DiscountsScreen() {
     setSaving(true);
     try {
       const payload: any = {
-        code: code.trim().toUpperCase() || undefined,
+        ...(!editingId ? { code: code.trim().toUpperCase() || undefined } : {}),
         type: discType,
         value: discType === 'percentage' ? percent : discType === 'fixed' ? parseFloat(fixedValue) : 0,
         minOrderCents: minOrderCents ?? 0,

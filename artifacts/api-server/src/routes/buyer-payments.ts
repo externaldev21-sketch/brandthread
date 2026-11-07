@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Buyer Payment Methods — saved Stripe payment methods.
  * GET    /api/buyer/payment-methods        — list cards on file
@@ -68,7 +69,7 @@ router.get("/", async (req, res) => {
 
     return res.json({ paymentMethods });
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 
@@ -95,7 +96,7 @@ router.post("/setup-intent", rateLimit("checkout"), async (req, res) => {
     return res.json({ clientSecret: setupIntent.client_secret, setupIntentId: setupIntent.id });
   } catch (e: any) {
     const status = typeof e?.status === "number" ? e.status : 500;
-    return res.status(status).json({ error: e.message });
+    return res.status(status).json({ error: publicErrorMessage(status, e) });
   }
 });
 
@@ -127,7 +128,7 @@ router.post("/:pmId/default", rateLimit("checkout"), async (req, res) => {
     return res.json({ ok: true, paymentMethodId: pmId });
   } catch (e: any) {
     if (isMissingPaymentMethod(e)) return res.status(404).json({ error: "Payment method not found" });
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 
@@ -156,7 +157,7 @@ router.delete("/:pmId", rateLimit("checkout"), async (req, res) => {
     return res.json({ ok: true });
   } catch (e: any) {
     if (isMissingPaymentMethod(e)) return res.status(404).json({ error: "Payment method not found" });
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../../lib/apiError";
 import { formatMoney } from "../../lib/formatMoney";
 /**
  * Admin → money actions and money dashboards (Revenue P1 4/7).
@@ -146,7 +147,7 @@ router.post("/orders/:id/refund", async (req, res) => {
     });
     return res.json({ ok: true, ...result });
   } catch (err) {
-    if (err instanceof RefundError) return res.status(err.status).json({ error: err.message, code: err.code });
+    if (err instanceof RefundError) return res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code });
     req.log.error({ err, id }, "Admin refund failed");
     return res.status(502).json({ error: "Stripe couldn't process the refund. Nothing was charged back; try again." });
   }
@@ -316,7 +317,7 @@ router.post("/payouts/:partyType/:partyId/:action", async (req, res) => {
     const fn = action === "hold" ? holdPayouts : releasePayouts;
     return res.json(await fn({ partyType, partyId, reason, actor: actorOf(req) }));
   } catch (err) {
-    if (err instanceof PayoutControlError) return res.status(err.status).json({ error: err.message, code: err.code });
+    if (err instanceof PayoutControlError) return res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code });
     req.log.error({ err, partyType, partyId, action }, "Admin payout control failed");
     return res.status(502).json({ error: "Stripe didn't accept the change. Nothing was changed; try again." });
   }

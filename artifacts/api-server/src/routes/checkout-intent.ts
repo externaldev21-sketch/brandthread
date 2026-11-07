@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * One-page checkout: ONE PaymentIntent for the whole cart, confirmed in the
  * app with Stripe's own card fields, Apple Pay or Google Pay. 3DS is handled
@@ -335,15 +336,15 @@ function stripeFor(res: Response): ReturnType<typeof requireStripe> | null {
 
 function sendError(res: Response, error: unknown): boolean {
   if (error instanceof AuctionError) {
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
     return true;
   }
   if (error instanceof GiftCardError) {
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
     return true;
   }
   if (error instanceof CartCheckoutError) {
-    res.status(error.status).json({ error: error.message, code: error.code, ...error.details });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code, ...(error.status < 500 ? error.details : {}) });
     return true;
   }
   if (error instanceof StockReservationError) {
@@ -351,7 +352,7 @@ function sendError(res: Response, error: unknown): boolean {
     return true;
   }
   if (error instanceof ThreadCashError || error instanceof LoyaltyRedemptionError) {
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
     return true;
   }
   return false;

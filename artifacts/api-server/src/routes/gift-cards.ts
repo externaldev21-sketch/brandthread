@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Store gift cards.
  * Mounted at /api/gift-cards.
@@ -55,7 +56,7 @@ function cardIdOr404(req: Request, res: Response): string | null {
 
 function fail(res: Response, error: unknown): boolean {
   if (error instanceof GiftCardError) {
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
     return true;
   }
   return false;

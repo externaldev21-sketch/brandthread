@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * My Store — the seller's product blocks (Stan Store's "products"):
  *
@@ -41,7 +42,7 @@ class BlockError extends Error {
 
 function sendError(res: any, req: any, err: unknown, what: string): void {
   if (err instanceof BlockError) {
-    res.status(err.status).json({ error: err.message, ...(err.field ? { field: err.field } : {}), ...(err.code ? { code: err.code } : {}) });
+    res.status(err.status).json({ error: publicErrorMessage(err.status, err), ...(err.field ? { field: err.field } : {}), ...(err.code ? { code: err.code } : {}) });
     return;
   }
   req.log?.error({ err }, what);

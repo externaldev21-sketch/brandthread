@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * AI helpers: captions + hashtags, product description from photos, size chart,
  * and an explicit "save result" endpoint.
@@ -72,7 +73,7 @@ function requireAi(_req: Request, res: Response, next: NextFunction): void {
 
 function handleFailure(req: Request, res: Response, err: unknown): void {
   if (err instanceof ImageAccessError) {
-    res.status(err.status).json({ error: err.message, code: "IMAGE_NOT_ALLOWED" });
+    res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: "IMAGE_NOT_ALLOWED" });
     return;
   }
   if (err instanceof AiUnavailableError) {

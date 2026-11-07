@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Variant option axes, matrix generation, bulk variant edits and stock rules.
  *
@@ -276,7 +277,7 @@ router.patch("/:productId/variants/bulk", requireRole("manager"), validateInput(
       return result;
     });
   } catch (err) {
-    if (err instanceof HttpFail) { res.status(err.status).json({ error: err.message, variantId: err.variantId }); return; }
+    if (err instanceof HttpFail) { res.status(err.status).json({ error: publicErrorMessage(err.status, err), variantId: err.variantId }); return; }
     if (isUniqueViolation(err)) { res.status(409).json({ error: "A SKU is already in use" }); return; }
     throw err;
   }

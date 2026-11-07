@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Stripe Connect endpoints for seller onboarding and payout management.
  * Mounted at /api/seller/connect — all routes require Clerk auth, except the
@@ -150,7 +151,7 @@ function sendRouteError(req: any, res: any, err: any, logMessage: string, public
   if (status < 500) {
     res.status(status).json({ error: err.message });
   } else if (status === 503) {
-    res.status(503).json({ error: err.message });
+    res.status(503).json({ error: publicErrorMessage(503, err) });
   } else {
     req.log.error({ err }, logMessage);
     res.status(500).json({ error: publicMessage });

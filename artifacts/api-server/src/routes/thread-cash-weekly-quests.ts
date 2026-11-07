@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Thread Cash weekly quests, mounted under /api/thread-cash/weekly-quests
  * (behind that router's requireAuth; POSTs are covered by the app-wide
@@ -44,7 +45,7 @@ router.post("/claim", async (req, res) => {
     res.json({ ok: true, ...result.status, created: result.created, amountCents: result.amountCents, balanceCents: result.balanceCents });
   } catch (error) {
     if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
       return;
     }
     throw error;

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 import { Router } from "express";
 import { db, klaviyoIntegrations } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -70,7 +71,7 @@ router.post("/klaviyo/connect", async (req, res) => {
     res.status(201).json(serialize(row));
   } catch (err) {
     if (err instanceof KlaviyoError) {
-      res.status(err.status === 401 ? 401 : 502).json({ error: err.message });
+      res.status(err.status === 401 ? 401 : 502).json({ error: publicErrorMessage(err.status === 401 ? 401 : 502, err) });
       return;
     }
     res.status(502).json({ error: "Could not reach Klaviyo. Please try again." });
@@ -99,7 +100,7 @@ router.post("/klaviyo/sync", async (req, res) => {
     res.json(serialize(row));
   } catch (err) {
     if (err instanceof KlaviyoError) {
-      res.status(err.status === 401 ? 401 : 502).json({ error: err.message });
+      res.status(err.status === 401 ? 401 : 502).json({ error: publicErrorMessage(err.status === 401 ? 401 : 502, err) });
       return;
     }
     res.status(502).json({ error: "Could not reach Klaviyo. Please try again." });

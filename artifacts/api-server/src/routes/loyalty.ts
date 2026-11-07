@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 import { formatMoney } from "../lib/formatMoney";
 /**
  * Buyer Loyalty / Rewards Points
@@ -442,7 +443,7 @@ router.post("/redeem", async (req, res) => {
     });
   } catch (error) {
     if (error instanceof LoyaltyRedemptionError) {
-      return res.status(error.status).json({ error: error.message, code: error.code });
+      return res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
     }
     throw error;
   }

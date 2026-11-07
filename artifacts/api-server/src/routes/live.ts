@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Live Shopping — Brandthread
  * Agora Interactive Live Streaming backend.
@@ -165,7 +166,7 @@ router.post("/start", requireAuth, (_req, res, next) => {
   try {
     resolvedTags = await resolveLiveProductTags(sellerId, productTags);
   } catch (err) {
-    if (err instanceof LiveProductTagError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof LiveProductTagError) return res.status(err.status).json({ error: publicErrorMessage(err.status, err) });
     throw err;
   }
 
@@ -548,7 +549,7 @@ router.patch("/:id/products", requireAuth, hostPlan, validateBody(liveProductsBo
     broadcastToRoom(String(req.params.id), { type: "products", productTags: updatedTags });
     return res.json({ productTags: updatedTags });
   } catch (e: any) {
-    if (e instanceof LiveProductTagError) return res.status(e.status).json({ error: e.message });
+    if (e instanceof LiveProductTagError) return res.status(e.status).json({ error: publicErrorMessage(e.status, e) });
     return serverError(req, res, e);
   }
 });

@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Pop-up mode — in-person sales with Tap to Pay on iPhone (Stripe Terminal).
  * Mounted at /api/seller/terminal behind teamContext; every route needs the
@@ -65,7 +66,7 @@ function stripeOr503(res: Response): ReturnType<typeof requireStripe> | null {
 
 function sendError(res: Response, error: unknown): boolean {
   if (error instanceof PopupSaleError) {
-    res.status(error.status).json({ error: error.message, code: error.code, ...error.details });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code, ...(error.status < 500 ? error.details : {}) });
     return true;
   }
   if (error instanceof StockReservationError) {

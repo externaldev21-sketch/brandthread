@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 import { formatMoney } from "../lib/formatMoney";
 /**
  * Buyer-facing authenticated endpoints.
@@ -312,7 +313,7 @@ router.post("/addresses", validateRequest({ body: addressBodySchema }), async (r
     });
     res.status(201).json(created);
   } catch (err: any) {
-    res.status(err.status ?? 500).json({ error: err.status ? err.message : "Failed to create address" });
+    res.status(err.status ?? 500).json({ error: publicErrorMessage(err.status ?? 500, err) });
   }
 });
 
@@ -348,7 +349,7 @@ router.patch(
     });
     res.json(updated);
   } catch (err: any) {
-    res.status(err.status ?? 500).json({ error: err.status ? err.message : "Failed to update address" });
+    res.status(err.status ?? 500).json({ error: publicErrorMessage(err.status ?? 500, err) });
   }
   },
 );
@@ -761,7 +762,7 @@ router.post("/checkout/session", validateRequest({ body: checkoutBodySchema }), 
         }
       } catch (err) {
         if (err instanceof AuctionError) {
-          res.status(err.status).json({ error: err.message, code: err.code });
+          res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code });
           return;
         }
         throw err;
@@ -856,7 +857,7 @@ router.post("/checkout/session", validateRequest({ body: checkoutBodySchema }), 
       });
     } catch (planError) {
       if (planError instanceof CheckoutPlanError) {
-        res.status(planError.status).json({ error: planError.message, code: planError.code });
+        res.status(planError.status).json({ error: publicErrorMessage(planError.status, planError), code: planError.code });
         return;
       }
       throw planError;
@@ -1236,7 +1237,7 @@ router.post("/checkout/session", validateRequest({ body: checkoutBodySchema }), 
         threadCashRedemption = { token: reserved.token, discountCents: reserved.discountCents };
       } catch (err) {
         if (err instanceof ThreadCashError) {
-          res.status(err.status).json({ error: err.message, code: err.code });
+          res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code });
           return;
         }
         throw err;
@@ -1536,7 +1537,7 @@ router.post("/checkout/session", validateRequest({ body: checkoutBodySchema }), 
       }
     }
     if (err instanceof LoyaltyRedemptionError) {
-      res.status(err.status).json({ error: err.message, code: err.code });
+      res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code });
       return;
     }
     if (err instanceof DiscountValidationError) {
@@ -1980,7 +1981,7 @@ router.post("/orders/:id/cancel", validateRequest({ params: uuidParamsSchema }),
         return;
       }
       if (err.status < 500) {
-        res.status(err.status).json({ error: "Order cannot be cancelled", detail: err.message, code: err.code });
+        res.status(err.status).json({ error: err.status >= 500 ? publicErrorMessage(err.status, err) : "Order cannot be cancelled", ...(err.status < 500 ? { detail: err.message } : {}), code: err.code });
         return;
       }
       req.log.error({ err, orderId: id }, "Refund failed for buyer cancellation");

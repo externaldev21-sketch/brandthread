@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Guest checkout deliberately has no Clerk middleware.  Its opaque access
  * token is an authorization capability for post-redirect status only; the DB
@@ -244,7 +245,7 @@ router.post("/session", validateRequest({ body: guestCheckoutSchema }), async (r
       });
     } catch (planError) {
       if (planError instanceof CheckoutPlanError) {
-        return res.status(planError.status).json({ error: planError.message, code: planError.code });
+        return res.status(planError.status).json({ error: publicErrorMessage(planError.status, planError), code: planError.code });
       }
       throw planError;
     }
@@ -508,7 +509,7 @@ router.post("/session", validateRequest({ body: guestCheckoutSchema }), async (r
     if (!stripeStarted && checkoutId) await db.delete(checkoutSessions).where(eq(checkoutSessions.id, checkoutId));
     if (error instanceof StockReservationError) return res.status(409).json(soldOutResponse(error));
     if (error.type === "StripeCardError" || error.code === "card_declined") return res.status(402).json({ error: mapStripeError(error) });
-    return void res.status(error.status ?? 500).json({ error: error.status ? error.message : "Failed to create checkout session" });
+    return void res.status(error.status ?? 500).json({ error: publicErrorMessage(error.status ?? 500, error) });
   }
 });
 

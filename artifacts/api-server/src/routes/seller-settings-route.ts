@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Seller Settings — language, store preferences, and integration status.
  * GET   /api/seller/settings              — current settings
@@ -31,7 +32,7 @@ router.get("/", async (req, res) => {
     const settings = result.rows[0] ? (result.rows[0] as any).settings : {};
     return res.json({ settings });
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 
@@ -62,7 +63,7 @@ router.patch("/", async (req, res) => {
     `);
     return res.json({ settings: (result.rows[0] as any).settings });
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 
@@ -77,7 +78,7 @@ router.get("/policies", async (req, res) => {
     const policies = result.rows[0] ? (result.rows[0] as any).policies : [];
     return res.json({ policies: policies ?? [] });
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 
@@ -106,7 +107,7 @@ router.put("/policies", async (req, res) => {
     await db.execute(sql`UPDATE users SET return_policy = ${returnPolicy || null}, updated_at = now() WHERE clerk_id = ${ownerId}`);
     return res.json({ ok: true, policies });
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 
@@ -122,7 +123,7 @@ router.get("/integrations", async (req, res) => {
     `);
     return res.json({ integrations: result.rows });
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 
@@ -140,7 +141,7 @@ router.post("/integrations/:key/connect", async (req, res) => {
     `);
     return res.json({ ok: true });
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 
@@ -153,7 +154,7 @@ router.delete("/integrations/:key", async (req, res) => {
     `);
     return res.json({ ok: true });
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: publicErrorMessage(500, e) });
   }
 });
 

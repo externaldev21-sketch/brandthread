@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Thread Cash — platform-funded buyer reward credit.
  *
@@ -226,7 +227,7 @@ router.post("/daily/attestation/challenge", async (req, res) => {
     res.json(await createDailyChallenge((req as any).clerkUserId, input.data));
   } catch (error) {
     if (!(error instanceof ThreadCashError)) throw error;
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
   }
 });
 
@@ -237,7 +238,7 @@ router.post("/daily/attestation/register", async (req, res) => {
     res.json({ installId: await verifyDailyProof((req as any).clerkUserId, "register", proof.data) });
   } catch (error) {
     if (!(error instanceof ThreadCashError)) throw error;
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
   }
 });
 
@@ -258,7 +259,7 @@ router.post("/daily/heartbeat", async (req, res) => {
     res.json({ ok: true, ...await recordThreadCashHeartbeat(buyerId, installId) });
   } catch (error) {
     if (!(error instanceof ThreadCashError)) throw error;
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
   }
 });
 
@@ -282,7 +283,7 @@ router.post("/daily/claim", async (req, res) => {
     deviceId = await verifyDailyProof(buyerId, "claim", proof.data);
   } catch (error) {
     if (!(error instanceof ThreadCashError)) throw error;
-    res.status(error.status).json({ error: error.message, code: error.code });
+    res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
     return;
   }
 
@@ -322,7 +323,7 @@ router.post("/daily/claim", async (req, res) => {
       return;
     }
     if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
       return;
     }
     throw error;
@@ -434,7 +435,7 @@ router.post("/redeem", async (req, res) => {
     res.json({ ok: true, discountCents: redemption.discountCents, token: redemption.token });
   } catch (error) {
     if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
       return;
     }
     throw error;
@@ -463,7 +464,7 @@ router.post("/redeem/:token/cancel", async (req, res) => {
     res.json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
       return;
     }
     throw error;
@@ -512,7 +513,7 @@ router.post("/send", async (req, res) => {
     res.json({ ok: true, transferId: transfer.transferId });
   } catch (error) {
     if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
       return;
     }
     throw error;
@@ -585,7 +586,7 @@ router.post("/live-gift", liveTipsGate(), async (req, res) => {
     res.json({ ok: true, giftId: gift.giftId, netCents: gift.netCents, feeCents: gift.feeCents });
   } catch (error) {
     if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
       return;
     }
     throw error;
@@ -608,7 +609,7 @@ router.post("/claim", async (req, res) => {
     res.json({ ok: true, amountCents: claimed.amountCents });
   } catch (error) {
     if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
       return;
     }
     throw error;
@@ -631,7 +632,7 @@ router.post("/cancel", async (req, res) => {
     res.json({ ok: true });
   } catch (error) {
     if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
       return;
     }
     throw error;
@@ -673,7 +674,7 @@ router.post("/cash-out", requirePermission("payouts"), async (req, res) => {
     res.json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof ThreadCashError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
+      res.status(error.status).json({ error: publicErrorMessage(error.status, error), code: error.code });
       return;
     }
     throw error;

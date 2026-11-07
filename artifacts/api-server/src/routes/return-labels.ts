@@ -1,3 +1,4 @@
+import { publicErrorMessage } from "../lib/apiError";
 /**
  * Prepaid return labels.
  *
@@ -77,7 +78,7 @@ router.post("/:returnId", requireRole("staff"), validateInput({ params: idParams
       },
     });
   } catch (err: any) {
-    if (err instanceof ReturnLabelError) return void res.status(err.status).json({ error: err.message, code: err.code });
+    if (err instanceof ReturnLabelError) return void res.status(err.status).json({ error: publicErrorMessage(err.status, err), code: err.code });
     req.log.error({ err, returnId: req.params.returnId }, "Return label purchase failed");
     res.status(502).json({ error: "The return label could not be created" });
   }

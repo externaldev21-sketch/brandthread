@@ -32,4 +32,33 @@ describe('Batch I buyer returns', () => {
     expect(orderScreen).toContain('returnWindow:      row.returnWindow');
     expect(orderScreen).toContain('order.returnWindow?.eligible');
   });
+
+  it("uses the existing empty-state layout and back action for unavailable returns", () => {
+    const screen = readFileSync(new URL('../app/buyer-return-request.tsx', import.meta.url), 'utf8');
+    const unavailable = screen.slice(screen.indexOf('if (unavailable) return ('), screen.indexOf('return (', screen.indexOf('if (unavailable) return (') + 24));
+    expect(unavailable).toContain('<EmptyState');
+    expect(unavailable).toContain('description={unavailable}');
+    expect(unavailable).toContain("action={{ label: 'Back to order', onPress: () => goBackOr(router) }}");
+    expect(unavailable).not.toContain('<Button');
+    expect(screen).not.toContain("phase === 'ineligible'");
+  });
+
+  it("keeps delivered preview and older orders eligible when window metadata is absent", () => {
+    const request = readFileSync(new URL('../app/buyer-return-request.tsx', import.meta.url), 'utf8');
+    const detail = readFileSync(new URL('../app/buyer-order-detail.tsx', import.meta.url), 'utf8');
+    expect(request).toContain("returnWindow?.eligible ?? order?.status === 'delivered'");
+    expect(detail.match(/order\.returnWindow\?\.eligible \?\? order\.status === 'delivered'/g)).toHaveLength(2);
+    for (const status of ['delivered', 'shipped']) {
+      for (const returnWindow of [undefined, { eligible: true }, { eligible: false }]) {
+        const eligible = returnWindow?.eligible ?? status === 'delivered';
+        expect(eligible).toBe(returnWindow ? returnWindow.eligible : status === 'delivered');
+      }
+    }
+  });
+
+  it("omits the read-only code when editing a discount", () => {
+    const screen = readFileSync(new URL('../app/discounts.tsx', import.meta.url), 'utf8');
+    expect(screen).toContain("!editingId && code.trim()");
+    expect(screen).toContain("...(!editingId ? { code: code.trim().toUpperCase() || undefined } : {})");
+  });
 });

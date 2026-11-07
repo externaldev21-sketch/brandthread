@@ -118,6 +118,7 @@ describe("live flash deals", () => {
     const res = await request("/api/discount-codes", "POST", { type: "percentage", value: 20, liveStreamId: streamId, durationMinutes: 10 });
     expect(res.status).toBe(201);
     const code = await res.json() as any;
+    expect(code.code).toMatch(/^[A-Z0-9_-]{3,32}$/);
     const expires = Date.parse(code.expiresAt);
     expect(expires).toBeGreaterThanOrEqual(before + 10 * 60_000 - 1000);
     expect(expires).toBeLessThanOrEqual(Date.now() + 10 * 60_000 + 1000);
