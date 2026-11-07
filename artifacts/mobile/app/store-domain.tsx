@@ -11,6 +11,7 @@ import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Icon } from '@/components/ui/Icon';
 import { promptUpgradeOnPlanGate } from '@/lib/planUpgradePrompt';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { confirmChoice } from '@/lib/confirmChoice';
 import {
   SURFACE,
   FG, MUTED, SUBTLE, PURPLE, PURPLE_LIGHT, PURPLE_DIM,
@@ -140,7 +141,7 @@ export default function StoreDomainScreen() {
     input: subdomainInput, state: btState, unavailable: !!availabilityError,
   });
 
-  const handleSaveSubdomain = async () => {
+  const saveSubdomain = async () => {
     if (!canSave) return;
     const value = normalizeSubdomainInput(subdomainInput);
     setSaving(true);
@@ -158,6 +159,20 @@ export default function StoreDomainScreen() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSaveSubdomain = async () => {
+    if (!canSave) return;
+    const previous = btState?.subdomain;
+    if (previous && normalizeSubdomainInput(subdomainInput) !== previous) {
+      const confirmed = await confirmChoice({
+        title: 'Change store address?',
+        message: `Your old address ${previous}.brandthread.app will redirect to your new address for 30 days, then stop working. Nobody else can claim it during those 30 days.`,
+        cancel: 'Cancel', confirm: 'Change address',
+      });
+      if (!confirmed) return;
+    }
+    await saveSubdomain();
   };
 
   const handleCopySubdomain = async () => {

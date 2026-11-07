@@ -90,11 +90,15 @@ import type {
   OrderTimeline,
   ProductionOrderInput,
   PublicManufacturer,
+  ReferralCodeResult,
+  ReferralInviteResult,
+  ReferralStatsResult,
   RegisterThreadCashDailyInstall200,
   RenewCallToken200,
   Report,
   ResolveReportInput,
   ResolveReportResult,
+  RetentionResumeResult,
   RevokeSessionsResult,
   SampleCheckoutSession,
   SampleCheckoutSessionInput,
@@ -107,7 +111,9 @@ import type {
   ThreadCashDailyHeartbeatInput,
   ThreadCashDailyProgress,
   ThreadCashDailyProof,
-  UploadManufacturerThreadAttachment201
+  UploadManufacturerThreadAttachment201,
+  VacationSettingsInput,
+  VacationSettingsResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -136,6 +142,418 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetReferralCodeUrl = () => {
+
+
+
+
+  return `/api/referrals/code`
+}
+
+export const getReferralCode = async ( options?: RequestInit): Promise<ReferralCodeResult> => {
+
+  return customFetch<ReferralCodeResult>(getGetReferralCodeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReferralCodeQueryKey = () => {
+    return [
+    `/api/referrals/code`
+    ] as const;
+    }
+
+
+export const getGetReferralCodeQueryOptions = <TData = Awaited<ReturnType<typeof getReferralCode>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReferralCode>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReferralCodeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReferralCode>>> = ({ signal }) => getReferralCode({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReferralCode>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetReferralCodeQueryResult = NonNullable<Awaited<ReturnType<typeof getReferralCode>>>
+export type GetReferralCodeQueryError = ErrorType<unknown>
+
+
+
+export function useGetReferralCode<TData = Awaited<ReturnType<typeof getReferralCode>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReferralCode>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetReferralCodeQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetReferralInviteUrl = (code: string,) => {
+
+
+
+
+  return `/api/referrals/invite/${code}`
+}
+
+export const getReferralInvite = async (code: string, options?: RequestInit): Promise<ReferralInviteResult> => {
+
+  return customFetch<ReferralInviteResult>(getGetReferralInviteUrl(code),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReferralInviteQueryKey = (code: string,) => {
+    return [
+    `/api/referrals/invite/${code}`
+    ] as const;
+    }
+
+
+export const getGetReferralInviteQueryOptions = <TData = Awaited<ReturnType<typeof getReferralInvite>>, TError = ErrorType<void>>(code: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReferralInvite>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReferralInviteQueryKey(code);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReferralInvite>>> = ({ signal }) => getReferralInvite(code, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: code !== null && code !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReferralInvite>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetReferralInviteQueryResult = NonNullable<Awaited<ReturnType<typeof getReferralInvite>>>
+export type GetReferralInviteQueryError = ErrorType<void>
+
+
+
+export function useGetReferralInvite<TData = Awaited<ReturnType<typeof getReferralInvite>>, TError = ErrorType<void>>(
+ code: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReferralInvite>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetReferralInviteQueryOptions(code,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetReferralStatsUrl = () => {
+
+
+
+
+  return `/api/referrals/stats`
+}
+
+export const getReferralStats = async ( options?: RequestInit): Promise<ReferralStatsResult> => {
+
+  return customFetch<ReferralStatsResult>(getGetReferralStatsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReferralStatsQueryKey = () => {
+    return [
+    `/api/referrals/stats`
+    ] as const;
+    }
+
+
+export const getGetReferralStatsQueryOptions = <TData = Awaited<ReturnType<typeof getReferralStats>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReferralStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReferralStatsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReferralStats>>> = ({ signal }) => getReferralStats({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReferralStats>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetReferralStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getReferralStats>>>
+export type GetReferralStatsQueryError = ErrorType<unknown>
+
+
+
+export function useGetReferralStats<TData = Awaited<ReturnType<typeof getReferralStats>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReferralStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetReferralStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSellerVacationUrl = () => {
+
+
+
+
+  return `/api/seller/vacation`
+}
+
+export const getSellerVacation = async ( options?: RequestInit): Promise<VacationSettingsResult> => {
+
+  return customFetch<VacationSettingsResult>(getGetSellerVacationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSellerVacationQueryKey = () => {
+    return [
+    `/api/seller/vacation`
+    ] as const;
+    }
+
+
+export const getGetSellerVacationQueryOptions = <TData = Awaited<ReturnType<typeof getSellerVacation>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSellerVacation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSellerVacationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSellerVacation>>> = ({ signal }) => getSellerVacation({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSellerVacation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSellerVacationQueryResult = NonNullable<Awaited<ReturnType<typeof getSellerVacation>>>
+export type GetSellerVacationQueryError = ErrorType<unknown>
+
+
+
+export function useGetSellerVacation<TData = Awaited<ReturnType<typeof getSellerVacation>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSellerVacation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSellerVacationQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateSellerVacationUrl = () => {
+
+
+
+
+  return `/api/seller/vacation`
+}
+
+export const updateSellerVacation = async (vacationSettingsInput: VacationSettingsInput, options?: RequestInit): Promise<VacationSettingsResult> => {
+
+  return customFetch<VacationSettingsResult>(getUpdateSellerVacationUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(vacationSettingsInput)
+  }
+);}
+
+
+
+
+export const getUpdateSellerVacationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSellerVacation>>, TError,{data: BodyType<VacationSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSellerVacation>>, TError,{data: BodyType<VacationSettingsInput>}, TContext> => {
+
+const mutationKey = ['updateSellerVacation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSellerVacation>>, {data: BodyType<VacationSettingsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateSellerVacation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSellerVacationMutationResult = NonNullable<Awaited<ReturnType<typeof updateSellerVacation>>>
+    export type UpdateSellerVacationMutationBody = BodyType<VacationSettingsInput>
+    export type UpdateSellerVacationMutationError = ErrorType<void>
+
+    export const useUpdateSellerVacation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSellerVacation>>, TError,{data: BodyType<VacationSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSellerVacation>>,
+        TError,
+        {data: BodyType<VacationSettingsInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateSellerVacationMutationOptions(options));
+    }
+
+export const getResumeSellerRetentionPauseUrl = () => {
+
+
+
+
+  return `/api/seller/subscription-retention/resume`
+}
+
+export const resumeSellerRetentionPause = async ( options?: RequestInit): Promise<RetentionResumeResult> => {
+
+  return customFetch<RetentionResumeResult>(getResumeSellerRetentionPauseUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getResumeSellerRetentionPauseMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeSellerRetentionPause>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resumeSellerRetentionPause>>, TError,void, TContext> => {
+
+const mutationKey = ['resumeSellerRetentionPause'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeSellerRetentionPause>>, void> = () => {
+
+
+          return  resumeSellerRetentionPause(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResumeSellerRetentionPauseMutationResult = NonNullable<Awaited<ReturnType<typeof resumeSellerRetentionPause>>>
+
+    export type ResumeSellerRetentionPauseMutationError = ErrorType<unknown>
+
+    export const useResumeSellerRetentionPause = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeSellerRetentionPause>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resumeSellerRetentionPause>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getResumeSellerRetentionPauseMutationOptions(options));
+    }
 
 export const getGetPromotionRefundReviewsUrl = () => {
 

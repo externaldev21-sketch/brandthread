@@ -21,6 +21,7 @@ describe('Batch H screen regressions', () => {
     expect(source('app/freelancer-profile.tsx')).toContain('>My gigs</Text>');
   });
   it('uses the current gift card settings path', () => {
-    expect(source('app/gift-card-buy.tsx')).toContain('Settings and activity → Gift cards');
+    expect(source('app/gift-card-buy.tsx')).toContain('giftCardDeliveryCopy(done)');
+    expect(source('lib/giftCards.ts')).toContain('Settings and activity → Gift cards');
   });
 });

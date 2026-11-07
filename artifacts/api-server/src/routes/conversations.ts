@@ -548,7 +548,7 @@ router.post("/", rateLimit("messaging"), validateBody(createConversationBody), a
     .from(users)
     .where(eq(users.clerkId, participant.userId))
     .limit(1);
-  if (recipient?.accountType === "seller") {
+  if (recipient?.accountType === "seller" || recipient?.accountType === "both") {
     const vacation = await getSellerVacationStatus(participant.userId);
     if (vacation.active) {
       return res.status(409).json({
@@ -911,7 +911,7 @@ router.post("/:id/messages", rateLimit("messaging"), validateBody(sendMessageBod
       const sellerRecipients = await db
         .select({ clerkId: users.clerkId })
         .from(users)
-        .where(and(inArray(users.clerkId, otherIds), eq(users.accountType, "seller")));
+        .where(and(inArray(users.clerkId, otherIds), inArray(users.accountType, ["seller", "both"])));
       for (const recipient of sellerRecipients) {
         const vacation = await getSellerVacationStatus(recipient.clerkId);
         if (vacation.active) {

@@ -8,6 +8,75 @@
 import * as zod from 'zod';
 
 
+export const GetReferralCodeResponse = zod.object({
+  "code": zod.string(),
+  "link": zod.string(),
+  "shareText": zod.string(),
+  "rewardsPaused": zod.boolean(),
+  "terms": zod.object({
+  "rewardsPaused": zod.boolean(),
+  "inviteeRewardCents": zod.number(),
+  "inviterRewardCents": zod.number()
+})
+})
+
+
+export const GetReferralInviteParams = zod.object({
+  "code": zod.coerce.string()
+})
+
+export const GetReferralInviteResponse = zod.object({
+  "valid": zod.boolean(),
+  "code": zod.string(),
+  "rewardsPaused": zod.boolean(),
+  "terms": zod.object({
+  "rewardsPaused": zod.boolean(),
+  "inviteeRewardCents": zod.number(),
+  "inviterRewardCents": zod.number()
+})
+})
+
+
+export const GetReferralStatsResponse = zod.object({
+  "total": zod.number(),
+  "rewardsPaused": zod.boolean(),
+  "terms": zod.object({
+  "rewardsPaused": zod.boolean(),
+  "inviteeRewardCents": zod.number(),
+  "inviterRewardCents": zod.number()
+})
+})
+
+
+export const GetSellerVacationResponse = zod.object({
+  "vacationMode": zod.boolean(),
+  "vacationMessage": zod.string().nullable(),
+  "vacationUntil": zod.string().nullable(),
+  "planPausedUntil": zod.string().nullish(),
+  "planPauseMessage": zod.string().nullish()
+})
+
+
+export const UpdateSellerVacationBody = zod.object({
+  "vacationMode": zod.boolean(),
+  "vacationMessage": zod.string().nullish(),
+  "vacationUntil": zod.string().nullish()
+})
+
+export const UpdateSellerVacationResponse = zod.object({
+  "vacationMode": zod.boolean(),
+  "vacationMessage": zod.string().nullable(),
+  "vacationUntil": zod.string().nullable(),
+  "planPausedUntil": zod.string().nullish(),
+  "planPauseMessage": zod.string().nullish()
+})
+
+
+export const ResumeSellerRetentionPauseResponse = zod.object({
+  "paused": zod.boolean()
+})
+
+
 /**
  * @summary Sellers flagged after three distinct refunded store promotion purchases
  */

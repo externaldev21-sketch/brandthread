@@ -17,10 +17,19 @@ describe("store host routing worker (BT-307)", () => {
   });
 
   it("fetches a subdomain from the main site", async () => {
-    const fetchImpl = vi.fn(async (req: Request) => new Response(req.url));
+    const fetchImpl = vi.fn(async (req: Request | string) =>
+      typeof req === "string" ? Response.json({ slug: "northline" }) : new Response(req.url));
     const res = await handle(new Request("https://northline.brandthread.app/"), {}, fetchImpl);
     expect(await res.text()).toBe("https://brandthread.app/api/store/site/northline");
-    expect((fetchImpl.mock.calls[0][0] as Request).headers.get("x-brandthread-store-host")).toBe("northline.brandthread.app");
+    expect((fetchImpl.mock.calls[1][0] as Request).headers.get("x-brandthread-store-host")).toBe("northline.brandthread.app");
+  });
+
+  it("redirects an old store host to its current address, preserving path and query", async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ slug: "new-store", redirectTo: "https://new-store.brandthread.app" }));
+    const res = await handle(new Request("https://old-store.brandthread.app/cart?from=qr"), {}, fetchImpl);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("https://new-store.brandthread.app/cart?from=qr");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it("looks up a custom domain, and sends unknown hosts to brandthread.app", async () => {

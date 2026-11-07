@@ -23,6 +23,18 @@ export const REFERRAL_STEPS: ReadonlyArray<{ title: string; body: string }> = [
   { title: 'You get $5 Thread Cash', body: `It lands in your balance and we let you know. You also earn ${REFERRAL_JOIN_POINTS} loyalty points when they join.` },
 ];
 
+/** Unknown availability is deliberately non-promotional until the server replies. */
+export function referralCopy(rewardsPaused: boolean = true) {
+  return rewardsPaused ? {
+    headline: 'Invite friends',
+    subhead: 'Invite your friends to join you on Brandthread.',
+    steps: [
+      { title: 'Share your link or code', body: 'Invite a friend to join Brandthread.' },
+      { title: 'They join Brandthread', body: 'Discover stores and shop together.' },
+    ],
+  } : { headline: REFERRAL_HEADLINE, subhead: REFERRAL_SUBHEAD, steps: REFERRAL_STEPS };
+}
+
 export type ReferralStatus = 'pending' | 'qualified' | 'rewarded' | 'capped';
 
 export function referralStatusLabel(status: string): string {

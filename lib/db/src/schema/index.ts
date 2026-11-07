@@ -2413,6 +2413,15 @@ export const storefronts = pgTable('storefronts', {
   updatedAt:     timestamp('updated_at').defaultNow().notNull(),
 });
 
+export const storefrontSlugAliases = pgTable('storefront_slug_aliases', {
+  slug: text('slug').primaryKey(),
+  storefrontId: uuid('storefront_id').notNull().references(() => storefronts.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+}, (table) => ({
+  storeIdx: index('storefront_slug_aliases_store_idx').on(table.storefrontId),
+  expiryIdx: index('storefront_slug_aliases_expiry_idx').on(table.expiresAt),
+}));
+
 export const storefrontVersions = pgTable('storefront_versions', {
   id:           uuid('id').primaryKey().defaultRandom(),
   storefrontId: uuid('storefront_id').notNull().references(() => storefronts.id, { onDelete: 'cascade' }),

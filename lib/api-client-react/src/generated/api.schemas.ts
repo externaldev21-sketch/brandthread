@@ -5,6 +5,59 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface ReferralRewardTerms {
+  rewardsPaused: boolean;
+  inviteeRewardCents: number;
+  inviterRewardCents: number;
+  [key: string]: unknown;
+ }
+
+export interface ReferralCodeResult {
+  code: string;
+  link: string;
+  shareText: string;
+  rewardsPaused: boolean;
+  terms: ReferralRewardTerms;
+}
+
+export interface ReferralInviteResult {
+  valid: boolean;
+  code: string;
+  rewardsPaused: boolean;
+  terms: ReferralRewardTerms;
+}
+
+export interface ReferralStatsResult {
+  total: number;
+  rewardsPaused: boolean;
+  terms: ReferralRewardTerms;
+  [key: string]: unknown;
+ }
+
+export interface VacationSettingsInput {
+  vacationMode: boolean;
+  /** @nullable */
+  vacationMessage?: string | null;
+  /** @nullable */
+  vacationUntil?: string | null;
+}
+
+export interface VacationSettingsResult {
+  vacationMode: boolean;
+  /** @nullable */
+  vacationMessage: string | null;
+  /** @nullable */
+  vacationUntil: string | null;
+  /** @nullable */
+  planPausedUntil?: string | null;
+  /** @nullable */
+  planPauseMessage?: string | null;
+}
+
+export interface RetentionResumeResult {
+  paused: boolean;
+}
+
 export type ThreadCashDailyChallengeInputPlatform = typeof ThreadCashDailyChallengeInputPlatform[keyof typeof ThreadCashDailyChallengeInputPlatform];
 
 

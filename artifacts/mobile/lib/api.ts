@@ -3635,9 +3635,12 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
           put<{ digest: 'realtime' | 'daily'; role: 'buyer' | 'seller'; categories: Record<string, boolean> }>('/api/seller/notification-prefs', body),
       },
       /** Vacation / away mode — pause storefront without removing listings. */
+      subscriptionRetention: {
+        resume: () => post<{ paused: false }>('/api/seller/subscription-retention/resume', {}),
+      },
       vacation: {
         get: () =>
-          get<{ vacationMode: boolean; vacationMessage: string | null; vacationUntil: string | null }>(
+          get<{ vacationMode: boolean; vacationMessage: string | null; vacationUntil: string | null; planPausedUntil?: string | null; planPauseMessage?: string | null }>(
             '/api/seller/vacation'
           ),
         update: (body: { vacationMode: boolean; vacationMessage?: string | null; vacationUntil?: string | null }) =>
@@ -4179,7 +4182,7 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
     referrals: {
       /** Get (or lazily generate) my invite code + shareable link */
       code: () =>
-        get<{ code: string; link: string; shareText: string }>('/api/referrals/code'),
+        get<{ code: string; link: string; shareText: string; rewardsPaused: boolean }>('/api/referrals/code'),
       /** My invitees (with reward status), pending vs earned Thread Cash, link clicks */
       stats: () =>
         get<{

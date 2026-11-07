@@ -23,13 +23,14 @@ import { PrimaryButton, PressableScale } from '@/components/BrandthreadUI';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { CenteredToast } from '@/components/social/CenteredToast';
 import {
-  REFERRAL_HEADLINE, REFERRAL_STEPS, REFERRAL_SUBHEAD, referralStatusLabel,
+  referralCopy, referralStatusLabel,
 } from '@/lib/referralCopy';
 
 type InviteData = {
   code: string;
   link: string;
   shareText: string;
+  rewardsPaused?: boolean;
 };
 
 type Stats = {
@@ -50,7 +51,7 @@ type Stats = {
 const DEMO_INVITE: InviteData = {
   code: 'K7M2QP',
   link: 'https://brandthread.app/invite/K7M2QP',
-  shareText: 'Join Brandthread with my link and get $5 Thread Cash.',
+  shareText: 'Join me on Brandthread with my invite link.',
 };
 const DEMO_STATS: Stats = {
   total: 3, pointsEarned: 1500, clicks: 12, earnedCents: 500, pendingCents: 1000,
@@ -114,7 +115,9 @@ export default function BuyerInviteScreen() {
   async function shareInvite() {
     if (!invite) { showToast("Couldn't load your invite code. Try again."); return; }
     try {
-      await Share.share({ message: invite.shareText, url: invite.link });
+      const current = isPreviewDemoMode() ? DEMO_INVITE : await api.referrals.code();
+      setInvite(current);
+      await Share.share({ message: current.shareText, url: current.link });
     } catch {
       await copyLink();
     }
@@ -137,8 +140,8 @@ export default function BuyerInviteScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.hero}>
-            <Text style={styles.heroTitle}>{REFERRAL_HEADLINE}</Text>
-            <Text style={styles.heroSub}>{REFERRAL_SUBHEAD}</Text>
+            <Text style={styles.heroTitle}>{referralCopy(invite?.rewardsPaused !== false).headline}</Text>
+            <Text style={styles.heroSub}>{referralCopy(invite?.rewardsPaused !== false).subhead}</Text>
           </View>
 
           <View style={styles.codeCard}>
@@ -163,7 +166,7 @@ export default function BuyerInviteScreen() {
           />
 
           <View style={styles.steps}>
-            {REFERRAL_STEPS.map((step, i) => (
+            {referralCopy(invite?.rewardsPaused !== false).steps.map((step, i) => (
               <View key={step.title} style={styles.stepRow}>
                 <View style={styles.stepNum}><Text style={styles.stepNumText}>{i + 1}</Text></View>
                 <View style={{ flex: 1 }}>

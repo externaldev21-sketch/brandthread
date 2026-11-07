@@ -29,7 +29,7 @@ let base = "";
 
 beforeAll(async () => {
   await db.insert(users).values([
-    { clerkId: seller, email: `${seller}@test.local`, name: "S", accountType: "seller", subscriptionId: sub.id, subscriptionStatus: "active" },
+    { clerkId: seller, email: `${seller}@test.local`, name: "S", accountType: "seller", subscriptionId: sub.id, subscriptionStatus: "active", vacationMessage: "Our own away message" },
     { clerkId: native, email: `${native}@test.local`, name: "N", accountType: "seller", subscriptionId: "rc_app_store_123", subscriptionStatus: "active" },
   ] as any);
   const mod = await import("../subscription-retention");
@@ -67,8 +67,10 @@ describe("subscription retention", () => {
     const [row] = await db.select({ vacationMode: users.vacationMode, vacationUntil: users.vacationUntil, msg: users.vacationMessage })
       .from(users).where(eq(users.clerkId, seller));
     expect(row.vacationMode).toBe(true);
+    const [message] = await db.select({ text: users.vacationMessage }).from(users).where(eq(users.clerkId, seller));
+    expect(message.text).toBe("Our own away message");
     expect(row.vacationUntil?.toISOString()).toBe(body.resumesAt);
-    expect(row.msg).toMatch(/^We're taking a short break\. Back on /);
+    expect(row.msg).toBe("Our own away message");
   });
 
   it("resumes early and turns vacation off; a second pause within 6 months is refused", async () => {

@@ -11,7 +11,7 @@
  *   the app picks it up on first launch, components/DeferredInviteCapture)
  *   or Continue in browser (the onboarding hand-off above).
  */
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '@clerk/expo';
@@ -45,13 +45,18 @@ export default function InviteDeepLinkScreen() {
   const { isSignedIn, isLoaded } = useAuth();
   const { code: rawCode } = useLocalSearchParams<{ code?: string }>();
   const code = (typeof rawCode === 'string' ? rawCode : '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-  const counted = useRef(false);
+  const [rewardsPaused, setRewardsPaused] = React.useState(true);
   const store = useMemo(webStoreTarget, []);
 
   useEffect(() => {
-    if (!code || counted.current) return;
-    counted.current = true;
-    fetch(`${API_BASE_URL}/api/referrals/invite/${encodeURIComponent(code)}`).catch(() => {});
+    if (!code) return;
+    let active = true;
+    setRewardsPaused(true);
+    fetch(`${API_BASE_URL}/api/referrals/invite/${encodeURIComponent(code)}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (active) setRewardsPaused(data?.rewardsPaused !== false); })
+      .catch(() => {});
+    return () => { active = false; };
   }, [code]);
 
   useEffect(() => {
@@ -68,7 +73,7 @@ export default function InviteDeepLinkScreen() {
     return (
       <View style={[styles.root, { backgroundColor: theme.background, paddingBottom: insets.bottom + SP.lg }]}>
         <Text style={[styles.title, { color: theme.text }]}>You've been invited to Brandthread</Text>
-        <Text style={[styles.body, { color: theme.muted }]}>Join with this invite and get {formatMoney(REFERRAL_GIVE_CENTS)} Thread Cash.</Text>
+        <Text style={[styles.body, { color: theme.muted }]}>{rewardsPaused ? 'Join Brandthread with this invite.' : `Join with this invite and get ${formatMoney(REFERRAL_GIVE_CENTS)} Thread Cash.`}</Text>
         <Text style={[styles.code, { color: theme.text }]} accessibilityLabel={`Invite code ${code.split('').join(' ')}`}>{code}</Text>
         <PrimaryButton label={store.label} onPress={download} style={{ alignSelf: 'stretch', marginTop: SP.lg }} />
         <Text style={[styles.note, { color: theme.muted }]}>Your invite is copied, so it's waiting when you open the app.</Text>
@@ -95,7 +100,7 @@ export default function InviteDeepLinkScreen() {
       <View style={[styles.root, { paddingBottom: insets.bottom + SP.lg }]}>
       <Text style={[styles.title, { color: theme.text }]}>You are already on Brandthread</Text>
       <Text style={[styles.body, { color: theme.muted }]}>
-        Invite links are for new members. Share yours and you both get {formatMoney(REFERRAL_GET_CENTS)} Thread Cash.
+        {rewardsPaused ? 'Invite links are for new members. Share yours to invite a friend to Brandthread.' : `Invite links are for new members. Share yours and you both get ${formatMoney(REFERRAL_GET_CENTS)} Thread Cash.`}
       </Text>
       <PrimaryButton
         label="Share your invite"

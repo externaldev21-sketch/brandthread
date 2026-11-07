@@ -15,6 +15,7 @@ import { bodyObject, idParams, looseRecord, validateInput } from "../lib/commerc
 import { getWebOrigin } from "../lib/webOrigin";
 import { isUniqueViolation } from "../lib/dbErrors";
 import { buildSubdomainState, subdomainFromHandle, validateSubdomain } from "../lib/storeSubdomain";
+import { changeStoreSlug, findStoreSlugOwner, resolveStoreSlug } from "../lib/storeSlugAliases";
 import { hasIdentityApproval, validateApprovedSubdomain } from "../lib/publicIdentityApproval";
 import crypto from "crypto";
 import { ATTRIBUTION_SCRIPT, buildPixelInjection, requestOptsOutOfTracking } from "../lib/growth/pixels";
@@ -841,10 +842,11 @@ const NOT_FOUND_PAGE = `<!DOCTYPE html>
 // public store page answers GET with the password page until the visitor has
 // unlocked it, and POST { password } at the same URL unlocks it.
 async function siteBySlug(req: express.Request) {
+  const slug = await resolveStoreSlug(String(req.params.slug ?? "").toLowerCase());
   const [sf] = await db
     .select()
     .from(storefronts)
-    .where(eq(storefronts.slug, String(req.params.slug ?? "")))
+    .where(eq(storefronts.slug, slug))
     .limit(1);
   return sf && sf.status === "published" ? sf : null;
 }
@@ -854,6 +856,12 @@ router.get("/site/:slug", async (req, res): Promise<void> => {
     res.set("Content-Type", "text/html");
     res.status(404).send(NOT_FOUND_PAGE);
     return;
+  }
+  if (sf.slug !== req.params.slug) {
+    const target = req.headers["x-brandthread-store-host"]
+      ? `https://${sf.slug}.brandthread.app/`
+      : `/api/store/site/${encodeURIComponent(sf.slug)}`;
+    res.redirect(302, target); return;
   }
   if (storeLockedFor(req, sf)) { sendStorePasswordPage(res, sf); return; }
   const html = await buildPreviewHtml(sf.ownerId, {
@@ -914,7 +922,10 @@ router.post("/host-site", rateLimit("authentication"), async (req, res): Promise
 // anonymous buyers got 401). Only the public projection is returned; a
 // password-protected store needs the unlock (cookie or x-store-unlock).
 router.get("/public/:slug", async (req, res): Promise<void> => {
-  const sf = await publishedStorefrontForSlug(String(req.params.slug ?? ""));
+  const requested = String(req.params.slug ?? "").toLowerCase();
+  const canonical = await resolveStoreSlug(requested);
+  if (canonical !== requested) { res.redirect(302, `/api/store/public/${encodeURIComponent(canonical)}`); return; }
+  const sf = await publishedStorefrontForSlug(canonical);
   if (!sf) { res.status(404).json({ error: "Store not found" }); return; }
   if (storeLockedFor(req, sf)) {
     res.status(403).json({ error: "This store is password protected.", code: "STORE_PASSWORD_REQUIRED", title: sf.title, passwordProtected: true });
@@ -924,6 +935,8 @@ router.get("/public/:slug", async (req, res): Promise<void> => {
 });
 // POST /api/store/public/:slug/unlock { password } → { unlockToken } for x-store-unlock.
 router.post("/public/:slug/unlock", rateLimit("authentication"), async (req, res): Promise<void> => {
+  const canonical = await resolveStoreSlug(String(req.params.slug ?? "").toLowerCase());
+  req.params.slug = canonical;
   const sf = await publishedStorefrontForSlug(String(req.params.slug ?? ""));
   if (!sf) { res.status(404).json({ error: "Store not found" }); return; }
   if (!(await allowStoreUnlock(req, res, sf, true))) return;
@@ -1116,11 +1129,7 @@ router.put("/slug", async (req, res): Promise<void> => {
     return;
   }
   try {
-    const [updated] = await db
-      .update(storefronts)
-      .set({ slug: result.slug, updatedAt: new Date() })
-      .where(eq(storefronts.id, sf.id))
-      .returning({ slug: storefronts.slug });
+    const updated = await changeStoreSlug(sf.id, result.slug);
     res.json({ slug: updated.slug });
   } catch (e: any) {
     // Unique-violation race with another seller claiming the same slug.
@@ -1478,12 +1487,7 @@ router.delete("/share-preview", async (req, res): Promise<void> => {
 
 /** Case-insensitive lookup of the storefront (if any) that owns `subdomain`. */
 async function findSlugOwner(subdomain: string): Promise<{ id: string } | undefined> {
-  const [row] = await db
-    .select({ id: storefronts.id })
-    .from(storefronts)
-    .where(sql`lower(${storefronts.slug}) = ${subdomain}`)
-    .limit(1);
-  return row;
+  return findStoreSlugOwner(subdomain);
 }
 
 async function suggestSubdomain(ownerId: string, sf: { id: string; title?: string | null }): Promise<string | null> {
@@ -1553,11 +1557,7 @@ router.put("/subdomain", async (req, res): Promise<void> => {
     return;
   }
   try {
-    const [updated] = await db
-      .update(storefronts)
-      .set({ slug: check.subdomain, subdomainClaimedAt: new Date(), updatedAt: new Date() })
-      .where(eq(storefronts.id, sf.id))
-      .returning();
+    const updated = await changeStoreSlug(sf.id, check.subdomain, true);
     res.json(buildSubdomainState(updated, null));
   } catch (err) {
     // Lost a race with another seller claiming the same name.

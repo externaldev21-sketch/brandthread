@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { getSellerTimezone, vacationReturnAt } from "../lib/sellerAvailability";
 import { calendarDayStart, localDateKey } from "../lib/userTimezone";
+import { pausedPlanMessage, sellerPlanPausedUntil } from "../lib/subscriptionPause";
 import { cappedUnknown, looseBody, optText, validateBody } from "../middlewares/bodySchemas";
 
 const router = Router();
@@ -38,18 +39,23 @@ router.get("/", async (req, res) => {
 
   if (!user) return res.status(404).json({ error: "User not found" });
   const timeZone = await getSellerTimezone(clerkId);
+  const planPausedUntil = await sellerPlanPausedUntil(clerkId);
+  const pauseInfo = {
+    planPausedUntil: planPausedUntil?.toISOString() ?? null,
+    planPauseMessage: planPausedUntil ? pausedPlanMessage(planPausedUntil, timeZone) : null,
+  };
   if (user.vacationUntil) user.vacationUntil = vacationReturnAt(user.vacationUntil, timeZone);
 
   // Auto-clear expired vacation mode
-  if (user.vacationMode && user.vacationUntil && user.vacationUntil.getTime() <= Date.now()) {
+  if (!planPausedUntil && user.vacationMode && user.vacationUntil && user.vacationUntil.getTime() <= Date.now()) {
     await db
       .update(users)
       .set({ vacationMode: false, vacationUntil: null, updatedAt: new Date() })
       .where(eq(users.clerkId, clerkId));
-    return res.json({ vacationMode: false, vacationMessage: user.vacationMessage, vacationUntil: null });
+    return res.json({ vacationMode: false, vacationMessage: user.vacationMessage, vacationUntil: null, ...pauseInfo });
   }
 
-  return res.json({ ...user, vacationUntil: user.vacationUntil ? localDateKey(user.vacationUntil, timeZone) : null });
+  return res.json({ ...user, vacationUntil: user.vacationUntil ? localDateKey(user.vacationUntil, timeZone) : null, ...pauseInfo });
 });
 
 // PUT /api/seller/vacation
@@ -77,8 +83,20 @@ router.put("/", validateBody(vacationBody), async (req, res) => {
       return res.status(400).json({ error: "vacationUntil must be an ISO date or null" });
     }
   }
+  const pausedUntil = await sellerPlanPausedUntil(clerkId);
+  // The picker sends a calendar day. On the resume day retain the precise
+  // billing-resume instant instead of reopening at that day's midnight.
+  if (pausedUntil && until && localDateKey(until, timeZone) === localDateKey(pausedUntil, timeZone)) {
+    until = pausedUntil;
+  }
   if (vacationMode && until && until.getTime() <= Date.now()) {
     return res.status(400).json({ error: "Choose a return date after today." });
+  }
+  if (pausedUntil && (!vacationMode || (until && until.getTime() < pausedUntil.getTime()))) {
+    return res.status(409).json({
+      error: pausedPlanMessage(pausedUntil, timeZone),
+      code: "PLAN_PAUSED", planPausedUntil: pausedUntil.toISOString(),
+    });
   }
 
   const [updated] = await db

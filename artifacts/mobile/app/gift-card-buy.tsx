@@ -31,10 +31,11 @@ import { FONT, FS, SP } from '@/lib/theme';
 import { goBackOr } from '@/lib/navigation/goBackOr';
 import { isBuyerDevPreview, isPreviewDemoMode } from '@/lib/devPreview';
 import { PREVIEW_STORE_INFO } from '@/lib/giftCardsPreview';
-import { amountTextToCents, giftCardPurchaseIssue, giftCardTextBody, toE164, type GiftCardStoreInfo } from '@/lib/giftCards';
+import { amountTextToCents, giftCardDeliveryCopy, giftCardPurchaseIssue, giftCardTextBody, toE164, type GiftCardStoreInfo } from '@/lib/giftCards';
 import { openSmsComposer } from '@/lib/openSmsComposer';
 
 type Done = {
+  confirmed?: boolean;
   cardId: string; code: string | null; email: string; storeName: string; amountCents: number;
   /** E.164 when sent by text; textedTo is its last 4 when the server already texted it. */
   phone?: string | null; textedTo?: string | null;
@@ -168,7 +169,7 @@ function BuyForm({ info, signedIn, preview, previewDone }: { info: GiftCardStore
         await new Promise(resolve => setTimeout(resolve, 1200));
       }
       setDone({
-        cardId: giftCardId, code: confirmed?.code ?? null, email: email.trim(), storeName: info.storeName, amountCents,
+        cardId: giftCardId, code: confirmed?.status === 'paid' ? confirmed.code ?? null : null, confirmed: confirmed?.status === 'paid', email: email.trim(), storeName: info.storeName, amountCents,
         phone: texting ? toE164(phone) : null, textedTo: confirmed?.textedTo ?? null,
       });
     } finally {
@@ -180,10 +181,9 @@ function BuyForm({ info, signedIn, preview, previewDone }: { info: GiftCardStore
     return (
       <View style={{ paddingHorizontal: GUTTER, paddingTop: SP.md }}>
         <GiftCardFace storeName={done.storeName} amountText={formatCents(done.amountCents)} />
-        <Text style={s.doneTitle}>{done.phone && !done.textedTo ? 'Gift card ready' : 'Gift card sent'}</Text>
+        <Text style={s.doneTitle}>{giftCardDeliveryCopy(done).title}</Text>
         <Text style={s.plain}>
-          {done.textedTo ? `Sent to •••${done.textedTo}.` : done.phone ? 'Send it by text.' : `We emailed it to ${done.email}.`}
-          {' '}They can add it under Settings and activity → Gift cards, or enter the code at checkout.
+          {giftCardDeliveryCopy(done).body}
         </Text>
         {done.code ? (
           <View style={s.codeBox}>

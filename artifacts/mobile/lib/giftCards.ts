@@ -57,6 +57,19 @@ export type GiftCardHistoryEntry = {
   createdAt: string;
 };
 
+export function giftCardDeliveryCopy(done: {
+  confirmed?: boolean; phone?: string | null; textedTo?: string | null; email: string;
+}): { title: string; body: string } {
+  if (done.confirmed === false) return {
+    title: 'Payment received',
+    body: `We'll send the gift card to ${done.phone || done.email} in a moment. You'll also find it in your gift cards.`,
+  };
+  return {
+    title: done.phone && !done.textedTo ? 'Gift card ready' : 'Gift card sent',
+    body: `${done.textedTo ? `Sent to •••${done.textedTo}.` : done.phone ? 'Send it by text.' : `We emailed it to ${done.email}.`} They can add it under Settings and activity → Gift cards, or enter the code at checkout.`,
+  };
+}
+
 /** Cards that can still be spent. */
 export function spendableCards(cards: GiftCard[], sellerId?: string): GiftCard[] {
   return cards.filter(card => card.role === 'owner' && card.status === 'active' && (!sellerId || card.sellerId === sellerId));

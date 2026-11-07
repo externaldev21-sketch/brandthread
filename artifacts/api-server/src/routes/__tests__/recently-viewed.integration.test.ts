@@ -3,8 +3,8 @@ import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import crypto from "node:crypto";
-import { db, recentlyViewedProducts, products, productVariants, users } from "@workspace/db";
-import { eq, inArray } from "drizzle-orm";
+import { db, recentlyViewedProducts, products, productVariants, users, blocks } from "@workspace/db";
+import { and, eq, inArray } from "drizzle-orm";
 
 const suffix = crypto.randomBytes(6).toString("hex");
 const buyer = `rv-buyer-${suffix}`;
@@ -108,6 +108,18 @@ describe("buyer recently-viewed products", () => {
   it("404s for a non-existent product", async () => {
     const response = await request("/", { method: "POST", body: { productId: crypto.randomUUID() } });
     expect(response.status).toBe(404);
+  });
+
+  it("omits blocked sellers in either direction and suspended sellers", async () => {
+    await request("/", { method: "POST", body: { productId: productIds[0] } });
+    for (const [blockerId, blockedId] of [[buyer, seller], [seller, buyer]]) {
+      await db.insert(blocks).values({ blockerId, blockedId });
+      try { expect(await request("/").then(r => r.json())).toEqual([]); }
+      finally { await db.delete(blocks).where(and(eq(blocks.blockerId, blockerId), eq(blocks.blockedId, blockedId))); }
+    }
+    await db.update(users).set({ suspendedAt: new Date() }).where(eq(users.clerkId, seller));
+    try { expect(await request("/").then(r => r.json())).toEqual([]); }
+    finally { await db.update(users).set({ suspendedAt: null }).where(eq(users.clerkId, seller)); }
   });
 
   it("requires auth", async () => {

@@ -18,6 +18,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { rateLimit, consumeRateLimitBucket } from "../middlewares/rateLimit";
 import { applyReferralCode } from "../lib/referrals/rewards";
+import { threadCashEarnPauseReason } from "../lib/threadCash/earnGate";
 import { notifyReferralJoined } from "../lib/activityEvents";
 import { optionalViewerId } from "../lib/safety";
 import { personProfileIds } from "../lib/accountProfiles";
@@ -47,6 +48,15 @@ const rewardTerms = {
   joinPoints: REFERRAL_JOIN_POINTS,
   maxPaidReferrals: REFERRAL_MAX_PAID_PER_INVITER,
 };
+
+async function currentRewardTerms() {
+  const rewardsPaused = !!(await threadCashEarnPauseReason());
+  return {
+    ...rewardTerms, rewardsPaused,
+    inviteeRewardCents: rewardsPaused ? 0 : REFERRAL_INVITEE_REWARD_CENTS,
+    inviterRewardCents: rewardsPaused ? 0 : REFERRAL_INVITER_REWARD_CENTS,
+  };
+}
 
 // ─── GET /api/referrals/invite/:code (public) ─────────────────────────────────
 // Lightweight link-click tracking for the invite landing/deep link. Returns no
@@ -84,7 +94,8 @@ router.get("/invite/:code", rateLimit("public-read"), async (req, res) => {
     }
   }
   res.set("Cache-Control", "no-store");
-  res.json({ valid: true, code, terms: rewardTerms });
+  const terms = await currentRewardTerms();
+  res.json({ valid: true, code, rewardsPaused: terms.rewardsPaused, terms });
 });
 
 router.use(requireAuth);
@@ -138,13 +149,15 @@ router.get("/code", async (req, res) => {
 
   const senderName = user.displayName || user.brandName || (user.username ? `@${user.username}` : "someone");
   const link = inviteLink(code);
+  const terms = await currentRewardTerms();
 
   res.json({
     code,
     link,
-    terms: rewardTerms,
+    rewardsPaused: terms.rewardsPaused,
+    terms,
     /** Pre-composed share text — mobile client can pass directly to Share API */
-    shareText: `${senderName} invited you to Brandthread. Join with my link and get ${formatCents(REFERRAL_INVITEE_REWARD_CENTS)} Thread Cash.\n\nUse invite code ${code} or tap: ${link}`,
+    shareText: `${senderName} invited you to Brandthread. ${terms.rewardsPaused ? "Join Brandthread with my link." : `Join with my link and get ${formatCents(REFERRAL_INVITEE_REWARD_CENTS)} Thread Cash.`}\n\nUse invite code ${code} or tap: ${link}`,
   });
 });
 
@@ -176,12 +189,14 @@ router.get("/stats", async (req, res) => {
   const payableSlots = Math.max(0, REFERRAL_MAX_PAID_PER_INVITER - rewardedCount);
   const pendingCents = Math.min(pendingCount, payableSlots) * REFERRAL_INVITER_REWARD_CENTS;
 
+  const terms = await currentRewardTerms();
   const base = {
+    rewardsPaused: terms.rewardsPaused,
     total: rows.length,
     clicks: me?.clicks ?? 0,
     earnedCents,
     pendingCents,
-    terms: rewardTerms,
+    terms,
     /** Loyalty points earned on joins (500 each), unchanged from before. */
     pointsEarned: rows.length * REFERRAL_JOIN_POINTS,
   };

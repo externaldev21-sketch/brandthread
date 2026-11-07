@@ -15,14 +15,21 @@ import { db, storefrontCustomDomains, storefronts, users } from "@workspace/db";
 import { rateLimit } from "../middlewares/rateLimit";
 import { requireAuth } from "../middlewares/requireAuth";
 import { normalizeStoreSlug, storeHostingFlags, storeLiveUrl } from "../lib/storeAddress";
+import { changeStoreSlug, resolveStoreSlug } from "../lib/storeSlugAliases";
 import { hasIdentityApproval } from "../lib/publicIdentityApproval";
 
 const router = Router();
 
 router.get("/host-lookup", rateLimit("public-read"), async (req, res) => {
   const host = String(req.query.host ?? "").trim().toLowerCase().replace(/\.$/, "");
-  if (!/^[a-z0-9.-]{3,253}$/.test(host) || host.endsWith(".brandthread.app")) return res.status(404).json({ error: "Not found" });
+  if (!/^[a-z0-9.-]{3,253}$/.test(host)) return res.status(404).json({ error: "Not found" });
   try {
+    const platformSlug = /^([a-z0-9-]+)\.brandthread\.app$/.exec(host)?.[1];
+    if (platformSlug) {
+      const slug = await resolveStoreSlug(platformSlug);
+      res.setHeader("Cache-Control", "no-store");
+      return res.json({ slug, ...(slug !== platformSlug ? { redirectTo: `https://${slug}.brandthread.app` } : {}) });
+    }
     const [row] = await db.select({ slug: storefronts.slug, status: storefronts.status })
       .from(storefrontCustomDomains)
       .innerJoin(storefronts, eq(storefronts.id, storefrontCustomDomains.storefrontId))
@@ -84,7 +91,7 @@ router.patch("/slug", requireAuth, async (req, res) => {
       .where(and(sql`lower(${storefronts.slug}) = ${check.slug}`, ne(storefronts.id, sf.id))).limit(1);
     if (taken) return res.status(409).json({ error: "That address is taken.", code: "SLUG_TAKEN" });
     try {
-      await db.update(storefronts).set({ slug: check.slug, updatedAt: new Date() }).where(eq(storefronts.id, sf.id));
+      await changeStoreSlug(sf.id, check.slug);
     } catch (err: any) {
       if (err?.code === "23505" || err?.cause?.code === "23505") return res.status(409).json({ error: "That address is taken.", code: "SLUG_TAKEN" });
       throw err;

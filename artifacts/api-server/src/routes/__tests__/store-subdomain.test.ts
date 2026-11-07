@@ -22,6 +22,21 @@ vi.mock("../../middlewares/requireAuth", () => ({
   requireAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
+// The transactional alias repository has separate real-database coverage.
+vi.mock("../../lib/storeSlugAliases", () => ({
+  resolveStoreSlug: async (slug: string) => slug,
+  findStoreSlugOwner: async (slug: string) => state.tables.storefronts.find(r => r.slug?.toLowerCase() === slug),
+  changeStoreSlug: async (id: string, slug: string, claimed = false) => {
+    if (state.failNextUpdateWithUniqueViolation) {
+      state.failNextUpdateWithUniqueViolation = false;
+      throw Object.assign(new Error("duplicate key"), { code: "23505" });
+    }
+    const row = state.tables.storefronts.find(r => r.id === id)!;
+    Object.assign(row, { slug, updatedAt: new Date(), ...(claimed ? { subdomainClaimedAt: new Date() } : {}) });
+    return row;
+  },
+}));
+
 vi.mock("drizzle-orm", () => ({
   and: (...conds: unknown[]) => ({ op: "and", conds }),
   desc: (v: unknown) => v,

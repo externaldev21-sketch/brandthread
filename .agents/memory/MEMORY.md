@@ -149,3 +149,4 @@
 - [Mystery-box disclosure](mystery-box-disclosure.md) — odds are mandatory buyer information; sellers control reveal timing, not probability disclosure.
 - [Gift card expiry policy](gift-card-expiry-policy.md) — purchased cards default to no expiry; legacy issued dates require separate review before remediation.
 - [Original-credit refund safety](original-credit-refund-safety.md) — restore original tender; preserve payout identity across ambiguous failures rather than expiring claims.
+- [Store address retention](store-address-retention.md) — previous addresses stay reserved to the store and redirect to its current address for 30 days.

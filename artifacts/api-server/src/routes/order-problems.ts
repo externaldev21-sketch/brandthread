@@ -112,7 +112,11 @@ router.post("/", rateLimit("report"), async (req, res) => {
     order = { id: row.id, ownerId: row.ownerId, orderNumber: row.orderNumber };
   }
 
-  const [created] = await db.insert(orderProblemReports).values({
+  const label = PROBLEM_LABELS[type as ProblemType];
+  let created: ReportRow;
+  try {
+    created = await db.transaction(async (tx) => {
+    const [report] = await tx.insert(orderProblemReports).values({
     buyerId,
     orderId: order?.id ?? null,
     sellerId: order?.ownerId || null,
@@ -123,29 +127,27 @@ router.post("/", rateLimit("report"), async (req, res) => {
     contactedSeller: body.contactedSeller === true,
   }).returning();
 
-  const label = PROBLEM_LABELS[type as ProblemType];
-  // Support visibility: the same support_tickets table the Help screen and
-  // support chat escalation write to. Best effort — the report row is the
-  // source of truth and already saved.
-  try {
-    const [account] = await db.select({ email: users.email }).from(users).where(eq(users.clerkId, buyerId)).limit(1);
+    const [account] = await tx.select({ email: users.email }).from(users).where(eq(users.clerkId, buyerId)).limit(1);
     const email = account?.email?.trim() || (typeof body.email === "string" && body.email.trim() ? body.email.trim() : "unknown");
     const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : "Buyer";
     const subject = order ? `Order problem: ${label} (#${order.orderNumber})` : `Problem report: ${label}`;
     const ticketBody = [
       description,
       "",
-      `Report ID: ${created.id}`,
+      `Report ID: ${report.id}`,
       ...(order ? [`Order ID: ${order.id}`, `Order number: ${order.orderNumber}`, `Seller ID: ${order.ownerId}`] : []),
-      `Contacted seller: ${created.contactedSeller ? "yes" : "no"}`,
+      `Contacted seller: ${report.contactedSeller ? "yes" : "no"}`,
       `Evidence photos: ${evidence.length}`,
     ].join("\n");
-    await db.execute(sql`
+    await tx.execute(sql`
       INSERT INTO support_tickets (clerk_id, email, name, subject, body, category)
       VALUES (${buyerId}, ${email}, ${name}, ${subject}, ${ticketBody}, 'general')
     `);
+    return report;
+    });
   } catch (err) {
-    logger.warn({ err, reportId: created.id }, "Problem report support ticket mirror failed");
+    req.log.error({ err }, "Problem report and support ticket could not be saved");
+    return res.status(500).json({ error: "Your report couldn't be sent. Try again." });
   }
 
   if (order?.ownerId && order.ownerId !== buyerId) {

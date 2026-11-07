@@ -12,6 +12,8 @@ import { eq, and, desc, inArray, isNull, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { cappedUnknown, looseBody, validateBody } from "../middlewares/bodySchemas";
 import { isUuid } from "../lib/uuid";
+import { notBlockedWith } from "../lib/safety";
+import { sellerNameSql } from "../lib/sellerName";
 
 const router = Router();
 
@@ -68,8 +70,10 @@ router.get("/", async (req, res) => {
     status: products.status,
   }).from(recentlyViewedProducts)
     .innerJoin(products, eq(products.id, recentlyViewedProducts.productId))
+    .innerJoin(users, eq(users.clerkId, products.ownerId))
     // A deleted listing keeps its status, so deletedAt is checked too.
-    .where(and(eq(recentlyViewedProducts.userId, userId), eq(products.status, "active"), isNull(products.deletedAt)))
+    .where(and(eq(recentlyViewedProducts.userId, userId), eq(products.status, "active"), isNull(products.deletedAt),
+      notBlockedWith(userId, products.ownerId), isNull(users.suspendedAt), isNull(users.deletedAt), isNull(users.deletionRequestedAt)))
     .orderBy(desc(recentlyViewedProducts.viewedAt))
     .limit(limit);
 
@@ -80,7 +84,7 @@ router.get("/", async (req, res) => {
   const [variantRows, sellerRows] = await Promise.all([
     db.select({ productId: productVariants.productId, priceCents: productVariants.priceCents })
       .from(productVariants).where(inArray(productVariants.productId, productIds)),
-    db.select({ clerkId: users.clerkId, displayName: users.displayName, brandName: users.brandName })
+    db.select({ clerkId: users.clerkId, publicName: sellerNameSql })
       .from(users).where(inArray(users.clerkId, ownerIds)),
   ]);
   const minPriceByProduct = new Map<string, number>();
@@ -88,7 +92,7 @@ router.get("/", async (req, res) => {
     const current = minPriceByProduct.get(v.productId);
     if (current === undefined || v.priceCents < current) minPriceByProduct.set(v.productId, v.priceCents);
   }
-  const brandByOwner = new Map(sellerRows.map((s) => [s.clerkId, s.brandName || s.displayName || "Brand"]));
+  const brandByOwner = new Map(sellerRows.map((s) => [s.clerkId, s.publicName || "Brand"]));
 
   return res.json(rows.map((r) => {
     const images = Array.isArray(r.images) ? r.images.filter((i): i is string => typeof i === "string") : [];

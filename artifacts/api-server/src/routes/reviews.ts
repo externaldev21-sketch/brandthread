@@ -114,7 +114,7 @@ router.get("/product/:productId", async (req, res) => {
   // text, matching GOAT/SSENSE-style review rows — not just a bare rating.
   const rows = (await db.execute(sql`
     SELECT r.*,
-           COALESCE(u.display_name, u.name) AS buyer_name,
+           COALESCE(NULLIF(btrim(u.display_name), ''), '@' || NULLIF(u.username, ''), 'Brandthread member') AS buyer_name,
            u.profile_image_url              AS buyer_avatar
     FROM   reviews r
     LEFT JOIN users u ON u.clerk_id = r.buyer_id
@@ -221,14 +221,14 @@ router.post(
 );
 
 // ─── Authenticated: create a review ──────────────────────────────────────────
-async function notifyNewReview(input: { buyerId: string; sellerId: string; reviewId: string; rating: number }): Promise<void> {
+export async function notifyNewReview(input: { buyerId: string; sellerId: string; reviewId: string; rating: number }): Promise<void> {
   if (input.buyerId === input.sellerId) return;
   const [buyer] = await db
     .select({ displayName: users.displayName, name: users.name, username: users.username })
     .from(users)
     .where(eq(users.clerkId, input.buyerId))
     .limit(1);
-  const actorName = buyer?.displayName || buyer?.name || (buyer?.username ? `@${buyer.username}` : "A customer");
+  const actorName = buyer?.displayName?.trim() || (buyer?.username ? `@${buyer.username}` : "Brandthread member");
   await publishNotification({
     userId: input.sellerId,
     category: "reviews",

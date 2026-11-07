@@ -70,6 +70,8 @@ export default function BuyerRefundRequestScreen() {
   // Not shipped yet: the buyer cancel endpoint refunds in full; /returns only
   // takes shipped or delivered orders (lib/refundRequestFlow.ts).
   const route = order ? chooseRefundRoute(order) : 'return';
+  const awaitingDelivery = !!order && route === 'return' && order.status !== 'delivered';
+  const selectedReason = awaitingDelivery ? 'Order not received' : reason;
 
   function patchPhoto(uri: string, patch: Partial<EvidencePhoto>) {
     setEvidencePhotos(prev => prev.map(p => (p.uri === uri ? { ...p, ...patch } : p)));
@@ -119,14 +121,14 @@ export default function BuyerRefundRequestScreen() {
   async function handleSubmit() {
     if (!order || route === 'closed' || fullyRefunded || submitting) return;
     if (route === 'return') {
-      if (!reason) { showAlert('Choose a reason', 'Pick why you’re asking for a refund.'); return; }
+      if (!selectedReason) { showAlert('Choose a reason', 'Pick why you’re asking for a refund.'); return; }
       if (!description.trim()) { showAlert('Add details', 'Describe why you’re asking for a refund.'); return; }
     }
     haptics.light();
     setSubmitting(true);
     try {
       const result = await submitRefundRequest(
-        { order, reason, description: description.trim(), photos: evidencePhotos },
+        { order, reason: selectedReason, description: description.trim(), photos: evidencePhotos },
         {
           uploadEvidence: api.returns.uploadEvidence,
           createReturn: api.returns.create,
@@ -263,14 +265,19 @@ export default function BuyerRefundRequestScreen() {
         {/* Reason */}
         <View style={s.card}>
           <Text style={s.sectionTitle}>Refund reason</Text>
-          {REFUND_REASONS.map(r => (
+          {(awaitingDelivery ? ['Order not received'] : REFUND_REASONS).map(r => (
             <TouchableOpacity key={r} style={s.optionRow} onPress={() => { haptics.selection(); setReason(r); }} activeOpacity={0.7}>
-              <View style={[s.radio, reason === r && s.radioSelected]}>
-                {reason === r && <View style={s.radioDot} />}
+              <View style={[s.radio, selectedReason === r && s.radioSelected]}>
+                {selectedReason === r && <View style={s.radioDot} />}
               </View>
-              <Text style={[s.optionLabel, reason === r && { color: colors.foreground }]}>{r}</Text>
+              <Text style={[s.optionLabel, selectedReason === r && { color: colors.foreground }]}>{r}</Text>
             </TouchableOpacity>
           ))}
+          {awaitingDelivery && (
+            <TouchableOpacity onPress={() => router.push((`/buyer-problem-report?orderId=${encodeURIComponent(order!.id)}`) as never)}>
+              <Text style={s.maxNote}>For anything else, report a problem.</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Details */}

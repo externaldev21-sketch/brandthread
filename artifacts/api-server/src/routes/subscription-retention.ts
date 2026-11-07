@@ -10,13 +10,13 @@
  * subscriptions answer 409 NATIVE_SUBSCRIPTION: they are managed in the store.
  */
 import { Router } from "express";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { db, users } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireRole, teamContext } from "../middlewares/requireRole";
 import { stripe as defaultStripe } from "../lib/stripe";
-import { pauseEnd, pauseState, vacationMessage } from "../lib/subscriptionPause";
+import { loadSellerSubscription, pauseEnd, pauseState, vacationMessage } from "../lib/subscriptionPause";
 
 type StripeLike = Pick<Stripe, "subscriptions">;
 let stripeOverride: StripeLike | null | undefined;
@@ -29,12 +29,7 @@ router.use(requireAuth);
 router.use(teamContext());
 
 async function loadSubscription(ownerId: string): Promise<{ sub: Stripe.Subscription | null; native: boolean }> {
-  const [user] = await db.select({ subscriptionId: users.subscriptionId }).from(users).where(eq(users.clerkId, ownerId)).limit(1);
-  const id = user?.subscriptionId ?? null;
-  if (!id || !id.startsWith("sub_")) return { sub: null, native: !!id };
-  const client = stripeClient();
-  if (!client) return { sub: null, native: false };
-  return { sub: await client.subscriptions.retrieve(id), native: false };
+  return loadSellerSubscription(ownerId, stripeClient());
 }
 
 router.get("/offers", requireRole("manager"), async (req, res) => {
@@ -77,7 +72,8 @@ router.post("/pause", requireRole("owner"), async (req, res) => {
       metadata: { ...(sub.metadata ?? {}), lastPausedAt: String(now.getTime()) },
     }, { idempotencyKey: `pause/${sub.id}/${now.toISOString().slice(0, 10)}` });
     await db.update(users).set({
-      vacationMode: true, vacationUntil: resumesAt, vacationMessage: vacationMessage(resumesAt), updatedAt: now,
+      vacationMode: true, vacationUntil: resumesAt,
+      vacationMessage: sql`COALESCE(NULLIF(btrim(${users.vacationMessage}), ''), ${vacationMessage(resumesAt)})`, updatedAt: now,
     }).where(eq(users.clerkId, ownerId));
     req.log?.info?.({ ownerId, resumesAt }, "Seller paused their subscription");
     res.json({ paused: true, resumesAt: resumesAt.toISOString() });

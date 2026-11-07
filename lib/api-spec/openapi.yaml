@@ -21,6 +21,68 @@ tags:
     description: Account deletion, legal acceptance and sign-in sessions
 
 paths:
+  /referrals/code:
+    get:
+      operationId: getReferralCode
+      responses:
+        "200":
+          description: Invite code and current reward availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReferralCodeResult" }
+  /referrals/invite/{code}:
+    get:
+      operationId: getReferralInvite
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Valid invite and current reward availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReferralInviteResult" }
+        "404": { description: Invalid invite }
+  /referrals/stats:
+    get:
+      operationId: getReferralStats
+      responses:
+        "200":
+          description: Referral history and current reward availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReferralStatsResult" }
+  /seller/vacation:
+    get:
+      operationId: getSellerVacation
+      responses:
+        "200":
+          description: Vacation and subscription pause state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VacationSettingsResult" }
+    put:
+      operationId: updateSellerVacation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VacationSettingsInput" }
+      responses:
+        "200":
+          description: Saved vacation settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VacationSettingsResult" }
+        "409": { description: Resume the paused plan before reopening or shortening vacation }
+  /seller/subscription-retention/resume:
+    post:
+      operationId: resumeSellerRetentionPause
+      responses:
+        "200":
+          description: Subscription and store resumed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RetentionResumeResult" }
   /admin/promotions/refund-reviews:
     get:
       operationId: getPromotionRefundReviews
@@ -1439,6 +1501,60 @@ paths:
 
 components:
   schemas:
+    ReferralRewardTerms:
+      type: object
+      required: [rewardsPaused, inviteeRewardCents, inviterRewardCents]
+      additionalProperties: true
+      properties:
+        rewardsPaused: { type: boolean }
+        inviteeRewardCents: { type: integer }
+        inviterRewardCents: { type: integer }
+    ReferralCodeResult:
+      type: object
+      required: [code, link, shareText, rewardsPaused, terms]
+      properties:
+        code: { type: string }
+        link: { type: string }
+        shareText: { type: string }
+        rewardsPaused: { type: boolean }
+        terms: { $ref: "#/components/schemas/ReferralRewardTerms" }
+    ReferralInviteResult:
+      type: object
+      required: [valid, code, rewardsPaused, terms]
+      properties:
+        valid: { type: boolean }
+        code: { type: string }
+        rewardsPaused: { type: boolean }
+        terms: { $ref: "#/components/schemas/ReferralRewardTerms" }
+    ReferralStatsResult:
+      type: object
+      additionalProperties: true
+      required: [total, rewardsPaused, terms]
+      properties:
+        total: { type: integer }
+        rewardsPaused: { type: boolean }
+        terms: { $ref: "#/components/schemas/ReferralRewardTerms" }
+    VacationSettingsInput:
+      type: object
+      required: [vacationMode]
+      properties:
+        vacationMode: { type: boolean }
+        vacationMessage: { type: [string, "null"] }
+        vacationUntil: { type: [string, "null"] }
+    VacationSettingsResult:
+      type: object
+      required: [vacationMode, vacationMessage, vacationUntil]
+      properties:
+        vacationMode: { type: boolean }
+        vacationMessage: { type: [string, "null"] }
+        vacationUntil: { type: [string, "null"] }
+        planPausedUntil: { type: [string, "null"] }
+        planPauseMessage: { type: [string, "null"] }
+    RetentionResumeResult:
+      type: object
+      required: [paused]
+      properties:
+        paused: { type: boolean }
     ThreadCashDailyChallengeInput:
       type: object
       required: [platform, action]

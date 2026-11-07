@@ -725,7 +725,7 @@ router.get("/:id/members", async (req, res) => {
   const where = q
     ? and(
         eq(communityMembers.communityId, ctx.community.id),
-        sql`${communityMembers.userId} IN (SELECT clerk_id FROM users WHERE name ILIKE ${`%${q}%`} OR display_name ILIKE ${`%${q}%`} OR username ILIKE ${`%${q}%`})`,
+        sql`${communityMembers.userId} IN (SELECT clerk_id FROM users WHERE display_name ILIKE ${`%${q}%`} OR username ILIKE ${`%${q}%`})`,
       )
     : eq(communityMembers.communityId, ctx.community.id);
   const rows = await db.select().from(communityMembers).where(where)

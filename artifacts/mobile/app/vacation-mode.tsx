@@ -65,6 +65,7 @@ export default function VacationModeScreen() {
   const [message,         setMessage]         = useState('');
   const [returnDate,      setReturnDate]      = useState('');
   const [returnDateError, setReturnDateError] = useState<string | null>(null);
+  const [planPauseMessage, setPlanPauseMessage] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (skipProtectedReads) { setLoading(false); return; }
@@ -75,6 +76,7 @@ export default function VacationModeScreen() {
       .then((d: any) => {
         setVacationMode(d?.vacationMode ?? false);
         setMessage(d?.vacationMessage ?? '');
+        setPlanPauseMessage(d?.planPauseMessage ?? null);
         if (d?.vacationUntil) {
           setReturnDate(toDateInputValue(d.vacationUntil));
         }
@@ -139,6 +141,25 @@ export default function VacationModeScreen() {
       <ScreenHeader title="Vacation mode" />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: SP.md, paddingBottom: Math.max(insets.bottom, SP.md) + COMP.tabBarH + SP.md }}>
+        {planPauseMessage && (
+          <View style={s.infoCard}>
+            <Text style={s.infoBulletText}>{planPauseMessage}</Text>
+            <TouchableOpacity disabled={saving} accessibilityRole="button" onPress={async () => {
+              setSaving(true);
+              try {
+                await api.seller.subscriptionRetention.resume();
+                setPlanPauseMessage(null);
+                setVacationMode(false);
+                setReturnDate('');
+                load();
+              } catch {
+                Alert.alert("Couldn't resume your plan", 'Try again in a moment.');
+              } finally { setSaving(false); }
+            }}>
+              <Text style={s.infoTitle}>Resume plan and reopen store</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Status hero card */}
         <View style={[s.statusCard, { borderColor: BORDER }]}>

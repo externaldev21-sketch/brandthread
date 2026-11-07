@@ -1,6 +1,7 @@
 import { db, users } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { calendarDateKey, calendarDayStart, resolveUserTimezone } from "./userTimezone";
+import { sellerPlanPausedUntil } from "./subscriptionPause";
 
 export async function getSellerTimezone(sellerId: string): Promise<string> {
   const [seller] = await db.select({ userTimezone: users.timezone, quietHoursTimezone: users.quietHoursTimezone })
@@ -44,6 +45,10 @@ export async function getSellerVacationStatus(
   }
 
   if (until && until.getTime() <= now.getTime()) {
+    const pausedUntil = await sellerPlanPausedUntil(sellerId, now);
+    if (pausedUntil) {
+      return { active: true, message: seller.vacationMessage?.trim() || DEFAULT_VACATION_MESSAGE, until: pausedUntil };
+    }
     await db
       .update(users)
       .set({ vacationMode: false, vacationUntil: null, updatedAt: now })

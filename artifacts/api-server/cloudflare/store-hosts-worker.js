@@ -48,11 +48,23 @@ export async function handle(request, env = {}, fetchImpl = fetch) {
   const url = new URL(request.url);
   const host = url.hostname.toLowerCase();
   let slug = subdomainSlug(host);
+  if (slug) {
+    const lookup = await fetchImpl(`${origin}/api/store/host-lookup?host=${encodeURIComponent(host)}`);
+    if (lookup.ok) {
+      const target = await lookup.json();
+      if (target.redirectTo) {
+        const canonical = new URL(target.redirectTo);
+        if (canonical.protocol === 'https:' && /^[a-z0-9-]+\.brandthread\.app$/.test(canonical.hostname)) {
+          return Response.redirect(new URL(url.pathname + url.search, canonical.origin).href, 302);
+        }
+      }
+    }
+  }
   if (!slug && !host.endsWith(PLATFORM_SUFFIX) && host !== 'brandthread.app') {
     slug = await slugForCustomDomain(host, origin, fetchImpl);
   }
   if (!slug) return Response.redirect(origin, 302);
-  const upstream = new Request(`${origin}${upstreamPath(slug, url)}`, request);
+  const upstream = new Request(new Request(`${origin}${upstreamPath(slug, url)}`, request), { redirect: 'manual' });
   upstream.headers.set('x-brandthread-store-host', host);
   return fetchImpl(upstream);
 }

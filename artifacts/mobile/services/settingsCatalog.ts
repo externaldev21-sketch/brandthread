@@ -89,7 +89,7 @@ export const BUYER_SETTINGS_CATALOG: SettingsCatalogGroup[] = [
       { label: 'Following', description: 'Brands and creators you follow', aliases: ['following', 'brands', 'following brands'], icon: 'users', route: '/(buyer)/following', audience: 'buyer' },
       { label: 'Friends', description: 'Your friends on Brandthread', aliases: ['friend', 'people'], icon: 'user-check', route: '/(buyer)/friends', audience: 'buyer' },
       { label: 'Groups', description: 'Community group chats you joined', aliases: ['community', 'group chats', 'groups'], icon: 'message-square', route: '/community', audience: 'buyer' },
-      { label: 'Invite friends', description: 'Your friend gets $5 Thread Cash when they join; you get $5 when their first order of $10 or more is paid.', aliases: ['invite', 'referral'], icon: 'gift', route: '/buyer-invite', audience: 'buyer' },
+      { label: 'Invite friends', description: 'Invite friends to join you on Brandthread.', aliases: ['invite', 'referral'], icon: 'gift', route: '/buyer-invite', audience: 'buyer' },
       { label: 'Currency', description: 'See approximate prices in your currency', aliases: ['currency', 'euro', 'pound', 'exchange rate', 'convert', 'region'], icon: 'dollar-sign', route: '/currency', audience: 'buyer', requiresFx: true },
     ],
   },
@@ -262,7 +262,7 @@ export const SELLER_SETTINGS_CATALOG: SettingsCatalogGroup[] = [
     items: [
       { label: 'Help and support', description: 'Find guides, FAQs, and contact support', aliases: ['help', 'support', 'faq'], icon: 'help-circle', route: '/help', audience: 'shared' },
       { label: 'Download my data', description: 'Export your products, orders, and customers', aliases: ['export', 'data', 'download'], icon: 'download', route: '/seller-data-export', audience: 'seller' },
-      { label: 'Invite friends', description: 'Your friend gets $5 Thread Cash when they join; you get $5 when their first order of $10 or more is paid.', aliases: ['invite', 'referral'], icon: 'gift', route: '/buyer-invite', audience: 'seller' },
+      { label: 'Invite friends', description: 'Invite friends to join you on Brandthread.', aliases: ['invite', 'referral'], icon: 'gift', route: '/buyer-invite', audience: 'seller' },
       { label: 'About Brandthread', description: 'App version, terms, policies, and licenses', aliases: ['about', 'version', 'legal', 'licenses'], icon: 'info', route: '/buyer-settings-detail?section=about', audience: 'seller' },
       ...LEGAL_ITEMS,
     ],

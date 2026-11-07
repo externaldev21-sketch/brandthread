@@ -18,7 +18,7 @@ import { db, products, productQuestions, productAnswers } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
 import { logger } from "../lib/logger";
-import { isBlockedEitherWay, optionalViewerId, profilesById } from "../lib/safety";
+import { isBlockedEitherWay, notBlockedWith, optionalViewerId, profilesById } from "../lib/safety";
 import { publishNotification } from "./notifications-feed";
 import {
   QUESTIONS_PER_DAY, QUESTIONS_PER_PRODUCT_PER_DAY, canAnswerQuestion, checkAnswer, checkQuestion,
@@ -73,7 +73,8 @@ router.get("/product/:productId", async (req, res) => {
   const page = parsePagination(req.query, { limit: 30 });
   if (!page.success) return res.status(400).json({ error: "Invalid pagination", code: "VALIDATION_ERROR" });
   const { limit, offset } = page.data;
-  const where = and(eq(productQuestions.productId, productId), eq(productQuestions.status, "published"));
+  const where = and(eq(productQuestions.productId, productId), eq(productQuestions.status, "published"),
+    notBlockedWith(optionalViewerId(req), productQuestions.askerId));
   const [rows, [agg]] = await Promise.all([
     db.select().from(productQuestions).where(where)
       .orderBy(desc(productQuestions.createdAt)).limit(limit).offset(offset),
@@ -162,6 +163,7 @@ router.get("/seller", requireAuth, async (req, res) => {
     LEFT JOIN product_answers a ON a.question_id = q.id
     WHERE  q.seller_id = ${sellerId}
       AND  q.status = 'published'
+      AND  p.deleted_at IS NULL
       ${unansweredOnly ? sql`AND a.id IS NULL` : sql``}
     ORDER  BY (a.id IS NULL) DESC, q.created_at DESC
     LIMIT  100

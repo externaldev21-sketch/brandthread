@@ -151,7 +151,7 @@ export async function resolveReportTarget(type: ReportTargetType, rawId: string)
         .where(UUID_RE.test(id) ? or(eq(users.clerkId, id), eq(users.id, id)) : eq(users.clerkId, id))
         .limit(1);
       if (!row) return null;
-      const name = (row.accountType === "seller" ? row.brandName : null) || row.displayName || row.name;
+      const name = row.displayName?.trim() || (row.username ? `@${row.username}` : "Brandthread member");
       return {
         targetId: row.clerkId,
         ownerId: row.clerkId,

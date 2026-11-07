@@ -10,9 +10,30 @@
  */
 import type Stripe from "stripe";
 
+/** Shared live Stripe lookup; a failed lookup must not allow a paused store to reopen. */
+export async function loadSellerSubscription(ownerId: string, client?: Pick<Stripe, "subscriptions"> | null): Promise<{ sub: Stripe.Subscription | null; native: boolean }> {
+  const [{ db, users }, { eq }] = await Promise.all([import("@workspace/db"), import("drizzle-orm")]);
+  const [user] = await db.select({ subscriptionId: users.subscriptionId }).from(users).where(eq(users.clerkId, ownerId)).limit(1);
+  const id = user?.subscriptionId;
+  if (!id || !id.startsWith("sub_")) return { sub: null, native: !!id };
+  const stripe = client === undefined ? (await import("./stripe")).stripe : client;
+  if (!stripe) throw new Error("Subscription service unavailable");
+  return { sub: await stripe.subscriptions.retrieve(id), native: false };
+}
+
 export const PAUSE_DAYS = 30;
 export const PAUSE_COOLDOWN_DAYS = 180;
 const DAY_MS = 86_400_000;
+
+export async function sellerPlanPausedUntil(ownerId: string, now = new Date()): Promise<Date | null> {
+  const { sub } = await loadSellerSubscription(ownerId);
+  const state = sub ? pauseState(sub, now) : null;
+  return state?.paused ? state.resumesAt : null;
+}
+
+export function pausedPlanMessage(until: Date, timeZone: string): string {
+  return `Your plan is paused until ${until.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone })}. Resume your plan to reopen your store.`;
+}
 
 export type PauseState =
   | { paused: true; resumesAt: Date }
