@@ -10,7 +10,10 @@
  *                DELETE /me       (deactivate listing)
  */
 import { Router } from "express";
-import { db, freelancers, freelancerReviews, users } from "@workspace/db";
+import { db, freelancers, freelancerJobs, freelancerReviews, users } from "@workspace/db";
+import { getAuth } from "@clerk/express";
+import { evaluateContent } from "../lib/contentModerator";
+import { sellerNameSql } from "../lib/sellerName";
 import { and, asc, eq, gte, isNull, lte, desc, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { parseFreelancerSort, type FreelancerSort } from "../lib/freelancerRatings";
@@ -35,6 +38,7 @@ const USER_FIELDS = {
   avatarUrl:       users.avatarUrl,
   profileImageUrl: users.profileImageUrl,
   username:        users.username,
+  sellerName:      sellerNameSql,
 };
 
 function shapeFreelancer(
@@ -102,7 +106,7 @@ router.get("/", async (req, res) => {
     const { serviceType, minRate, maxRate, available, sort } = req.query as Record<string, string | undefined>;
 
     // A suspended or deleted account's listing is not hireable.
-    const conds = [eq(freelancers.isActive, true), isNull(users.deletedAt), isNull(users.suspendedAt)];
+    const conds = [eq(freelancers.isActive, true), isNull(users.deletedAt), isNull(users.suspendedAt), isNull(users.deletionRequestedAt)];
     if (typeof serviceType === "string" && (FREELANCER_SERVICE_TYPES as readonly string[]).includes(serviceType)) {
       conds.push(eq(freelancers.serviceType, serviceType));
     }
@@ -195,6 +199,13 @@ router.post("/apply", requireAuth, async (req, res) => {
           .filter(Boolean)
           .slice(0, 10)
       : [];
+
+    const blockedContent = [cleanBio, ...cleanTags].map((text) => evaluateContent(text, "public"))
+      .find((decision) => decision.action !== "allow");
+    if (blockedContent) {
+      res.status(422).json({ error: blockedContent.reason, code: "CONTENT_REJECTED" });
+      return;
+    }
 
     // User must exist (FK on users.clerk_id) — same requirement as seller Connect
     const [user] = await db
@@ -292,7 +303,7 @@ router.get("/:id/reviews", async (req, res) => {
         ratingTenths: r.ratingTenths,
         comment: r.comment,
         createdAt: r.createdAt,
-        reviewerName: r.reviewer?.displayName || (r.reviewer?.username ? `@${r.reviewer.username}` : "Seller"),
+        reviewerName: r.reviewer?.sellerName || (r.reviewer?.username ? `@${r.reviewer.username}` : "Seller"),
         reviewerAvatarUrl: r.reviewer?.profileImageUrl || r.reviewer?.avatarUrl || null,
       })),
     });
@@ -314,7 +325,8 @@ router.get("/:id", async (req, res) => {
       return;
     }
     const [row] = await db
-      .select({ freelancer: freelancers, user: USER_FIELDS })
+      .select({ freelancer: freelancers, user: USER_FIELDS,
+        suspendedAt: users.suspendedAt, deletedAt: users.deletedAt, deletionRequestedAt: users.deletionRequestedAt })
       .from(freelancers)
       .leftJoin(users, eq(users.clerkId, freelancers.userId))
       .where(eq(freelancers.id, id))
@@ -323,6 +335,16 @@ router.get("/:id", async (req, res) => {
     if (!row) {
       res.status(404).json({ error: "Freelancer not found" });
       return;
+    }
+    if (row.suspendedAt || row.deletedAt || row.deletionRequestedAt || !row.user) {
+      let viewerId: string | null = null;
+      try { viewerId = getAuth(req).userId; } catch { /* Public requests may have no Clerk session. */ }
+      const [existingJob] = viewerId ? await db.select({ id: freelancerJobs.id }).from(freelancerJobs)
+        .where(and(eq(freelancerJobs.freelancerId, id), eq(freelancerJobs.sellerId, viewerId))).limit(1) : [];
+      if (!existingJob) {
+        res.status(404).json({ error: "Freelancer not found" });
+        return;
+      }
     }
     res.json({ freelancer: shapeFreelancer(row.freelancer, row.user) });
   } catch (err) {

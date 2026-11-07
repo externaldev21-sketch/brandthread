@@ -415,6 +415,9 @@ export async function refundForOrder(exec: Exec, orderId: string, partial?: { re
 export async function voidCard(exec: Exec, cardId: string, sellerId: string, actorId: string): Promise<GiftCardRow> {
   const card = await lockCard(exec, cardId);
   if (!card || card.sellerId !== sellerId) throw new GiftCardError(404, "NOT_FOUND", "Gift card not found.");
+  if (card.source !== "seller_issued" || card.refundId) {
+    throw new GiftCardError(400, "GIFT_CARD_NOT_VOIDABLE", "Purchased gift cards and store credit can't be voided. Contact support if a card was bought by mistake.");
+  }
   if (card.status === "void") return card;
   const removed = card.balanceCents;
   const [voided] = await exec.update(giftCards).set({

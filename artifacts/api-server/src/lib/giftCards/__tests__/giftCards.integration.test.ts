@@ -479,6 +479,32 @@ describe("eligibility", () => {
     await expect(db.transaction((tx) => reserveForCheckout(tx, { cardId: old.id, checkoutSessionId: cs2, amountCents: 500 }))).rejects.toBeInstanceOf(GiftCardError);
   });
 
+  it("refuses to void purchased cards and refund credit without changing their balances", async () => {
+    const seller = await seedSeller("protected-void");
+    const paid = await purchased(seller, 2500, uid("buyer"));
+    const credit = (await issue(seller, 2000)).card;
+    await db.update(giftCards).set({ refundId: crypto.randomUUID() }).where(eq(giftCards.id, credit.id));
+    for (const card of [paid, credit]) {
+      await expect(db.transaction((tx) => voidCard(tx, card.id, seller, seller)))
+        .rejects.toMatchObject({ code: "GIFT_CARD_NOT_VOIDABLE" });
+      const [unchanged] = await db.select().from(giftCards).where(eq(giftCards.id, card.id));
+      expect(unchanged.balanceCents).toBe(card.balanceCents);
+      expect(unchanged.status).toBe("active");
+    }
+  });
+
+  it.each(["suspended_at", "deleted_at", "deletion_requested_at"])("blocks gift card sales for %s stores", async (field) => {
+    const seller = await seedSeller(`standing-${field}`);
+    await db.execute(sql`UPDATE users SET ${sql.raw(field)} = now() WHERE clerk_id = ${seller}`);
+    const store = await call(app.base, "GET", `/api/gift-cards/store/${seller}`, "");
+    expect(store.body.enabled).toBe(false);
+    const purchase = await call(app.base, "POST", "/api/gift-cards/purchase", uid("buyer"), {
+      sellerId: seller, amountCents: 2500, recipientEmail: "friend@test.local", clientIdempotencyKey: uid("blocked"),
+    });
+    expect(purchase.status).toBe(400);
+    expect(purchase.body.error).toBe("This store can't sell gift cards right now.");
+  });
+
   it("voiding records the removed balance and a second void is a no-op", async () => {
     const seller = await seedSeller("void2");
     const { card } = await issue(seller, 2_000);

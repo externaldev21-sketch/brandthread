@@ -182,7 +182,7 @@ function BuyForm({ info, signedIn, preview, previewDone }: { info: GiftCardStore
         <Text style={s.doneTitle}>{done.phone && !done.textedTo ? 'Gift card ready' : 'Gift card sent'}</Text>
         <Text style={s.plain}>
           {done.textedTo ? `Sent to •••${done.textedTo}.` : done.phone ? 'Send it by text.' : `We emailed it to ${done.email}.`}
-          {' '}They can add it under Menu, Gift cards, or enter the code at checkout.
+          {' '}They can add it under Settings and activity → Gift cards, or enter the code at checkout.
         </Text>
         {done.code ? (
           <View style={s.codeBox}>

@@ -33,7 +33,7 @@ import {
   GiftCardError, assertValidAmount, claimCard, effectiveStatus, findCardByCode, issueSellerCard, listBuyerCards, listSellerCards,
   listTransactions, presentCard, voidCard,
 } from "../lib/giftCards/service";
-import { assertSellerMayIssue, getGiftCardSettings, saveGiftCardSettings, expiryFromMonths } from "../lib/giftCards/settings";
+import { assertSellerMayIssue, getGiftCardSettings, saveGiftCardSettings, expiryFromMonths, giftCardStoreInGoodStanding } from "../lib/giftCards/settings";
 import { confirmGiftCardPurchase, createGiftCardPurchase, deliverGiftCard, storeNameFor } from "../lib/giftCards/purchase";
 import { guardCodeLookup } from "../lib/giftCards/checkout";
 import { looksLikeGiftCardCode } from "../lib/giftCards/codes";
@@ -75,12 +75,13 @@ function stripeOr503(res: Response) {
 router.get("/store/:sellerId", async (req, res) => {
   const sellerId = String(req.params.sellerId);
   const settings = await getGiftCardSettings(sellerId);
+  const enabled = settings.enabled && await giftCardStoreInGoodStanding(sellerId);
   res.json({
     sellerId,
     storeName: await storeNameFor(sellerId),
-    enabled: settings.enabled,
-    denominations: settings.enabled ? settings.denominations : [],
-    allowCustom: settings.enabled && settings.allowCustom,
+    enabled,
+    denominations: enabled ? settings.denominations : [],
+    allowCustom: enabled && settings.allowCustom,
     minCents: settings.minCents,
     maxCents: settings.maxCents,
     // The server texts cards sent to a phone itself; otherwise the app opens Messages.

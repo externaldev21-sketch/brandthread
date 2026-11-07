@@ -69,6 +69,7 @@ export function tenthsToStars(tenths: number | null | undefined): number {
 export function apiErrorMessage(e: unknown, fallback: string = GENERIC_ERROR_FALLBACK): string {
   if (e instanceof ApiError) {
     if (e.code === 'NOT_SEEDED') return fallback;
+    if (e.code === 'PAYMENTS_UNAVAILABLE') return 'Payments are unavailable right now. Try again in a moment.';
     const message = e.message.replace(/^API \d{3}:\s*/, '').trim();
     if (e.status >= 500 || !message) return fallback;
     return message;

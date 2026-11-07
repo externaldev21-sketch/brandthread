@@ -27,6 +27,8 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, freelancers, freelancerJobs, users } from "@workspace/db";
 import { payoutIdempotencyKey } from "./freelancerEscrow";
 import { logger } from "./logger";
+import { sellerNameSql } from "./sellerName";
+import { formatMoney } from "@workspace/manufacturer-flow";
 import { publishNotification } from "../routes/notifications-feed";
 
 /** Revisions a hirer can request per job before only approve/report remain. */
@@ -298,14 +300,14 @@ export async function listOpenFreelancerJobDisputes(limit = 100) {
 
 // ─── Notifications (best-effort; never block a state change) ────────────────
 
-export async function displayName(clerkId: string, fallback: string): Promise<string> {
+export async function displayName(clerkId: string, fallback: string, seller = false): Promise<string> {
   try {
     const [u] = await db
-      .select({ name: users.name, displayName: users.displayName })
+      .select({ publicName: seller ? sellerNameSql : users.displayName, username: users.username })
       .from(users)
       .where(eq(users.clerkId, clerkId))
       .limit(1);
-    return u?.displayName || fallback;
+    return u?.publicName || (u?.username ? `@${u.username}` : fallback);
   } catch {
     return fallback;
   }
@@ -317,7 +319,7 @@ export function notifyJob(
   type: string,
   title: string,
   body: string,
-  category: "orders" | "payouts" | "disputes" = "orders",
+  category: "production" | "payouts" | "disputes" = "production",
 ): void {
   publishNotification({
     userId,
@@ -331,7 +333,7 @@ export function notifyJob(
 }
 
 export function formatUsd(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
+  return formatMoney(cents, "USD", "en-US").replace(/^US\$/, "$");
 }
 
 export function formatDays(days: number): string {

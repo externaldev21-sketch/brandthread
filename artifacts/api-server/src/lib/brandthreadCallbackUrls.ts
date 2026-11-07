@@ -1,6 +1,6 @@
 import { getWebOrigin } from "./webOrigin";
 
-type CallbackKind = "manufacturer_onboarding" | "sample_checkout" | "ad_campaign_checkout" | "boost_checkout" | "ai_credits_checkout" | "featured_checkout";
+type CallbackKind = "manufacturer_onboarding" | "sample_checkout" | "ad_campaign_checkout" | "boost_checkout" | "ai_credits_checkout" | "featured_checkout" | "freelancer_checkout";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -19,6 +19,10 @@ export function isAllowedBrandthreadCallbackUrl(value: unknown, kind: CallbackKi
 
     if (url.protocol === "brandthread:") {
       if (url.port) return false;
+      if (kind === "freelancer_checkout") {
+        return url.hostname === "freelancer-jobs"
+          && (url.pathname === "" || url.pathname === "/") && !url.search;
+      }
       if (kind === "manufacturer_onboarding") {
         return url.hostname === "payouts"
           && (url.pathname === "/complete" || url.pathname === "/refresh")
@@ -64,6 +68,10 @@ export function isAllowedBrandthreadCallbackUrl(value: unknown, kind: CallbackKi
       process.env.NODE_ENV !== "production"
       && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
     if (!isConfiguredOrigin && !isDevelopmentLocalhost) return false;
+    if (kind === "freelancer_checkout") {
+      return (url.protocol === "https:" || (isDevelopmentLocalhost && url.protocol === "http:"))
+        && url.pathname === "/freelancer-jobs" && !url.search;
+    }
 
     if (kind === "manufacturer_onboarding") {
       return url.pathname === "/manufacturers/payment" && !url.search;

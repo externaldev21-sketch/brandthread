@@ -84,7 +84,7 @@ export default function FreelancerJobsScreen() {
   const statusMeta: Record<string, { label: string; color: string; bg: string }> = {
     ...STATUS_META,
     accepted: { label: 'Accepted', color: colors.primary, bg: colors.accent },
-    in_progress: { label: 'In Progress', color: colors.primary, bg: colors.accent },
+    in_progress: { label: 'In progress', color: colors.primary, bg: colors.accent },
     delivered: { label: 'Delivered', color: colors.primary, bg: colors.accent },
     disputed: { label: 'In review', color: colors.primary, bg: colors.accent },
   };
@@ -327,7 +327,7 @@ export default function FreelancerJobsScreen() {
             )}
             {role === 'freelancer' && job.status === 'accepted' && (
               <>
-                <ActionBtn label="Start Work" primary onPress={() => act(job, 'start')} />
+                <ActionBtn label="Start work" primary onPress={() => act(job, 'start')} />
                 <ActionBtn label="Cancel" onPress={() => confirmCancel(job, role)} />
               </>
             )}
@@ -362,13 +362,13 @@ export default function FreelancerJobsScreen() {
               <ActionBtn label="Report a problem" onPress={() => setNoteSheet({ kind: 'dispute', job })} />
             )}
             {role === 'hirer' && unpaid && (
-              <ActionBtn label="Check Payment" onPress={() => act(job, 'sync')} />
+              <ActionBtn label="Check payment" onPress={() => act(job, 'sync')} />
             )}
             {role === 'hirer' &&
               (job.status === 'pending' ||
                 job.status === 'accepted' ||
                 (job.status === 'in_progress' && !job.deliveredAt)) && (
-                <ActionBtn label="Cancel Job" onPress={() => confirmCancel(job, role)} />
+                <ActionBtn label="Cancel job" onPress={() => confirmCancel(job, role)} />
               )}
             {role === 'hirer' && job.status === 'completed' && (
               job.review ? (
@@ -398,7 +398,7 @@ export default function FreelancerJobsScreen() {
         <View style={styles.tabsRow}>
           {([
             { key: 'hiring', label: 'Hiring' },
-            { key: 'gigs',   label: 'My Gigs' },
+            { key: 'gigs',   label: 'My gigs' },
           ] as const).map((t) => (
             <TouchableOpacity
               key={t.key}

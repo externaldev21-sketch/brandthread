@@ -26,8 +26,13 @@ vi.mock("../../middlewares/requireAuth", () => ({
     next();
   },
 }));
+vi.mock("@clerk/express", () => ({
+  getAuth: (req: any) => ({ userId: req.headers["x-test-user"] || null }),
+}));
 
-import { db, freelancers, freelancerJobs, freelancerReviews } from "@workspace/db";
+import { db, freelancers, freelancerJobs, freelancerReviews, users } from "@workspace/db";
+import * as contentModerator from "../../lib/contentModerator";
+import { displayName } from "../../lib/freelancerRelease";
 import { eq, inArray, sql } from "drizzle-orm";
 import freelancerJobsRouter from "../freelancer-jobs";
 import freelancersRouter from "../freelancers";
@@ -120,6 +125,49 @@ describe("starsToTenths", () => {
     expect(starsToTenths(4.2)).toBeNull();
     expect(starsToTenths("5")).toBeNull();
     expect(starsToTenths(undefined)).toBeNull();
+  });
+});
+
+describe("freelancer account standing and public text", () => {
+  it.each(["suspendedAt", "deletedAt", "deletionRequestedAt"] as const)("hides %s profiles except from existing hirers", async (field) => {
+    await seedJob(f1, "completed");
+    await db.update(users).set({ [field]: new Date() }).where(eq(users.clerkId, F1_USER));
+    try {
+      const publicView = await call(`/api/freelancers/${f1}`, { user: STRANGER });
+      expect(publicView.status).toBe(404);
+      expect((await call(`/api/freelancers/${f1}`, { user: HIRER })).status).toBe(200);
+      const list = await call("/api/freelancers?serviceType=photography");
+      expect(list.body.freelancers.some((f: any) => f.id === f1)).toBe(false);
+    } finally {
+      await db.update(users).set({ [field]: null }).where(eq(users.clerkId, F1_USER));
+    }
+  });
+
+  it.each(["bio", "skillTags"])("moderates public %s before saving", async (field) => {
+    const filter = vi.spyOn(contentModerator, "evaluateContent").mockImplementation((text) =>
+      text === "unsafe"
+        ? { action: "reject", reason: "Please remove this text.", category: "spam_scam" }
+        : { action: "allow" });
+    try {
+      const result = await call("/api/freelancers/apply", { method: "POST", user: F1_USER,
+        body: { serviceType: "photography", hourlyRateCents: 1000, [field]: field === "bio" ? "unsafe" : ["unsafe"] } });
+      expect(result.status).toBe(422);
+      expect(result.body.error).toBe("Please remove this text.");
+    } finally { filter.mockRestore(); }
+  });
+
+  it("uses the public store name for hirers but keeps the freelancer display name", async () => {
+    await db.update(users).set({ brandName: "Public store", displayName: "Public person", username: "hirer" })
+      .where(eq(users.clerkId, HIRER));
+    try {
+      expect(await displayName(HIRER, "Seller", true)).toBe("Public store");
+      expect(await displayName(HIRER, "Freelancer")).toBe("Public person");
+      const list = await call("/api/freelancer-jobs", { user: F1_USER });
+      expect(list.body.asFreelancer.length).toBeGreaterThan(0);
+      expect(list.body.asFreelancer.every((job: any) => job.hirerName === "Public store")).toBe(true);
+    } finally {
+      await db.update(users).set({ brandName: null, displayName: null, username: null }).where(eq(users.clerkId, HIRER));
+    }
   });
 });
 

@@ -222,7 +222,7 @@ export default function GiftCardsManageScreen() {
                     <Text style={s.title}>{giftCardMask(card)} · {formatMoney(card.balanceCents)} of {formatMoney(card.initialCents)}</Text>
                     <Text style={s.fine} numberOfLines={1}>{card.recipientName || card.recipientEmail || 'Unassigned'} · {giftCardStatusLabel(card)}</Text>
                   </View>
-                  {card.status === 'active' ? (
+                  {card.status === 'active' && card.promotional ? (
                     <PressableScale onPress={() => confirmVoid(card)} style={s.voidBtn} accessibilityRole="button" accessibilityLabel={`Void gift card ${giftCardMask(card)}`}>
                       <Text style={s.void}>Void</Text>
                     </PressableScale>

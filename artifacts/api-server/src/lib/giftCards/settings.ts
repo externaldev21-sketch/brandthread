@@ -1,6 +1,6 @@
 /** A store's gift card setting: whether it sells gift cards, at which amounts, and how long they last. */
-import { and, eq, gt, sql } from "drizzle-orm";
-import { db, giftCards, giftCardSettings } from "@workspace/db";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { db, giftCards, giftCardSettings, users } from "@workspace/db";
 import { GiftCardError, MAX_GIFT_CARD_CENTS, MIN_GIFT_CARD_CENTS } from "./service";
 
 /**
@@ -26,6 +26,13 @@ export async function assertSellerMayIssue(sellerId: string, now = new Date()): 
 
 export const DEFAULT_DENOMINATIONS = [2500, 5000, 10000];
 export const MAX_DENOMINATIONS = 6;
+
+export async function giftCardStoreInGoodStanding(sellerId: string): Promise<boolean> {
+  const [seller] = await db.select({ id: users.id }).from(users).where(and(
+    eq(users.clerkId, sellerId), isNull(users.suspendedAt), isNull(users.deletedAt), isNull(users.deletionRequestedAt),
+  )).limit(1);
+  return !!seller;
+}
 
 export type GiftCardSettingsView = {
   sellerId: string;

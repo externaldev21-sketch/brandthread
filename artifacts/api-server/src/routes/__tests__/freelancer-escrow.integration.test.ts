@@ -149,11 +149,12 @@ vi.mock("../../lib/stripe", () => ({
 vi.mock("../../middlewares/requireAuth", () => ({
   requireAuth: (req: any, _res: any, next: any) => {
     req.clerkUserId = req.headers["x-test-user"] ?? "";
+    req.log = { warn: vi.fn(), error: vi.fn() };
     next();
   },
 }));
 
-import { db, freelancers, freelancerJobs } from "@workspace/db";
+import { db, freelancers, freelancerJobs, users } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import freelancerJobsRouter from "../freelancer-jobs";
 import { handleCheckoutPaid } from "../webhooks";
@@ -385,6 +386,41 @@ describe("cancellation vs late checkout payment", () => {
 });
 
 describe("stripe webhook payment confirmation (webhook-only, no sync fallback)", () => {
+  it("rejects foreign callbacks before creating checkout", async () => {
+    for (const url of ["https://evil.test/pay", "javascript:alert(1)", "brandthread://profile"]) {
+      const result = await call("/api/freelancer-jobs", {
+        method: "POST", user: HIRER_USER,
+        body: { freelancerId, title: "Unsafe callback", agreedPriceCents: 1000, successUrl: url },
+      });
+      expect(result.status).toBe(400);
+    }
+  });
+
+  it("returns a temporary payment error when Stripe account lookup fails", async () => {
+    const retrieve = vi.spyOn(fake.stripe.accounts, "retrieve").mockRejectedValueOnce(new Error("Network unavailable"));
+    try {
+      const result = await call("/api/freelancer-jobs", {
+        method: "POST", user: HIRER_USER,
+        body: { freelancerId, title: "Outage", agreedPriceCents: 1000 },
+      });
+      expect(result.status).toBe(503);
+      expect(result.body.error).toBe("Payments are unavailable right now. Try again in a moment.");
+    } finally { retrieve.mockRestore(); }
+  });
+
+  it.each(["suspendedAt", "deletedAt", "deletionRequestedAt"] as const)("cannot hire an account with %s", async (field) => {
+    await db.update(users).set({ [field]: new Date() }).where(eq(users.clerkId, FREELANCER_USER));
+    try {
+      const result = await call("/api/freelancer-jobs", {
+        method: "POST", user: HIRER_USER,
+        body: { freelancerId, title: "Blocked account", agreedPriceCents: 1000 },
+      });
+      expect(result.status).toBe(404);
+    } finally {
+      await db.update(users).set({ [field]: null }).where(eq(users.clerkId, FREELANCER_USER));
+    }
+  });
+
   it("D1: job creation puts the job id in BOTH session metadata and PI metadata", async () => {
     const r = await call("/api/freelancer-jobs", {
       method: "POST",
@@ -393,6 +429,8 @@ describe("stripe webhook payment confirmation (webhook-only, no sync fallback)",
     });
     expect(r.status).toBe(201);
     const created = fake.sessionCreates.at(-1);
+    expect(new URL(created.success_url).pathname).toBe("/freelancer-jobs");
+    expect(new URL(created.cancel_url).pathname).toBe("/freelancer-jobs");
     // The webhook dispatches on Checkout Session metadata — Stripe only echoes
     // back what is set top-level here, so this contract is load-bearing.
     expect(created.metadata.freelancerJobId).toBe(r.body.job.id);

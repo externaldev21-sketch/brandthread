@@ -23,6 +23,8 @@ import { db, freelancers, freelancerJobs, freelancerReviews, users } from "@work
 import { and, eq, desc, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { getWebOrigin } from "../lib/webOrigin";
+import { isAllowedBrandthreadCallbackUrl } from "../lib/brandthreadCallbackUrls";
+import { sellerNameSql } from "../lib/sellerName";
 import { requireStripe, computeApplicationFeeCents } from "../lib/stripe";
 import { refundJobPayment } from "../lib/freelancerEscrow";
 import {
@@ -45,6 +47,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const USER_FIELDS = {
   name:            users.name,
   displayName:     users.displayName,
+  sellerName:      sellerNameSql,
   username:        users.username,
   avatarUrl:       users.avatarUrl,
   profileImageUrl: users.profileImageUrl,
@@ -117,11 +120,11 @@ function sendError(req: any, res: any, err: any, fallback: string) {
 // ─── Browser landing pages (no auth — hit by the Stripe redirect) ─────────────
 
 router.get("/checkout/return", (_req, res) => {
-  res.json({ message: "Payment received. You can close this window and return to the app." });
+  res.redirect(`${getWebOrigin()}/freelancer-jobs`);
 });
 
 router.get("/checkout/cancelled", (_req, res) => {
-  res.json({ message: "Checkout cancelled. You can close this window and return to the app." });
+  res.redirect(`${getWebOrigin()}/freelancer-jobs`);
 });
 
 router.use(requireAuth);
@@ -137,6 +140,10 @@ router.post("/", async (req, res) => {
     const stripe = requireStripe();
     const clerkUserId = (req as any).clerkUserId as string;
     const { freelancerId, title, description = "", agreedPriceCents, successUrl, cancelUrl } = req.body ?? {};
+    if ([successUrl, cancelUrl].some((url) => url != null && !isAllowedBrandthreadCallbackUrl(url, "freelancer_checkout"))) {
+      res.status(400).json({ error: "Checkout return URLs must be allowed Brandthread callback URLs." });
+      return;
+    }
 
     if (typeof freelancerId !== "string" || !UUID_RE.test(freelancerId)) {
       res.status(400).json({ error: "freelancerId is required" });
@@ -161,6 +168,14 @@ router.post("/", async (req, res) => {
       .limit(1);
 
     if (!freelancer || !freelancer.isActive) {
+      res.status(404).json({ error: "Freelancer not found" });
+      return;
+    }
+    const [accountOwner] = await db.select({ id: users.id }).from(users).where(and(
+      eq(users.clerkId, freelancer.userId), isNull(users.suspendedAt),
+      isNull(users.deletedAt), isNull(users.deletionRequestedAt),
+    )).limit(1);
+    if (!accountOwner) {
       res.status(404).json({ error: "Freelancer not found" });
       return;
     }
@@ -198,6 +213,8 @@ router.post("/", async (req, res) => {
       }
     } catch (acctErr) {
       req.log.warn({ err: acctErr, freelancerId }, "Freelancer Connect account check failed");
+      res.status(503).json({ error: "Payments are unavailable right now. Try again in a moment.", code: "PAYMENTS_UNAVAILABLE" });
+      return;
     }
     if (!payoutsReady) {
       res.status(409).json({
@@ -247,11 +264,11 @@ router.post("/", async (req, res) => {
         success_url:
           typeof successUrl === "string" && successUrl
             ? successUrl
-            : `${baseUrl}/api/freelancer-jobs/checkout/return?session_id={CHECKOUT_SESSION_ID}`,
+            : `${baseUrl}/freelancer-jobs`,
         cancel_url:
           typeof cancelUrl === "string" && cancelUrl
             ? cancelUrl
-            : `${baseUrl}/api/freelancer-jobs/checkout/cancelled`,
+            : `${baseUrl}/freelancer-jobs`,
         client_reference_id: clerkUserId,
         metadata: { freelancerJobId: job.id, kind: "freelancer_job" },
         payment_intent_data: {
@@ -346,7 +363,7 @@ router.get("/", async (req, res) => {
       asFreelancer: freelancerRows.map((r) =>
         shapeJob(r.job, {
           role: "freelancer",
-          hirerName: r.user?.displayName || (r.user?.username ? `@${r.user.username}` : "Seller"),
+          hirerName: r.user?.sellerName || (r.user?.username ? `@${r.user.username}` : "Seller"),
           hirerAvatarUrl: r.user?.profileImageUrl || r.user?.avatarUrl || null,
         }),
       ),
@@ -400,7 +417,7 @@ router.get("/:id", async (req, res) => {
         freelancerUserId: row.freelancer.userId,
         freelancerName: fUser?.displayName || (fUser?.username ? `@${fUser.username}` : "Freelancer"),
         freelancerAvatarUrl: fUser?.profileImageUrl || fUser?.avatarUrl || null,
-        hirerName: hUser?.displayName || (hUser?.username ? `@${hUser.username}` : "Seller"),
+        hirerName: hUser?.sellerName || (hUser?.username ? `@${hUser.username}` : "Seller"),
         hirerAvatarUrl: hUser?.profileImageUrl || hUser?.avatarUrl || null,
         review: review ?? null,
       }),
@@ -757,7 +774,7 @@ async function approveJob(
   const stripe = requireStripe();
   const result = await releaseJobPayout(stripe, row.job.id, { trigger: "hirer" });
   if (result.claimedNow) {
-    const hirer = await displayName(row.job.sellerId, "The hirer");
+    const hirer = await displayName(row.job.sellerId, "The hirer", true);
     notifyJob(
       row.freelancer.userId,
       row.job.id,
@@ -859,7 +876,7 @@ router.patch("/:id/request-revision", async (req, res) => {
       return;
     }
 
-    const hirer = await displayName(updated.sellerId, "The hirer");
+    const hirer = await displayName(updated.sellerId, "The hirer", true);
     notifyJob(
       row.freelancer.userId,
       updated.id,
@@ -939,7 +956,7 @@ router.patch("/:id/dispute", async (req, res) => {
       return;
     }
 
-    const hirer = await displayName(updated.sellerId, "The hirer");
+    const hirer = await displayName(updated.sellerId, "The hirer", true);
     notifyJob(
       row.freelancer.userId,
       updated.id,

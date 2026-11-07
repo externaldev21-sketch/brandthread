@@ -16,7 +16,7 @@ import { logger } from "../logger";
 import { ensureStripeCustomer } from "../stripe";
 import { escapeHtml, formatCents, renderBrandthreadEmail, sendBrandthreadEmail } from "../brandthreadEmail";
 import { activateCard, assertValidAmount, createPendingCard, GiftCardError, type GiftCardRow } from "./service";
-import { assertSellable, expiryFromMonths, getGiftCardSettings } from "./settings";
+import { assertSellable, expiryFromMonths, getGiftCardSettings, giftCardStoreInGoodStanding } from "./settings";
 import { giftCardSmsBody } from "./sms";
 import { generateGiftCardCode, giftCardLast4, hashGiftCardCode } from "./codes";
 import { sendSms, smsEnabled } from "../sms/twilio";
@@ -43,6 +43,9 @@ export async function createGiftCardPurchase(stripeClient: StripePurchase, input
   giftCardId: string; paymentIntentId: string; clientSecret: string | null; amountCents: number;
 }> {
   assertValidAmount(input.amountCents);
+  if (!(await giftCardStoreInGoodStanding(input.sellerId))) {
+    throw new GiftCardError(400, "GIFT_CARDS_DISABLED", "This store can't sell gift cards right now.");
+  }
   if (input.sellerId === input.buyerId) {
     throw new GiftCardError(400, "OWN_STORE", "Use Issue gift card in your store tools instead.");
   }
@@ -113,7 +116,7 @@ export async function deliverGiftCard(card: GiftCardRow, code: string, senderNam
       ${card.message ? `<p style="margin:0 0 18px;padding:14px 16px;background:#f5f5f5;border-radius:12px;">${escapeHtml(card.message)}</p>` : ""}
       <p style="margin:0 0 8px;color:#666666;">Your code</p>
       <p style="margin:0 0 18px;font-family:'Courier New',monospace;font-size:26px;font-weight:700;letter-spacing:3px;color:#111111;text-align:center;">${escapeHtml(code)}</p>
-      <p style="margin:0;color:#666666;">Add it in the Brandthread app under Menu, Gift cards, or enter it at checkout. It only works at ${escapeHtml(store)}.</p>
+      <p style="margin:0;color:#666666;">Add it in the Brandthread app under Settings and activity → Gift cards, or enter it at checkout. It only works at ${escapeHtml(store)}.</p>
     `,
     cta: { label: "Open Brandthread", url: "https://brandthread.app/gift-cards" },
   });

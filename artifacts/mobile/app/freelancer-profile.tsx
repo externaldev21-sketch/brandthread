@@ -373,7 +373,7 @@ export default function FreelancerProfileScreen() {
               onPress={() => router.push('/freelancer-jobs' as any)}
             >
               <Icon name="briefcase" size={16} color={theme.secondary} />
-              <Text style={styles.manageText}>My Gigs</Text>
+              <Text style={styles.manageText}>My gigs</Text>
               <Icon name="chevron-right" size={16} color={theme.subtle} />
             </TouchableOpacity>
 
