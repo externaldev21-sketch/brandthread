@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Fulfill Batch — the selected orders from the Orders list. "Fulfill orders"
  * runs the same "Fulfill item" sheet as the order detail, once per order in
@@ -181,7 +182,7 @@ export default function FulfillBatchScreen() {
             setNotice('no_ship_from');
             return;
           }
-          rows.push({ orderId: order.id, orderNumber: order.orderNumber, ok: false, message: err?.message ?? 'Could not get rates' });
+          rows.push({ orderId: order.id, orderNumber: order.orderNumber, ok: false, message: friendlyError(err, 'Could not get rates') });
         }
       }
       setQuotes(next);
@@ -212,7 +213,7 @@ export default function FulfillBatchScreen() {
         rows.push({ orderId: order.id, orderNumber: order.orderNumber, ok: true, message: `${label.carrier} ${label.service} purchased`, labelUrl: label.labelUrl });
         refreshOrder(order.id);
       } catch (err: any) {
-        rows.push({ orderId: order.id, orderNumber: order.orderNumber, ok: false, message: err?.message ?? 'Label purchase failed' });
+        rows.push({ orderId: order.id, orderNumber: order.orderNumber, ok: false, message: friendlyError(err, 'Label purchase failed') });
       }
     }
     setQuotes([]);
@@ -292,7 +293,7 @@ export default function FulfillBatchScreen() {
       try {
         await submitFulfillRequest(api.orders, order.id, request);
       } catch (err: any) {
-        throw new Error(sellerOrderConflictMessage(err?.code) ?? err?.message ?? 'Couldn’t fulfill this order.');
+        throw new Error(sellerOrderConflictMessage(err?.code) ?? friendlyError(err, 'Couldn’t fulfill this order.'));
       }
       refreshOrder(order.id);
     }

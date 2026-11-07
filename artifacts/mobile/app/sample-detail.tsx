@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Sample Detail Screen — Brandthread Manufacturer Hub
  * Params: id (string)
@@ -458,7 +459,7 @@ export default function SampleDetailScreen() {
     } catch (error: any) {
       setPaymentError(error?.message?.includes('not succeeded')
         ? 'Payment is still being confirmed. Refresh in a moment and try again.'
-        : error?.message ?? "Couldn't confirm payment. Try again.");
+        : friendlyError(error, "Couldn't confirm payment. Try again."));
       return false;
     } finally {
       setPaying(false);
@@ -571,7 +572,7 @@ export default function SampleDetailScreen() {
         await load();
         Alert.alert('Sample changed', 'This sample changed since it was loaded. The latest version was reloaded; review it and try again.');
       } else {
-        Alert.alert("Couldn't submit review", error instanceof Error ? error.message : 'Try again.');
+        Alert.alert("Couldn't submit review", friendlyError(error, 'Try again.'));
       }
     } finally {
       setReviewSubmitting(false);
@@ -606,7 +607,7 @@ export default function SampleDetailScreen() {
         await load();
         Alert.alert('Sample changed', 'This sample changed since it was loaded. The latest version was reloaded; review it and try again.');
       } else {
-        Alert.alert("Couldn't submit revision", error instanceof Error ? error.message : 'Try again.');
+        Alert.alert("Couldn't submit revision", friendlyError(error, 'Try again.'));
       }
     } finally {
       setRevSubmitting(false);
@@ -659,7 +660,7 @@ export default function SampleDetailScreen() {
         : current);
     } catch (err: any) {
       console.error('[SampleDetail] image upload error:', err);
-      Alert.alert('Upload failed', err?.message ?? 'Try again.');
+      Alert.alert('Upload failed', friendlyError(err, 'Try again.'));
     } finally {
       setImageUploading(false);
     }
@@ -674,7 +675,7 @@ export default function SampleDetailScreen() {
       })).id;
       router.push({ pathname: '/manufacturer-messages', params: { threadId } } as any);
     } catch (error) {
-      Alert.alert("Couldn't open messages", error instanceof Error ? error.message : 'Try again.');
+      Alert.alert("Couldn't open messages", friendlyError(error, 'Try again.'));
     }
   };
 

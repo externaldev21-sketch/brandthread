@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Gift cards in the buyer's wallet: what they own and can spend (each at its
  * own store), the ones they bought for someone else, and a field to add a
@@ -79,7 +80,7 @@ export default function BuyerGiftCardsScreen() {
       setCode('');
       await load();
     } catch (err) {
-      setAddError(err instanceof ApiError && err.status < 500 ? err.message.replace(/^API \d+: /, '') : 'We couldn’t check that code. Check your connection and try again.');
+      setAddError(friendlyError(err, 'We couldn’t check that code. Check your connection and try again.'));
     } finally {
       setAdding(false);
     }
@@ -95,7 +96,7 @@ export default function BuyerGiftCardsScreen() {
       const result = await api.giftCards.lookup(trimmed);
       setBalanceResult(giftCardBalanceCheckSummary(result.card, result.storeName));
     } catch (err) {
-      setAddError(err instanceof ApiError && err.status < 500 ? err.message.replace(/^API \d+: /, '') : 'We couldn’t check that balance. Check your connection and try again.');
+      setAddError(friendlyError(err, 'We couldn’t check that balance. Check your connection and try again.'));
     } finally {
       setChecking(false);
     }

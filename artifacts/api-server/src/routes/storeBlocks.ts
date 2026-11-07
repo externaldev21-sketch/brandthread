@@ -46,7 +46,7 @@ function sendError(res: any, req: any, err: unknown, what: string): void {
     return;
   }
   req.log?.error({ err }, what);
-  res.status(500).json({ error: "Internal server error" });
+  res.status(500).json({ error: "Something went wrong. Try again." });
 }
 
 async function serialize(b: StoreBlockRecord) {

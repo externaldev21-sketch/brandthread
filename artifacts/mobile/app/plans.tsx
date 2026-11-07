@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Seller plan selection — shown during onboarding and accessible from seller settings.
  *
@@ -357,7 +358,7 @@ export default function PlansScreen() {
       const { url } = await api.seller.subscription.portal();
       await Linking.openURL(url);
     } catch (e: any) {
-      Alert.alert('Could not open billing', e?.message ?? 'Please try again.');
+      Alert.alert('Could not open billing', friendlyError(e, 'Please try again.'));
     }
   }
 

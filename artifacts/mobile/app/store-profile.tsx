@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * My Store → Edit profile: the top of the store (Stan Store's profile card) —
  * photo, name, short bio and social icons. Same header as the rest of the app.
@@ -100,7 +101,7 @@ export default function StoreProfileScreen() {
       setEditing(null);
       await reload();
     } catch (e) {
-      flash(e instanceof Error && e.message ? e.message.slice(0, 120) : "Couldn't save. Try again.");
+      flash(friendlyError(e, "Couldn't save. Try again."));
     }
   }, [editing, flash, page, reload, value]);
 

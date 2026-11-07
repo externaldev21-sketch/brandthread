@@ -99,7 +99,7 @@ router.get("/overview", async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Affiliate overview failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -135,7 +135,7 @@ router.get("/brands/:ref", async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Affiliate brand lookup failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -191,7 +191,7 @@ router.post("/brands/:sellerId/apply", async (req, res) => {
     res.status(201).json({ id: result.id, status: result.status, code: result.code });
   } catch (err) {
     req.log.error({ err }, "Affiliate apply failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -221,7 +221,7 @@ async function respondToInvite(req: any, res: any, accept: boolean) {
     res.json({ id: outcome.id, status: outcome.status });
   } catch (err) {
     req.log.error({ err }, "Affiliate invite response failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 }
 router.post("/invites/:id/accept", (req, res) => respondToInvite(req, res, true));
@@ -260,7 +260,7 @@ router.post("/attach", async (req, res) => {
     res.json({ attributed: true, sellerId: affiliate.sellerId, expiresAt: expiresAt.toISOString() });
   } catch (err) {
     req.log.error({ err }, "Affiliate attach failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -269,7 +269,7 @@ router.get("/payouts", async (req, res) => {
     res.json({ payouts: await creatorPayoutRows(me(req)), payout: await payoutStatus(me(req)) });
   } catch (err) {
     req.log.error({ err }, "Affiliate payouts failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -278,7 +278,7 @@ router.get("/payout-account", async (req, res) => {
     res.json(await payoutStatus(me(req)));
   } catch (err) {
     req.log.error({ err }, "Affiliate payout account failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 

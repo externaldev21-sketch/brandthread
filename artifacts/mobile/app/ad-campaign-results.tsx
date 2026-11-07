@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Ad campaign results — what a paid Brandthread ad actually delivered, with
  * pause / resume / stop.
@@ -168,7 +169,7 @@ export default function AdCampaignResultsScreen() {
       }
       void load(true);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Couldn't update the campaign.";
+      const msg = friendlyError(err, "Couldn't update the campaign.");
       if (Platform.OS === 'web') { if (typeof window !== 'undefined') window.alert?.(msg); } else Alert.alert('Campaign', msg);
     } finally {
       busyRef.current = false;
@@ -418,7 +419,7 @@ export default function AdCampaignResultsScreen() {
         </Card>
 
         {/* Sales */}
-        <SectionTitle note={`Orders placed within ${results.attribution.windowDays} days of a click`}>Sales</SectionTitle>
+        <SectionTitle note={`Orders placed within ${results.attribution.windowDays} ${results.attribution.windowDays === 1 ? 'day' : 'days'} of a click`}>Sales</SectionTitle>
         <Card>
           <View style={s.row}>
             <Text style={s.rowLabel}>Orders</Text>

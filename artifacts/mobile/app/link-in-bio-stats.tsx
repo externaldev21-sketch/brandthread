@@ -27,7 +27,7 @@ export default function LinkInBioStatsScreen() {
         // The stack scene already ends above the floating seller tab bar.
         <ScrollView contentContainerStyle={{ padding: SP.md, paddingBottom: SP.lg }}>
           {/* One window for every number on the page, stated once above them. */}
-          <Text style={{ color: colors.mutedForeground, fontFamily: FONT.medium, fontSize: FS.sm, marginBottom: SP.sm }}>Last {d.days} days</Text>
+          <Text style={{ color: colors.mutedForeground, fontFamily: FONT.medium, fontSize: FS.sm, marginBottom: SP.sm }}>Last {d.days} {d.days === 1 ? 'day' : 'days'}</Text>
           <MetricTiles cols={3} items={[
             { key: 'v', label: 'Views', value: n(d.views) },
             { key: 'c', label: 'Clicks', value: n(d.clicks) },

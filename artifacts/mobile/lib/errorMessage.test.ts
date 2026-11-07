@@ -14,6 +14,11 @@ describe('errorMessageOr', () => {
     expect(errorMessageOr(new Error(''), 'fallback')).toBe('');
   });
 
+  it('removes API prefixes and hides unexpected server failures', () => {
+    expect(errorMessageOr(new Error('API 422: Choose a valid date.'), 'fallback')).toBe('Choose a valid date.');
+    expect(errorMessageOr(new Error('API 500: database broke'), 'fallback')).toBe('fallback');
+  });
+
   it('falls back when there is no message', () => {
     expect(errorMessageOr(undefined, 'fallback')).toBe('fallback');
     expect(errorMessageOr(null, 'fallback')).toBe('fallback');

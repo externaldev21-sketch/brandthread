@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * My Store — the seller's store at brandthread.app/@handle, what "Customize
  * your store" opens.
@@ -130,7 +131,7 @@ export default function MyStoreScreen() {
       const b = await addBlock(p.id);
       router.push(`/store-product?id=${encodeURIComponent(b.id)}` as never);
     } catch (e) {
-      flash(e instanceof Error && e.message ? e.message.slice(0, 120) : "Couldn't add it. Try again.");
+      flash(friendlyError(e, "Couldn't add it. Try again."));
     }
   }, [flash, router]);
 

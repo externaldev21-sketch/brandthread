@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Quote Compare Screen
  * Params: requestId (string)
@@ -148,7 +149,7 @@ export default function QuoteCompareScreen() {
             haptics.success();
             goBackOr(router);
           } catch (error) {
-            Alert.alert("Couldn't accept quote", error instanceof Error ? error.message : 'Refresh and try again.');
+            Alert.alert("Couldn't accept quote", friendlyError(error, 'Refresh and try again.'));
           }
         },
       },

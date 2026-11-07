@@ -119,9 +119,12 @@ export default function SellerGiveawayDetail() {
             {active.map((w: any) => (
               <View key={w.id}>
                 <ListRow avatar={{ uri: w.avatarUrl, name: w.name }} title={w.name} subtitle={w.shippedAt ? `Shipped ${formatDay(w.shippedAt)}` : (w.handle ? `@${w.handle}` : 'Not shipped')}
-                  right={<Button label={w.shippedAt ? 'Not shipped' : 'Mark shipped'}
+                  right={w.claimedAt ? <Button label={w.shippedAt ? 'Not shipped' : 'Mark shipped'}
                     accessibilityLabel={w.shippedAt ? `Mark ${w.name}'s prize as not shipped` : `Mark ${w.name}'s prize as shipped`} size="compact" variant="secondary" loading={busy === `ship${w.id}`}
-                    onPress={() => run(`ship${w.id}`, () => api.sellerGiveaways.markShipped(g.id, w.id, !w.shippedAt))} />} />
+                    onPress={() => run(`ship${w.id}`, () => api.sellerGiveaways.markShipped(g.id, w.id, !w.shippedAt))} /> : undefined} />
+                {!w.claimedAt ? <Text style={[styles.note, { color: c.mutedForeground }]}>
+                  {Date.now() >= Date.parse(w.claimDeadlineAt) ? 'Claim deadline passed' : `Waiting for address · claim by ${formatDay(w.claimDeadlineAt)}`}
+                </Text> : null}
                 {redrawFor === w.id ? (
                   <View style={{ gap: 8, paddingBottom: SP.sm }}>
                     <TextInput returnKeyType="done" value={reason} onChangeText={setReason} placeholder="Reason for redrawing" placeholderTextColor={c.mutedForeground}
@@ -131,7 +134,7 @@ export default function SellerGiveawayDetail() {
                     <Button label="Cancel" variant="tertiary" size="compact" onPress={() => { setRedrawFor(null); setReason(''); }} />
                   </View>
                 ) : <Button label="Redraw" variant="tertiary" size="compact" disabled={!w.canRedraw} onPress={() => setRedrawFor(w.id)} />}
-                {w.claimedAt && w.shippingAddress ? <Text style={[styles.input, { color: c.foreground }]}>
+                {w.claimedAt && w.shippingAddress ? <Text selectable style={[styles.input, { color: c.foreground }]}>
                   {Object.values(w.shippingAddress).filter(Boolean).join(', ')}
                 </Text> : null}
               </View>

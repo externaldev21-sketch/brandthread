@@ -1,3 +1,4 @@
+import { friendlyError } from './friendlyError';
 /**
  * Brandthread — Generic Upload Progress / Retry State Machine
  *
@@ -129,7 +130,7 @@ export async function runUploadWithRetry<TResult>({
       onEvent({ type: 'success', id, result });
       return result;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Upload failed';
+      const message = friendlyError(err, 'Upload failed');
       onEvent({ type: 'failure', id, error: message });
       if (attempt >= maxAttempts) return null;
       await new Promise(resolve => setTimeout(resolve, backoffDelayMs(attempt)));

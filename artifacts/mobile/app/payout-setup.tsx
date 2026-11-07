@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Icon } from '@/components/ui/Icon';
@@ -97,7 +98,7 @@ export default function PayoutSetupScreen() {
       await WebBrowser.openBrowserAsync(link.url);
       await refresh();
     } catch (error: any) {
-      Alert.alert("Couldn't open Stripe", typeof error?.message === 'string' && error.message ? error.message : 'Try again.');
+      Alert.alert("Couldn't open Stripe", friendlyError(error, 'Try again.'));
     } finally {
       busy.current = false;
       setOpening(false);

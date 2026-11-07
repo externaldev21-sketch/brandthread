@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Brandthread AI Brain — Brand Memory Settings Screen
  */
@@ -67,9 +68,7 @@ export default function AiBrandMemoryScreen() {
       Alert.alert('Brand memory rebuilt', 'Your brand profile has been derived from your products, posts, and store data.');
     } catch (e) {
       const fallback = 'There was a problem rebuilding brand memory. Try again.';
-      const message = e instanceof ApiError
-        ? apiErrorMessage(e, fallback)
-        : e instanceof Error && e.message ? e.message : fallback;
+      const message = friendlyError(e, fallback);
       Alert.alert('Could not rebuild', message);
     } finally {
       setRebuilding(false);

@@ -47,7 +47,7 @@ sellerProductFeedRouter.get("/", async (req, res) => {
     res.json({ feed: serializeFeed(row), ...counts });
   } catch (err) {
     req.log.error({ err }, "product feed overview failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -58,7 +58,7 @@ sellerProductFeedRouter.post("/", async (req, res) => {
     res.status(created ? 201 : 200).json({ feed: serializeFeed(row), ...(await feedCounts(sellerId)) });
   } catch (err) {
     req.log.error({ err }, "product feed create failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -69,7 +69,7 @@ sellerProductFeedRouter.post("/regenerate", async (req, res) => {
     res.json({ feed: serializeFeed(row), ...(await feedCounts(sellerId)) });
   } catch (err) {
     req.log.error({ err }, "product feed regenerate failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -99,7 +99,7 @@ async function serveFeed(req: Request, res: Response, platform: FeedPlatform) {
     res.send(csv);
   } catch (err) {
     req.log?.error({ err }, "product feed render failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 }
 

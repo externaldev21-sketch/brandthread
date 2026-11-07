@@ -4,7 +4,7 @@
  * animation, no sound; the one confirmation haptic already fired when the
  * entry was made, so none here.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import type { ProductDrawEntry } from '@/lib/api';
 import { useColors } from '@/hooks/useColors';
 import { formatCents } from '@/lib/money';
 import { FONT, FS, ICON, RADIUS, SP } from '@/lib/theme';
+import { goBackOr } from '@/lib/navigation/goBackOr';
 
 export default function DrawResultScreen() {
   const { productId } = useLocalSearchParams<{ productId: string }>();
@@ -25,57 +26,68 @@ export default function DrawResultScreen() {
   const [name, setName] = useState('');
   const [image, setImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    if (!productId) return;
-    Promise.all([
-      api.productDraws.entry(productId).catch(() => ({ entry: null })),
-      api.publicProducts.get(productId).catch(() => null),
-    ]).then(([mine, row]) => {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      if (!productId) throw new Error('Missing product');
+      const [mine, row] = await Promise.all([
+        api.productDraws.entry(productId),
+        api.publicProducts.get(productId).catch(() => null),
+      ]);
+      if (!mine.entry || !['pending', 'entered', 'won', 'lost', 'charge_failed', 'released', 'cancelled'].includes(mine.entry.status)) {
+        throw new Error('Draw entry unavailable');
+      }
       setEntry(mine.entry);
       setName(row?.name ?? '');
       setImage((row?.images ?? [])[0] ?? null);
+    } catch {
+      setFailed(true);
+    } finally {
       setLoading(false);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [productId]);
+    }
+  }, [api, productId]);
+  useEffect(() => { void load(); }, [load]);
 
   if (loading) {
     return <View style={[st.screen, st.center, { backgroundColor: colors.background }]}><ActivityIndicator color={colors.foreground} /></View>;
   }
 
   const won = entry?.status === 'won';
-  const decided = won || entry?.status === 'lost' || entry?.status === 'charge_failed';
+  const chargeFailed = entry?.status === 'charge_failed';
+  const decided = Boolean(entry && entry.status !== 'pending' && entry.status !== 'entered');
 
   return (
     <View style={[st.screen, { backgroundColor: colors.background }]}>
       <View style={[st.hero, { backgroundColor: colors.card }]}>
         {image ? <Image source={{ uri: image }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-        <Pressable onPress={() => router.back()} style={[st.close, { top: insets.top + SP.sm }]} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
+        <Pressable onPress={() => goBackOr(router, '/(buyer)/orders')} style={[st.close, { top: insets.top + SP.sm }]} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
           <Feather name="x" size={ICON.md} color="#FFFFFF" />
         </Pressable>
       </View>
       <View style={st.body}>
         <Text style={[st.result, { color: colors.foreground }]} testID="draw-result-title">
-          {!decided ? 'Results aren’t in yet' : won ? 'You got it' : 'Not this time'}
+          {failed ? "Couldn't load your result" : !decided ? 'Results aren’t in yet' : won ? 'You got it' : chargeFailed ? "Your card couldn't be charged" : entry?.status === 'lost' ? 'Not this time' : 'Your entry was released'}
         </Text>
         <Text style={[st.name, { color: colors.mutedForeground }]} numberOfLines={2}>
           {name}{entry?.variantLabel ? ` · ${entry.variantLabel}` : ''}
         </Text>
-        {decided ? (
+        {!failed && decided ? (
           <Text style={[st.line, { color: colors.mutedForeground }]}>
-            {won ? `${formatCents(entry!.amountCents)} charged. Your order is confirmed.` : 'Your card wasn’t charged.'}
+            {won ? `${formatCents(entry!.amountCents)} charged. Your order is confirmed.` : chargeFailed ? "You were picked, but the payment didn't go through, so this one went to the next entry. You weren't charged." : 'Your card wasn’t charged.'}
           </Text>
         ) : null}
       </View>
       <View style={[st.footer, { paddingBottom: insets.bottom + SP.sm }]}>
         <Pressable
-          onPress={() => (won ? router.navigate('/(buyer)/orders' as never) : router.back())}
+          onPress={() => failed ? void load() : won ? router.navigate('/(buyer)/orders' as never) : goBackOr(router, '/(buyer)/orders')}
           style={[st.cta, { backgroundColor: colors.foreground }]}
           accessibilityRole="button"
           testID="draw-result-cta"
         >
-          <Text style={[st.ctaText, { color: colors.background }]}>{won ? 'View order' : 'Done'}</Text>
+          <Text style={[st.ctaText, { color: colors.background }]}>{failed ? 'Retry' : won ? 'View order' : 'Done'}</Text>
         </Pressable>
       </View>
     </View>

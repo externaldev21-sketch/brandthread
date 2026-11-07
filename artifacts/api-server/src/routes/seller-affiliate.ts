@@ -61,7 +61,7 @@ router.get("/", async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Seller affiliate overview failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -127,7 +127,7 @@ router.put("/program", async (req, res) => {
     res.json({ program: programJson(saved) });
   } catch (err) {
     req.log.error({ err }, "Seller affiliate program save failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -194,7 +194,7 @@ router.post("/creators/invite", async (req, res) => {
     res.status(201).json({ id: row.row.id, status: row.row.status });
   } catch (err) {
     req.log.error({ err }, "Seller affiliate invite failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -228,7 +228,7 @@ async function mutateCreator(
     res.json({ id: out.updated.id, status: out.updated.status, commissionBpsOverride: out.updated.commissionBpsOverride });
   } catch (err) {
     req.log.error({ err }, "Seller affiliate update failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 }
 
@@ -275,7 +275,7 @@ router.get("/payouts", async (req, res) => {
     res.json({ payouts: await sellerPayoutRows(store(req)), payoutsAvailable: payoutsConfigured() });
   } catch (err) {
     req.log.error({ err }, "Seller affiliate payouts failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 

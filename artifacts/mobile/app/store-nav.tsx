@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import React, { useState, useCallback } from 'react';
 import { useColors } from '@/hooks/useColors';
 
@@ -173,7 +174,7 @@ export default function StoreNavScreen() {
       setModalVisible(false);
     } catch (e) {
       // Keep the sheet open so the edit isn't lost; nothing was saved.
-      Alert.alert("Couldn't save menu item", e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert("Couldn't save menu item", friendlyError(e, 'Please try again.'));
     } finally {
       setSavingItem(false);
     }
@@ -188,7 +189,7 @@ export default function StoreNavScreen() {
       await updateMenu(activeMenu.id, updatedItems);
       await loadMenus();
     } catch (e) {
-      Alert.alert("Couldn't update menu", e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert("Couldn't update menu", friendlyError(e, 'Please try again.'));
     }
   }
 
@@ -206,7 +207,7 @@ export default function StoreNavScreen() {
               await updateMenu(activeMenu.id, updatedItems);
               await loadMenus();
             } catch (e) {
-              Alert.alert("Couldn't remove item", e instanceof Error ? e.message : 'Please try again.');
+              Alert.alert("Couldn't remove item", friendlyError(e, 'Please try again.'));
             }
           },
         },
@@ -237,7 +238,7 @@ export default function StoreNavScreen() {
       await updateMenu(activeMenu.id, updatedItems);
       await loadMenus();
     } catch (e) {
-      Alert.alert("Couldn't reorder menu", e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert("Couldn't reorder menu", friendlyError(e, 'Please try again.'));
     }
   }
 

@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Co-host side: pick which of your own products are in the host's live bag
  * (viewers buy them from your store). Same checklist pattern as the host's
@@ -77,7 +78,7 @@ export function CohostProductsSheet({ streamId, myId, visible, onClose }: {
       await setCohostLiveProducts(streamId, [...selected]);
       onClose();
     } catch (e: any) {
-      setError(e?.message ? String(e.message) : 'Could not update your products. Try again.');
+      setError(friendlyError(e, 'Could not update your products. Try again.'));
     } finally {
       setSaving(false);
     }

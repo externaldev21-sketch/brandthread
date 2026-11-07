@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Send-in-chat (Apple-Cash-style) Thread Cash. Deliberately self-contained:
  * the 'Messaging + search' session owns app/chat/[id].tsx and its message
@@ -293,7 +294,7 @@ export function ThreadCashAttachButton({
       setSentResult(result);
       setStep('sent');
     } catch (error: any) {
-      Alert.alert('Could not send Thread Cash', error?.message ?? 'Please try again.');
+      Alert.alert('Could not send Thread Cash', friendlyError(error, 'Please try again.'));
     } finally {
       setSending(false);
     }
@@ -582,7 +583,7 @@ export function ThreadCashMessageCard({
     try {
       await Promise.resolve(action());
     } catch (error: any) {
-      Alert.alert('Something went wrong', error?.message ?? 'Please try again.');
+      Alert.alert('Something went wrong', friendlyError(error, 'Please try again.'));
     } finally {
       setBusy(false);
     }

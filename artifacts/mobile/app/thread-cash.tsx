@@ -34,25 +34,10 @@ import { goBackOr } from '@/lib/navigation/goBackOr';
 import { formatMoney, fmtRelativeDay } from '@/lib/format';
 import { WeeklyQuestsSection } from '@/components/thread-cash/WeeklyQuestsSection';
 import { useFeatureFlag } from '@/contexts/FeatureFlagContext';
+import { ledgerLabel, ledgerIcon, DAILY_REWARDS_PAUSED } from '@/lib/threadCashLedger';
 
 function historyLabel(entry: ThreadCashEntry): string {
-  switch (entry.source) {
-    case 'daily_checkin': return 'Daily check-in';
-    case 'streak_bonus': return 'Streak bonus';
-    case 'referral': return 'Referral';
-    case 'weekly_quests': return 'Weekly quests';
-    case 'first_week': return 'First week checklist';
-    case 'redemption': return 'Used at checkout';
-    case 'checkout_spend': return 'Spent on an order';
-    case 'refund_credit': return 'Returned from a refund';
-    case 'expiry': return 'Expired';
-    case 'send_sent': return 'Sent to a friend';
-    case 'send_received': return 'Received from a friend';
-    case 'send_cancelled': return 'Cancelled send, returned';
-    case 'send_expired': return 'Unclaimed send, returned';
-    case 'redemption_cancelled': return 'Returned from checkout';
-    default: return 'Adjustment';
-  }
+  return ledgerLabel(entry.source);
 }
 
 /** Icon + tint per entry source, so the history list reads at a glance
@@ -61,23 +46,7 @@ function historyGlyph(
   entry: ThreadCashEntry,
   theme: AppThemePreset,
 ): { icon: IconName; color: string } {
-  switch (entry.source) {
-    case 'daily_checkin': return { icon: 'check-circle', color: theme.success };
-    case 'streak_bonus': return { icon: 'zap', color: theme.accent };
-    case 'referral': return { icon: 'users', color: theme.success };
-    case 'weekly_quests': return { icon: 'check-circle', color: theme.success };
-    case 'first_week': return { icon: 'check-circle', color: theme.success };
-    case 'redemption':
-    case 'checkout_spend': return { icon: 'shopping-bag', color: theme.muted };
-    case 'refund_credit':
-    case 'redemption_cancelled': return { icon: 'rotate-ccw', color: theme.success };
-    case 'expiry': return { icon: 'clock', color: theme.subtle };
-    case 'send_sent': return { icon: 'arrow-up-right', color: theme.muted };
-    case 'send_received': return { icon: 'arrow-down-left', color: theme.success };
-    case 'send_cancelled':
-    case 'send_expired': return { icon: 'corner-up-left', color: theme.subtle };
-    default: return { icon: 'dollar-sign', color: theme.muted };
-  }
+  return { icon: ledgerIcon(entry.source), color: theme.muted };
 }
 
 // ─── Dev preview fallback ───────────────────────────────────────────────────
@@ -205,6 +174,7 @@ export default function ThreadCashScreen() {
   useEffect(() => subscribeThreadCashChanged(() => { void load(); }), [load]);
 
   const streakBonusDays = status?.config.streakBonusDays ?? 7;
+  const earnPaused = Boolean(status?.earnPausedReason);
   const currentStreak = status?.streak.currentStreak ?? 0;
   const dayInCycle = status?.streak.dayInCycle ?? 1;
   const streakProgress = Math.min(1, dayInCycle / streakBonusDays);
@@ -249,7 +219,7 @@ export default function ThreadCashScreen() {
               <Text style={styles.balanceHint}>
                 {spendAtCheckout
                   ? "Thread Cash isn't money — it can't be cashed out or transferred for cash. Use it toward purchases in the app."
-                  : `Thread Cash isn't money — it can't be cashed out or transferred for cash. Spending it at checkout is coming soon.${status?.config.expiryDays ? ` Rewards expire ${status.config.expiryDays} days after you earn them.` : ''}`}
+                  : `Thread Cash isn't money — it can't be cashed out or transferred for cash. Spending it at checkout is coming soon.${status?.config.expiryDays ? ` Rewards expire ${status.config.expiryDays} ${status.config.expiryDays === 1 ? 'day' : 'days'} after you earn them.` : ''}`}
               </Text>
             </BrandthreadCard>
 
@@ -270,7 +240,7 @@ export default function ThreadCashScreen() {
                 <ThreadCashBillIcon size={18} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.streakTitle, { color: theme.text }]}>
-                  {currentStreak > 0 ? `${currentStreak}-day streak` : 'Start your streak'}
+                  {earnPaused ? 'Daily rewards paused' : currentStreak > 0 ? `${currentStreak}-day streak` : 'Start your streak'}
                 </Text>
                 <Text style={[styles.streakCaption, { color: theme.muted }]}>
                   Day {Math.min(dayInCycle, streakBonusDays)} of {streakBonusDays}
@@ -313,14 +283,14 @@ export default function ThreadCashScreen() {
               })}
             </View>
             <Text style={[styles.streakSub, TABULAR_NUMS, { color: theme.muted }]}>
-              Longest streak: {status?.streak.longestStreak ?? 0} days{'\n'}
-              Earn {formatMoney(status?.config.dailyAmountCents ?? 10)} a day, {formatMoney(status?.config.streakBonusCents ?? 100)} bonus every {streakBonusDays} days
+              Longest streak: {status?.streak.longestStreak ?? 0} {(status?.streak.longestStreak ?? 0) === 1 ? 'day' : 'days'}{'\n'}
+              {earnPaused ? DAILY_REWARDS_PAUSED : `Earn ${formatMoney(status?.config.dailyAmountCents ?? 10)} a day, ${formatMoney(status?.config.streakBonusCents ?? 100)} bonus every ${streakBonusDays} ${streakBonusDays === 1 ? 'day' : 'days'}`}
             </Text>
           </BrandthreadCard>
             )}
 
           {/* Weekly quests: buyers only; the protected API is skipped in the dev preview */}
-          {isSellerDevPreview() ? null : (
+          {isSellerDevPreview() || earnPaused ? null : (
             <WeeklyQuestsSection
               previewMode={isBuyerDevPreview() ? (isPreviewDemoMode() ? 'demo' : 'fresh') : null}
               onClaimed={() => void load()}
@@ -336,7 +306,7 @@ export default function ThreadCashScreen() {
               compact
               icon="dollar-sign"
               title="No Thread Cash activity yet"
-              description="Check in daily to start earning."
+              description={earnPaused ? DAILY_REWARDS_PAUSED : 'Check in daily to start earning.'}
             />
           ) : (
             <View style={styles.historyList}>
@@ -388,11 +358,11 @@ export default function ThreadCashScreen() {
             <Text style={[styles.sectionTitle, { color: theme.text }]}>How it works</Text>
             <BrandthreadCard style={styles.rulesCard}>
               {[
-                'Check in daily to earn Thread Cash and build your streak',
-                'Miss a calendar day and your streak resets to day 1 — no grace period',
+                earnPaused ? DAILY_REWARDS_PAUSED : 'Check in daily to earn Thread Cash and build your streak',
+                ...(earnPaused ? [] : ['Miss a calendar day and your streak resets to day 1 — no grace period']),
                 "Thread Cash rewards and Thread Cash from friends aren't money: they can't be withdrawn, cashed out, or sent as cash",
                 status?.config.expiryDays
-                  ? `Thread Cash expires ${status.config.expiryDays} days after it's earned`
+                  ? `Thread Cash expires ${status.config.expiryDays} ${status.config.expiryDays === 1 ? 'day' : 'days'} after it's earned`
                   : "Thread Cash doesn’t expire",
               ].map((line, index, arr) => (
                 <View

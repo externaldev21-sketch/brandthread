@@ -163,7 +163,7 @@ export default function BuyerAddressesScreen() {
       setAddresses(Array.isArray(data) ? data : []);
       setLoadError('');
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Could not load your saved addresses.');
+      setLoadError(friendlyError(error, 'Could not load your saved addresses.'));
     } finally {
       setLoading(false);
     }

@@ -109,7 +109,7 @@ router.get("/", requirePermission("marketing"), async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Failed to load seller push broadcasts");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -134,7 +134,7 @@ router.post("/preview", requirePermission("marketing"), rateLimit("mutation"), v
     });
   } catch (err) {
     req.log.error({ err }, "Failed to preview seller push broadcast");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -169,7 +169,7 @@ router.post("/", requirePermission("marketing"), rateLimit("mutation"), validate
     });
   } catch (err) {
     req.log.error({ err }, "Failed to send seller push broadcast");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -189,7 +189,7 @@ router.get("/:id", requirePermission("marketing"), async (req, res) => {
     res.json({ ...adapt(row), opened });
   } catch (err) {
     req.log.error({ err }, "Failed to load seller push broadcast");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 

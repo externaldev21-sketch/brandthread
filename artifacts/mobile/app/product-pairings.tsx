@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * "Complete the fit" manager — the seller picks up to 6 of their own active
  * products to show under a product page, and orders them.
@@ -144,7 +145,7 @@ export default function ProductPairingsScreen() {
       setDirty(false);
       goBackOr(router);
     } catch (err: any) {
-      Alert.alert('Could not save', typeof err?.message === 'string' && err.message ? err.message : 'Try again.');
+      Alert.alert('Could not save', friendlyError(err, 'Try again.'));
     } finally {
       setSaving(false);
     }

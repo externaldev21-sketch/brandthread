@@ -23,23 +23,14 @@ import { TABULAR_NUMS } from '@/constants/typography';
 import { useSellerThreadCashBalance, useSellerThreadCashHistory } from '@/hooks/useSellerThreadCash';
 import { ThreadCashBillIcon } from '@/components/thread-cash/ThreadCashBill';
 import type { ThreadCashEntry } from '@/lib/threadCashTypes';
+import { ledgerLabel, ledgerIcon } from '@/lib/threadCashLedger';
 
 function historyLabel(entry: ThreadCashEntry): string {
-  switch (entry.source) {
-    case 'live_gift': return 'Live gift';
-    case 'send_received': return 'Message payment';
-    case 'cash_out': return 'Cashed out';
-    default: return 'Adjustment';
-  }
+  return ledgerLabel(entry.source);
 }
 
 function historyGlyph(entry: ThreadCashEntry, theme: AppThemePreset): { icon: IconName; color: string } {
-  switch (entry.source) {
-    case 'live_gift': return { icon: 'gift', color: theme.success };
-    case 'send_received': return { icon: 'message-circle', color: theme.success };
-    case 'cash_out': return { icon: 'arrow-down-circle', color: theme.text };
-    default: return { icon: 'dollar-sign', color: theme.muted };
-  }
+  return { icon: ledgerIcon(entry.source), color: theme.muted };
 }
 
 export default function ThreadCashHistoryScreen() {

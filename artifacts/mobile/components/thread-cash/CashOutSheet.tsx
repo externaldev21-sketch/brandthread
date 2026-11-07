@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { hapticSuccess, hapticLight, haptics } from '@/lib/haptics';
 
 /**
@@ -99,7 +100,7 @@ export function CashOutSheet({
       
       onCashedOut(result);
     } catch (err: any) {
-      setError(err?.message ?? 'Could not cash out right now. Try again.');
+      setError(friendlyError(err, 'Could not cash out right now. Try again.'));
       setConfirming(false);
     }
   }

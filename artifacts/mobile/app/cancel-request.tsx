@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Seller asks the manufacturer to cancel a paid sample/bulk order before
  * production starts. Pushed from the order tracker (production-detail).
@@ -44,7 +45,7 @@ export default function CancelRequestScreen() {
       await requestOrderCancellation(id, reason);
       goBackOr(router, { pathname: '/production-detail', params: { id } } as never);
     } catch (e: any) {
-      setError(e?.message ?? 'The request couldn\'t be sent. Try again.');
+      setError(friendlyError(e, 'The request couldn\'t be sent. Try again.'));
     } finally {
       setSending(false);
     }

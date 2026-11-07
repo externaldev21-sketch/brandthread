@@ -97,7 +97,7 @@ function sendError(res: any, req: any, err: unknown, fallback: string) {
     return;
   }
   req.log.error({ err }, fallback);
-  res.status(500).json({ error: "Internal server error" });
+  res.status(500).json({ error: "Something went wrong. Try again." });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -362,9 +362,17 @@ sellerGiveawaysRouter.post("/:id/winners/:winnerId/shipped", rateLimit("mutation
     const shipped = req.body?.shipped !== false;
     const [row] = await db.update(giveawayWinners)
       .set({ shippedAt: shipped ? new Date() : null })
-      .where(and(eq(giveawayWinners.id, winnerId), eq(giveawayWinners.giveawayId, g.id), eq(giveawayWinners.status, "active")))
+      .where(and(eq(giveawayWinners.id, winnerId), eq(giveawayWinners.giveawayId, g.id), eq(giveawayWinners.status, "active"),
+        ...(shipped ? [sql`${giveawayWinners.claimedAt} IS NOT NULL`] : [])))
       .returning();
-    if (!row) { res.status(404).json({ error: "Winner not found" }); return; }
+    if (!row) {
+      const [winner] = await db.select({ claimedAt: giveawayWinners.claimedAt }).from(giveawayWinners)
+        .where(and(eq(giveawayWinners.id, winnerId), eq(giveawayWinners.giveawayId, g.id), eq(giveawayWinners.status, "active"))).limit(1);
+      if (shipped && winner && !winner.claimedAt) {
+        res.status(400).json({ error: "The winner hasn't added a shipping address yet." }); return;
+      }
+      res.status(404).json({ error: "Winner not found" }); return;
+    }
     res.json({ id: row.id, shippedAt: row.shippedAt?.toISOString() ?? null });
   } catch (err) { sendError(res, req, err, "Failed to update shipment"); }
 });

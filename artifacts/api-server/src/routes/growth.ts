@@ -110,7 +110,7 @@ router.get("/destinations", async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "growth destinations failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -124,7 +124,7 @@ router.get("/links", async (req, res) => {
     res.json(rows.map((r) => serializeLink(r, stats)));
   } catch (err) {
     req.log.error({ err }, "list tracked links failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -165,7 +165,7 @@ router.post("/links", requirePermission("marketing"), async (req, res) => {
     res.status(503).json({ error: "Could not allocate a link code, try again" });
   } catch (err) {
     req.log.error({ err }, "create tracked link failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -215,7 +215,7 @@ router.get("/links/:id", async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "tracked link detail failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -231,7 +231,7 @@ router.patch("/links/:id", requirePermission("marketing"), async (req, res) => {
     res.json(serializeLink(row, await linkStats(sellerOf(req), [row.id])));
   } catch (err) {
     req.log.error({ err }, "update tracked link failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -244,7 +244,7 @@ router.delete("/links/:id", requirePermission("marketing"), async (req, res) => 
     res.status(204).end();
   } catch (err) {
     req.log.error({ err }, "archive tracked link failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -294,7 +294,7 @@ router.post("/qr-sticker-link", requirePermission("marketing"), async (req, res)
     });
   } catch (err) {
     req.log.error({ err }, "qr sticker link failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -383,7 +383,7 @@ async function serializeBio(sellerId: string) {
 
 router.get("/bio", async (req, res) => {
   try { res.json(await serializeBio(sellerOf(req))); }
-  catch (err) { req.log.error({ err }, "get bio failed"); res.status(500).json({ error: "Internal server error" }); }
+  catch (err) { req.log.error({ err }, "get bio failed"); res.status(500).json({ error: "Something went wrong. Try again." }); }
 });
 
 router.put("/bio", requirePermission("marketing"), async (req, res) => {
@@ -454,7 +454,7 @@ router.put("/bio", requirePermission("marketing"), async (req, res) => {
     res.json(await serializeBio(sellerId));
   } catch (err) {
     req.log.error({ err }, "save bio failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -471,7 +471,7 @@ router.post("/bio/links", requirePermission("marketing"), async (req, res) => {
     res.status(201).json({ id: row.id, title: row.title, url: row.url, enabled: row.enabled, position: row.position, clicks30: 0 });
   } catch (err) {
     req.log.error({ err }, "create bio link failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -490,7 +490,7 @@ router.put("/bio/links/order", requirePermission("marketing"), async (req, res) 
     res.json((await serializeBio(sellerId)).links);
   } catch (err) {
     req.log.error({ err }, "reorder bio links failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -517,7 +517,7 @@ router.patch("/bio/links/:id", requirePermission("marketing"), async (req, res) 
     res.json({ id: row.id, title: row.title, url: row.url, enabled: row.enabled, position: row.position });
   } catch (err) {
     req.log.error({ err }, "update bio link failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -531,7 +531,7 @@ router.delete("/bio/links/:id", requirePermission("marketing"), async (req, res)
     res.status(204).end();
   } catch (err) {
     req.log.error({ err }, "delete bio link failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -559,7 +559,7 @@ router.get("/bio/stats", async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "bio stats failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -571,7 +571,7 @@ router.get("/pixels", async (req, res) => {
     res.json({ metaPixelId: row?.metaPixelId ?? null, tiktokPixelId: row?.tiktokPixelId ?? null });
   } catch (err) {
     req.log.error({ err }, "get pixels failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -597,7 +597,7 @@ router.put("/pixels", requirePermission("marketing"), async (req, res) => {
     res.json({ metaPixelId: meta, tiktokPixelId: tiktok });
   } catch (err) {
     req.log.error({ err }, "save pixels failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 

@@ -102,7 +102,7 @@ router.get("/", async (req, res) => {
     res.json(await withProducts(finishListPage(res, page, fetched)));
   } catch (err) {
     req.log.error({ err }, "Failed to list sales");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -120,7 +120,7 @@ router.get("/collections", async (req, res) => {
     res.json([...names].sort((a, b) => a.localeCompare(b)));
   } catch (err) {
     req.log.error({ err }, "Failed to list sale collections");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -151,7 +151,7 @@ router.post("/", requirePermission("marketing"), validateInput({ body: saleBody 
     res.status(201).json((await withProducts([created]))[0]);
   } catch (err) {
     req.log.error({ err }, "Failed to create sale");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -202,7 +202,7 @@ router.patch("/:id", requirePermission("marketing"), validateInput({ params: sal
     res.json((await withProducts([updated]))[0]);
   } catch (err) {
     req.log.error({ err }, "Failed to update sale");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -218,7 +218,7 @@ router.delete("/:id", requirePermission("marketing"), validateInput({ params: sa
     res.json({ success: true });
   } catch (err) {
     req.log.error({ err }, "Failed to delete sale");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 

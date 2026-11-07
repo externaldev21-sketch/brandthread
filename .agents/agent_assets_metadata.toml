@@ -915,3 +915,17 @@ mtime_ms = 1793960403060
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/913f3cb4-93b2-4390-bed8-f5ec1ef355b2/8fcacc04-2edf-49da-8445-e06ea30ef14e"
 storage_version_token = "1793960404018355"
 content_type = "text/html"
+
+[[outputs]]
+id = "BdVhowus9Cyeo4xOVC8Cw"
+uri = "file://generated-artifacts/batch-j-results.txt"
+type = "text"
+title = "Batch J results and changed files"
+description = "All 10 fixes, complete file list per item, verification counts and preview limitations."
+logical_id = "ab43ed92-29a5-4c5f-b57e-3991494f6abf"
+content_hash = "sha256:b4786236dc0880ee7deeab43b694a7be072d93175af737dad61736078ccbfbe4"
+size = 7612
+mtime_ms = 1794084422722
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/ab43ed92-29a5-4c5f-b57e-3991494f6abf/92276f9a-44ee-48eb-a60c-4db2102225bc"
+storage_version_token = "1794084427828423"
+content_type = "text/plain"

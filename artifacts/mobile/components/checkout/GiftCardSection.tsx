@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * GIFT CARD: an additive checkout section under Promo code. A store gift card
  * only pays for ITS store's items, so each card is tied to that seller's group.
@@ -63,7 +64,7 @@ export function GiftCardSection({
       else if (card.status !== 'active') setError('That gift card has no balance to use.');
       else onApply(group.sellerId, { cardId: card.id, last4: card.last4 });
     } catch (err) {
-      setError(err instanceof ApiError && err.status < 500 ? err.message : 'We couldn’t check that code. Check your connection and try again.');
+      setError(friendlyError(err, 'We couldn’t check that code. Check your connection and try again.'));
     } finally {
       setAdding(false);
     }

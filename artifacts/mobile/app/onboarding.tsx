@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * First-run onboarding (launch rebuild). Every screen copies a reference app
  * on Mobbin 1:1, reskinned to the active theme and the system font — see
@@ -93,11 +94,7 @@ function isUsernameTakenError(error: unknown): boolean {
 
 function apiErrorMessage(error: unknown, fallback: string): string {
   if (isClerkKeyInvalid(error)) return 'Your account couldn’t be verified because of a server setup problem. Please try again later.';
-  if (error instanceof ApiError) {
-    if (error.status === 0 || error.status >= 500) return `${fallback} Check your connection and try again.`;
-    return error.message || fallback;
-  }
-  return error instanceof Error && error.message ? error.message : fallback;
+  return friendlyError(error, fallback);
 }
 
 export default function OnboardingScreen() {
@@ -777,7 +774,7 @@ function OnboardingFlow({ sourceUserId }: {
       setBusy(null);
       console.error('[onboarding] seller save failed', { status: e instanceof ApiError ? e.status : undefined, message: e instanceof Error ? e.message : String(e) });
       if (isUsernameTakenError(e)) { go('USERNAME'); setError('That username was just taken. Choose another.'); return; }
-      if (e instanceof ApiError && e.code === 'AGE_RESTRICTED') { go('ROLE'); setError(e.message); return; }
+      if (e instanceof ApiError && e.code === 'AGE_RESTRICTED') { go('ROLE'); setError(friendlyError(e, 'You must meet the age requirement to continue.')); return; }
       setError(apiErrorMessage(e, 'We couldn’t open your store.'));
     }
   }

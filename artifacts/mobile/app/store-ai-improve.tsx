@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { haptic } from '@/lib/haptics';
 import React, { useState, useCallback, useRef } from 'react';
 import { useColors } from '@/hooks/useColors';
@@ -84,7 +85,7 @@ export default function StoreAiImproveScreen() {
       setUnavailable(null);
     } catch (e) {
       if (e instanceof AISuggestionsUnavailableError) setUnavailable(e.message);
-      else setLoadError(e instanceof Error ? e.message : "Couldn't get suggestions right now.");
+      else setLoadError(friendlyError(e, "Couldn't get suggestions right now."));
     } finally {
       await load().catch(() => {});
       setLoading(false);
@@ -112,7 +113,7 @@ export default function StoreAiImproveScreen() {
       haptic('save');
       await load();
     } catch (e) {
-      Alert.alert("Couldn't apply", e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert("Couldn't apply", friendlyError(e, 'Please try again.'));
     }
   };
 

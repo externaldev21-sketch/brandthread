@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * "Fulfill item" sheet — Shopify iOS "Marking order as fulfilled", 1:1 in
  * Brandthread's black/white/silver: Cancel + title + order number, the
@@ -76,7 +77,7 @@ export function FulfillSheet({ visible, order, onCancel, onSubmit, batch }: Fulf
       await onSubmit(built.request);
       hapticSuccessAction();
     } catch (e: unknown) {
-      setError(e instanceof Error && e.message ? e.message : 'Couldn’t fulfill. Check your connection and try again.');
+      setError(friendlyError(e, 'Couldn’t fulfill. Check your connection and try again.'));
     } finally {
       setBusy(false);
     }

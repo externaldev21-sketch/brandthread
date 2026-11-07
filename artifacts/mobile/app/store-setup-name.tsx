@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Store setup — claim the store name and @handle. Availability is checked
  * live (debounced) against GET /api/seller/identity/check; Continue saves
@@ -111,7 +112,7 @@ export default function StoreSetupNameScreen() {
       }
       goBackOr(router);
     } catch (err) {
-      setSaveError(err instanceof Error && err.message ? err.message : 'Could not save your store name. Try again.');
+      setSaveError(friendlyError(err, 'Could not save your store name. Try again.'));
     } finally {
       setSaving(false);
     }

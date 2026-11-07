@@ -259,7 +259,7 @@ export default function FeaturedSlotScreen() {
             {open ? (
               <View style={s.card}>
                 <SlotState s={s} slot={open} />
-                <Text style={s.meta}>{formatDay(open.startsAt)} – {formatDay(open.endsAt)} · {open.durationDays} days · {formatCents(open.priceCents)}</Text>
+                <Text style={s.meta}>{formatDay(open.startsAt)} – {formatDay(open.endsAt)} · {open.durationDays} {open.durationDays === 1 ? 'day' : 'days'} · {formatCents(open.priceCents)}</Text>
                 {(open.displayState === 'in_review' || open.displayState === 'scheduled' || open.displayState === 'awaiting_payment') && (
                   <TouchableOpacity style={s.linkBtn} onPress={() => cancel(open)} disabled={cancellingId === open.id} accessibilityRole="button" accessibilityLabel="Cancel Featured slot" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                     {cancellingId === open.id ? <ActivityIndicator size="small" color={MUTED} /> : <Text style={s.linkBtnText}>Cancel</Text>}
@@ -281,7 +281,7 @@ export default function FeaturedSlotScreen() {
                       testID={`featured-option-${o.durationDays}`}
                     >
                       <View style={{ flex: 1 }}>
-                        <Text style={s.optionTitle}>{o.durationDays} days</Text>
+                        <Text style={s.optionTitle}>{o.durationDays} {o.durationDays === 1 ? 'day' : 'days'}</Text>
                         <Text style={s.meta}>{o.availableNow ? 'Starts today' : `Next opening ${formatDay(o.startsAt)}`}</Text>
                       </View>
                       <Text style={s.optionPrice}>{formatCents(o.priceCents)}</Text>

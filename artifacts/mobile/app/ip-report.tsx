@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -51,7 +52,7 @@ export default function IpReportScreen() {
       await AsyncStorage.setItem(CASES_KEY, JSON.stringify(next));
       Alert.alert('Report submitted', `Your case reference is ${result.caseReference}. Keep it for status updates.`);
     } catch (error: any) {
-      Alert.alert("Couldn't submit report", error?.message ?? 'Try again.');
+      Alert.alert("Couldn't submit report", friendlyError(error, 'Try again.'));
     } finally { setSubmitting(false); }
   };
   const refreshStatus = async (item: StoredCase) => {

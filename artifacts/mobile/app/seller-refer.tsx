@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Refer a brand (BT-313): a brand that brings another brand gets a free month
  * on its plan, and so does the new brand, once the new brand's first paid
@@ -98,7 +99,7 @@ export default function SellerReferScreen() {
       setApplyState({ busy: false, error: null, done: true });
       load();
     } catch (e: any) {
-      setApplyState({ busy: false, error: e?.message || "That code didn't work.", done: false });
+      setApplyState({ busy: false, error: friendlyError(e, "That code didn't work."), done: false });
     }
   };
 

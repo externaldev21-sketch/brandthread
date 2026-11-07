@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Scheduled product launches — seller screen.
  *
@@ -285,7 +286,7 @@ function LaunchEditor({
       }
       onSaved();
     } catch (e: any) {
-      Alert.alert("Couldn't save", e?.message ?? 'Try again.');
+      Alert.alert("Couldn't save", friendlyError(e, 'Try again.'));
     } finally {
       setSaving(false);
     }

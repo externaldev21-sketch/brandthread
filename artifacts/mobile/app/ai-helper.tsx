@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { radius as ControlRadius } from '@/constants/radii';
 /**
  * AI helper — captions + hashtags, product descriptions from photos and size
@@ -74,7 +75,7 @@ export default function AiHelperScreen() {
     const err = e as { status?: number; code?: string; message?: string };
     if (err.status === 429) return { message: 'Too many requests. Try again in a minute.' };
     if (err.status === 503) return { message: "AI isn't available right now. Try again later." };
-    if (err.status === 422 || err.status === 400 || err.status === 404) return { message: err.message || "Couldn't use that. Try something else." };
+    if (err.status === 422 || err.status === 400 || err.status === 404) return { message: friendlyError(e, "Couldn't use that. Try something else.") };
     return { message: `Couldn't ${action}. Try again.` };
   }, []);
 

@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Weekly quests on the Thread Cash wallet — Duolingo "Quests", reskinned:
  * a section header with the time left, one row per quest (bold title, thick
@@ -98,7 +99,7 @@ export function WeeklyQuestsSection({ previewMode, onClaimed }: Props) {
       });
       onClaimed?.(result.balanceCents);
     } catch (error: any) {
-      setClaimError(typeof error?.message === 'string' && error.message ? error.message : "Couldn't claim. Try again.");
+      setClaimError(friendlyError(error, "Couldn't claim. Try again."));
     } finally {
       setClaiming(false);
     }

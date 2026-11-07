@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Brandthread — Seller Locations
  * Multi-location inventory management wired to real backend.
@@ -133,7 +134,7 @@ export default function LocationsScreen() {
             await api.seller.deleteLocation(loc.id) as any;
             await load();
           } catch (e: any) {
-            Alert.alert("Couldn't delete location", e?.message ?? 'Try again.');
+            Alert.alert("Couldn't delete location", friendlyError(e, 'Try again.'));
           }
         },
       },

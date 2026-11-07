@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { TouchableOpacity } from 'react-native';
 import { FS } from '@/lib/theme';
 import { haptics } from '@/lib/haptics';
@@ -928,7 +929,7 @@ export default function OrderDetailScreen({ orderId, embedded = false }: { order
     } catch (e: any) {
       // The server's own words when it refused (shipped order, refund failed, …).
       Alert.alert('Couldn’t cancel this order', sellerOrderConflictMessage(e?.code)
-        ?? (e instanceof ApiError && e.status > 0 && e.message ? e.message : 'Check your connection and try again.'));
+        ?? friendlyError(e, 'Check your connection and try again.'));
     } finally {
       setCancelling(false);
     }
@@ -937,7 +938,7 @@ export default function OrderDetailScreen({ orderId, embedded = false }: { order
 
   function shareOrderInvoice() {
     if (!order) return;
-    shareInvoice(invoiceFromSellerOrder(order)).catch((err: any) => Alert.alert("Couldn't create invoice", err?.message ?? 'Try again.'));
+    shareInvoice(invoiceFromSellerOrder(order)).catch((err: any) => Alert.alert("Couldn't create invoice", friendlyError(err, 'Try again.')));
   }
 
   function printPackingSlip() {

@@ -1,5 +1,8 @@
 /** Pure helpers for the Thread Cash ledger screen (app/thread-cash-ledger.tsx). */
 import type { ThreadCashLedger, ThreadCashLedgerKind, ThreadCashLedgerRow } from './threadCashTypes';
+import type { IconName } from '@/components/ui/Icon';
+
+export const DAILY_REWARDS_PAUSED = 'Daily rewards are paused right now. Your balance and history are still here.';
 
 export const LEDGER_FILTERS: Array<{ label: string; kind: ThreadCashLedgerKind | null }> = [
   { label: 'All', kind: null },
@@ -21,14 +24,35 @@ const LABELS: Record<string, string> = {
   send_expired: 'Unclaimed send, returned',
   redemption_cancelled: 'Returned from checkout',
   admin_adjustment: 'Adjustment',
+  referral: 'Referral reward',
+  weekly_quests: 'Weekly quests',
+  first_week: 'First week reward',
+  live_gift_sent: 'Live gift sent',
+  live_gift: 'Live gift received',
+  cash_out: 'Cashed out to your payouts',
+  purchase: 'Thread Cash purchased',
 };
+
+const ICONS: Record<string, IconName> = {
+  daily_checkin: 'check-circle', streak_bonus: 'zap', referral: 'users', weekly_quests: 'check-circle',
+  first_week: 'check-circle', live_gift_sent: 'gift', live_gift: 'gift', cash_out: 'arrow-down-circle',
+  purchase: 'plus-circle', redemption: 'shopping-bag', checkout_spend: 'shopping-bag',
+  refund_credit: 'rotate-ccw', redemption_cancelled: 'rotate-ccw', expiry: 'clock',
+  send_sent: 'arrow-up-right', send_received: 'arrow-down-left', send_cancelled: 'corner-up-left',
+  send_expired: 'corner-up-left', admin_adjustment: 'dollar-sign',
+};
+
+export function ledgerIcon(source: string): IconName {
+  return ICONS[source] ?? 'dollar-sign';
+}
 
 export function ledgerLabel(source: string): string {
   return LABELS[source] ?? 'Adjustment';
 }
 
 export function formatExpiryDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /** Rows arrive newest first; keeps that order and starts a new group per calendar month. */

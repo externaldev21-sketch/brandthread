@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import React, { useState, useCallback } from 'react';
 import { useColors } from '@/hooks/useColors';
 
@@ -154,7 +155,7 @@ export default function StorePagesScreen() {
               await deletePage(page.id);
               await loadPages();
             } catch (e) {
-              Alert.alert("Couldn't delete page", e instanceof Error ? e.message : 'Please try again.');
+              Alert.alert("Couldn't delete page", friendlyError(e, 'Please try again.'));
             }
           },
         },
@@ -167,7 +168,7 @@ export default function StorePagesScreen() {
       await duplicatePage(page.id);
       await loadPages();
     } catch (e) {
-      Alert.alert("Couldn't duplicate page", e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert("Couldn't duplicate page", friendlyError(e, 'Please try again.'));
     }
   }
 
@@ -202,7 +203,7 @@ export default function StorePagesScreen() {
       setMode('list');
     } catch (e) {
       // Nothing was saved — say why instead of pretending.
-      Alert.alert("Couldn't save page", e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert("Couldn't save page", friendlyError(e, 'Please try again.'));
     } finally {
       setSaving(false);
     }

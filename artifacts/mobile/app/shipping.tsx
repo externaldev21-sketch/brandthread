@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import React, { useEffect, useState, useCallback } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, StyleSheet, Alert, TextInput, ActivityIndicator, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { useColors } from '@/hooks/useColors';
@@ -478,7 +479,7 @@ export default function ShippingScreen() {
       });
       setPresetSheetVisible(false);
     } catch (err: any) {
-      Alert.alert('Couldn’t save this package', err?.message ?? 'Check your connection and try again.');
+      Alert.alert('Couldn’t save this package', friendlyError(err, 'Check your connection and try again.'));
     } finally {
       setPresetSaving(false);
     }
@@ -493,7 +494,7 @@ export default function ShippingScreen() {
             await api.packagePresets.remove(preset.id);
             setPresets(prev => prev.filter(p => p.id !== preset.id));
           } catch (err: any) {
-            Alert.alert('Couldn’t delete', err?.message ?? 'Check your connection and try again.');
+            Alert.alert('Couldn’t delete', friendlyError(err, 'Check your connection and try again.'));
           }
         },
       },

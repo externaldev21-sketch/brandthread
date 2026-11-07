@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Store product editor — Stan Store's product editor, three steps:
  *   1. Thumbnail: style (Callout card or Button), image, title, subtitle,
@@ -157,7 +158,7 @@ export default function StoreProductScreen() {
       setSaved(block);
       router.back();
     } catch (e) {
-      flash(e instanceof Error && e.message ? e.message.slice(0, 140) : "Couldn't publish. Try again.");
+      flash(friendlyError(e, "Couldn't publish. Try again."));
     } finally {
       setBusy(false);
     }

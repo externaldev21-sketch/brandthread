@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import * as Haptics from 'expo-haptics';
 /**
  * Seller Vacation Mode
@@ -105,7 +106,7 @@ export default function VacationModeScreen() {
         [{ text: 'Done', onPress: () => goBackOr(router) }],
       );
     } catch (e: any) {
-      Alert.alert("Couldn't save", (e?.message ?? 'Try again.').replace(/^API \d+: /, ''));
+      Alert.alert("Couldn't save", friendlyError(e, 'Try again.'));
     } finally {
       setSaving(false);
     }

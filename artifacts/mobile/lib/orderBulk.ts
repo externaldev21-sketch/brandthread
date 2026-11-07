@@ -1,3 +1,4 @@
+import { friendlyError } from './friendlyError';
 /**
  * Seller Orders bulk actions + CSV export helpers (pure, unit-tested).
  *
@@ -16,7 +17,7 @@ export async function runBulk(
   opts: { label?: (id: string) => string; errorMessage?: (e: unknown) => string; concurrency?: number } = {},
 ): Promise<BulkResult> {
   const label = opts.label ?? ((id: string) => id);
-  const errorMessage = opts.errorMessage ?? ((e: unknown) => (e instanceof Error ? e.message : 'Request failed'));
+  const errorMessage = opts.errorMessage ?? ((e: unknown) => friendlyError(e, 'Request failed'));
   const concurrency = Math.max(1, opts.concurrency ?? 4);
   const succeeded: string[] = [];
   const failed: BulkFailure[] = [];

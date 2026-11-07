@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { radius as ControlRadius } from '@/constants/radii';
 /**
  * Link in bio editor with live preview.
@@ -69,7 +70,7 @@ export default function LinkInBioScreen() {
       });
       setPage(saved); setDirty(false);
     } catch (e: any) {
-      Alert.alert("Couldn't save", String(e?.message ?? 'Check your entries and try again.').slice(0, 200));
+      Alert.alert("Couldn't save", friendlyError(e, 'Check your entries and try again.'));
     } finally { setSaving(false); }
   }
 
@@ -103,7 +104,7 @@ export default function LinkInBioScreen() {
       else await addBioLink(draft.title.trim(), url);
       setEditing(null); setAdding(false); setDraft({ title: '', url: '' });
       await load();
-    } catch (e: any) { Alert.alert("Couldn't save link", String(e?.message ?? '').slice(0, 160)); }
+    } catch (e: any) { Alert.alert("Couldn't save link", friendlyError(e, 'Try again.')); }
   }
 
   const removeLink = (l: BioLink) => Alert.alert('Delete this link?', l.title, [

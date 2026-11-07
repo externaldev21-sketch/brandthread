@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Mystery box editor — turns one of the seller's products into a mystery
  * box: the product's own stock is the number of boxes, and each paid box
@@ -164,7 +165,7 @@ export default function MysteryBoxEditScreen() {
       setDirty(false);
       goBackOr(router);
     } catch (err: any) {
-      Alert.alert('Could not save', typeof err?.message === 'string' && err.message ? err.message : 'Try again.');
+      Alert.alert('Could not save', friendlyError(err, 'Try again.'));
     } finally {
       setSaving(false);
     }

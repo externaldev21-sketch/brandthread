@@ -123,7 +123,7 @@ export default function CreatorProgramJoinScreen() {
               <Card>
                 <KeyStatRow label="Commission" value={pct(info.program.commissionPercent)} />
                 <KeyStatRow label="Buyer discount" value={info.program.buyerDiscountPercent > 0 ? `${pct(info.program.buyerDiscountPercent)} off` : 'None'} />
-                <KeyStatRow label="Attribution window" value={`${info.program.windowDays} days`} last />
+                <KeyStatRow label="Attribution window" value={`${info.program.windowDays} ${info.program.windowDays === 1 ? 'day' : 'days'}`} last />
               </Card>
             ) : null}
             {applied ? (

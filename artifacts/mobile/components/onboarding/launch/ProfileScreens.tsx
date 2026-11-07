@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Signed-in first-run screens. Presentational + the small amount of data each
  * one loads for itself; app/onboarding.tsx owns step order and saving.
@@ -354,7 +355,7 @@ export function BrandsScreen({
     setLoadError('');
     discoverBrands(60)
       .then((list) => { if (!cancelled) setBrands(list); })
-      .catch((e) => { if (!cancelled) setLoadError(e?.message || 'Couldn’t load brands.'); })
+      .catch((e) => { if (!cancelled) setLoadError(friendlyError(e, 'Couldn’t load brands.')); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [attempt]);

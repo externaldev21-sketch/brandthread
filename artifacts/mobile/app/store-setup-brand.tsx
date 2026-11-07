@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Store setup — logo (1:1), banner and a monochrome accent. The logo is
  * picked, framed in the shared MediaCropper (same pan/zoom crop used by
@@ -154,7 +155,7 @@ export default function StoreSetupBrandScreen() {
       }
       goBackOr(router);
     } catch (err) {
-      setSaveError(err instanceof Error && err.message ? err.message : 'Could not save your accent color. Try again.');
+      setSaveError(friendlyError(err, 'Could not save your accent color. Try again.'));
     } finally {
       setSaving(false);
     }

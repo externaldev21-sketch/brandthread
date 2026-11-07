@@ -36,7 +36,7 @@ function fail(res: Response, e: unknown) {
   }
   // Unexpected errors (e.g. a database error) must not echo internals to clients.
   logger.error({ err: e }, "live auction request failed");
-  return res.status(500).json({ error: "Internal server error" });
+  return res.status(500).json({ error: "Something went wrong. Try again." });
 }
 
 async function gate(res: Response): Promise<boolean> {

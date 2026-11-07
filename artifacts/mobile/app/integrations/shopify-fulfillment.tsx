@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Fulfillment via Shopify (B) — Seller Settings. Opt-in: turning this on
  * upgrades the seller's Shopify connection (or starts one) with order-write
@@ -97,7 +98,7 @@ export default function ShopifyFulfillmentScreen() {
       await load();
     } catch (err: any) {
       // Show the server's reason (e.g. "Shopify connections are not configured yet") without the "API 503:" wire prefix.
-      Alert.alert('Could not update fulfillment', String(err?.message ?? 'Please try again.').replace(/^API \d{3}:\s*/, '') || 'Please try again.');
+      Alert.alert('Could not update fulfillment', friendlyError(err, 'Please try again.'));
     } finally {
       setBusy(false);
     }

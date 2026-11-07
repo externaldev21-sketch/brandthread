@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Giveaway entry page (buyer / shared link). Mobbin reference: Sweatcoin prize
  * screen, "How does it work?" numbered steps with a bottom CTA.
@@ -43,7 +44,7 @@ export default function GiveawayScreen() {
       setG((previous: any) => previous ? { ...previous, yourPrize: { ...previous.yourPrize, claimedAt: result.claimedAt } } : previous);
       setShippingAddress({ name: '', line1: '', line2: '', city: '', region: '', postalCode: '', country: '' });
     } catch (error: any) {
-      setClaimError(error?.message || "Couldn't claim your prize. Please try again.");
+      setClaimError(friendlyError(error, "Couldn't claim your prize. Please try again."));
     } finally { setClaimBusy(false); }
   };
   const { isSignedIn, goToSignIn } = useSignInGate();
@@ -99,7 +100,11 @@ export default function GiveawayScreen() {
         {g.youWon ? (
           <View style={[styles.banner, { borderColor: c.border }]}>
             <Icon name="award" size={18} color={c.foreground} />
-            <Text style={[styles.note, { color: c.foreground, flex: 1 }]}>You won. {g.seller.name} will be in touch about your prize.</Text>
+            <Text style={[styles.note, { color: c.foreground, flex: 1 }]}>
+              {g.yourPrize?.claimedAt ? `You won. ${g.seller.name} has your shipping address.`
+                : Date.now() >= Date.parse(g.yourPrize?.claimDeadlineAt) ? 'You won, but the claim deadline has passed.'
+                : `You won. Add your shipping address below by ${new Date(g.yourPrize?.claimDeadlineAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })} to claim your prize.`}
+            </Text>
           </View>
         ) : null}
 
@@ -130,7 +135,7 @@ export default function GiveawayScreen() {
               : Date.now() >= new Date(g.yourPrize.claimDeadlineAt).getTime()
                 ? <Text style={[styles.note, { color: c.mutedForeground }]}>The claim deadline has passed.</Text>
                 : <>
-                  <Text style={[styles.note, { color: c.mutedForeground }]}>Add your shipping address by {new Date(g.yourPrize.claimDeadlineAt).toLocaleString()}.</Text>
+                  <Text style={[styles.note, { color: c.mutedForeground }]}>Add your shipping address by {new Date(g.yourPrize.claimDeadlineAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}.</Text>
                   {([
                     ['name', 'Full name'], ['line1', 'Street address'], ['line2', 'Apartment or unit (optional)'],
                     ['city', 'City'], ['region', 'State or region'], ['postalCode', 'Postal code'], ['country', 'Country code (e.g. US)'],

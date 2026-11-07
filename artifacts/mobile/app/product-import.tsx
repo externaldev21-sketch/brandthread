@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, TextInput } from 'react-native';
 
@@ -102,8 +103,7 @@ export default function ProductImportScreen() {
   useEffect(() => { void loadProviders(); }, [loadProviders]);
 
   function messageOf(error: unknown, fallback = "Couldn't import. Try again."): string {
-    const raw = error instanceof Error ? error.message : '';
-    return raw.replace(/^API \d+:\s*/, '') || fallback;
+    return friendlyError(error, fallback);
   }
 
   async function startReview(next: NonNullable<typeof pending>) {
@@ -232,7 +232,7 @@ export default function ProductImportScreen() {
       );
     } catch (e: any) {
       if (productLimit.showFor(e)) return;
-      Alert.alert('Error', e?.message ?? 'Import failed. Please try again.');
+      Alert.alert('Error', friendlyError(e, 'Import failed. Please try again.'));
     } finally {
       setImporting(false);
     }

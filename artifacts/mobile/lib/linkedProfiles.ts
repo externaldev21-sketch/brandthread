@@ -1,3 +1,4 @@
+import { friendlyError } from './friendlyError';
 /**
  * One login = at most one buyer profile + one seller profile (server:
  * artifacts/api-server/src/routes/accounts.ts). The other-role profile is its
@@ -42,7 +43,7 @@ export function parseStartProfileError(err: unknown, role: ProfileRole): StartPr
     return { kind: 'exists', role, profileClerkId };
   }
   if (e?.status === 409 && e.code === 'FINISH_SETUP') return { kind: 'finish-setup' };
-  return { kind: 'error', message: e?.message && e.status && e.status < 500 ? e.message : "Couldn't do that right now. Try again." };
+  return { kind: 'error', message: friendlyError(err, "Couldn't do that right now. Try again.") };
 }
 
 export interface SwitcherSession { id: string; status?: string; user?: { id?: string } | null }

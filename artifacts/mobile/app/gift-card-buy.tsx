@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { radius as ControlRadius } from '@/constants/radii';
 /**
  * Buy a store gift card. Reached from a store's profile menu ("Gift cards").
@@ -146,7 +147,7 @@ function BuyForm({ info, signedIn, preview, previewDone }: { info: GiftCardStore
           giftCardId = started.giftCardId;
           return started.clientSecret;
         } catch (err) {
-          setError(err instanceof ApiError ? err.message : 'We couldn’t start your payment. You haven’t been charged.');
+          setError(friendlyError(err, 'We couldn’t start your payment. You haven’t been charged.'));
           return null;
         }
       }, {

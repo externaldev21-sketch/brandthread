@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Quote Detail Screen — Brandthread Manufacturer Hub
  * Params: quoteId (string), mode? ('view' | 'counter')
@@ -235,7 +236,7 @@ export default function QuoteDetailScreen() {
               await acceptQuote(quoteId!);
               await load();
             } catch (error) {
-              Alert.alert("Couldn't accept quote", error instanceof Error ? error.message : 'Refresh and try again.');
+              Alert.alert("Couldn't accept quote", friendlyError(error, 'Refresh and try again.'));
             } finally {
               setActionLoading(false);
             }
@@ -260,7 +261,7 @@ export default function QuoteDetailScreen() {
               await declineQuote(quoteId!);
               goBackOr(router);
             } catch (error) {
-              Alert.alert("Couldn't decline quote", error instanceof Error ? error.message : 'Refresh and try again.');
+              Alert.alert("Couldn't decline quote", friendlyError(error, 'Refresh and try again.'));
             } finally {
               setActionLoading(false);
             }
@@ -279,7 +280,7 @@ export default function QuoteDetailScreen() {
       });
       router.push({ pathname: '/manufacturer-messages', params: { threadId: conv.id } } as any);
     } catch (error) {
-      Alert.alert("Couldn't open conversation", error instanceof Error ? error.message : 'Try again.');
+      Alert.alert("Couldn't open conversation", friendlyError(error, 'Try again.'));
     }
   };
 
@@ -305,7 +306,7 @@ export default function QuoteDetailScreen() {
       });
       router.push({ pathname: '/sample-detail', params: { id: sample.id, paymentPrompt: '1' } } as any);
     } catch (err: any) {
-      Alert.alert("Couldn't start sample", err?.message ?? 'Refresh the quote and try again.');
+      Alert.alert("Couldn't start sample", friendlyError(err, 'Refresh the quote and try again.'));
     } finally {
       setActionLoading(false);
     }

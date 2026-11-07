@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { CachedImage as Image } from '@/components/CachedImage';
 /**
  * Seller's live tracker for a sample or bulk order.
@@ -127,7 +128,7 @@ export default function ProductionDetailScreen() {
       { text: 'Keep it', style: 'cancel' },
       { text: 'Decline card', style: 'destructive', onPress: async () => {
         setBusy('decline'); setActionError('');
-        try { await declineOrderCard(order.id); await load(true); } catch (e: any) { setActionError(e?.message ?? "Couldn't decline. Try again."); } finally { setBusy(null); }
+        try { await declineOrderCard(order.id); await load(true); } catch (e: any) { setActionError(friendlyError(e, "Couldn't decline. Try again.")); } finally { setBusy(null); }
       } },
     ]);
   };
@@ -138,7 +139,7 @@ export default function ProductionDetailScreen() {
       { text: 'Not yet', style: 'cancel' },
       { text: 'It arrived', onPress: async () => {
         setBusy('confirm'); setActionError('');
-        try { await confirmOrderDelivery(order.id); await load(true); } catch (e: any) { setActionError(e?.message ?? "Couldn't confirm delivery. Try again."); } finally { setBusy(null); }
+        try { await confirmOrderDelivery(order.id); await load(true); } catch (e: any) { setActionError(friendlyError(e, "Couldn't confirm delivery. Try again.")); } finally { setBusy(null); }
       } },
     ]);
   };

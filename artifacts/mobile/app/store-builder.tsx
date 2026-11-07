@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { haptics } from '@/lib/haptics';
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
@@ -177,9 +178,7 @@ export default function StoreBuilderScreen() {
       const job = await startShopifyImport(shopifyUrl.trim());
       setImportJob(job);
     } catch (error) {
-      setImportError(error instanceof Error
-        ? error.message.replace(/^API \d{3}:\s*/, '')
-        : 'We could not start the Shopify transfer.');
+      setImportError(friendlyError(error, 'We could not start the Shopify transfer.'));
     } finally {
       setSubmittingImport(false);
     }
@@ -192,7 +191,7 @@ export default function StoreBuilderScreen() {
     try {
       setImportJob(await continueShopifyImport(importJob.id));
     } catch (error) {
-      setImportError(error instanceof Error ? error.message.replace(/^API \d{3}:\s*/, '') : 'We could not continue the transfer.');
+      setImportError(friendlyError(error, 'We could not continue the transfer.'));
     } finally {
       setSubmittingImport(false);
     }

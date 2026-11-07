@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { CachedImage as Image } from '@/components/CachedImage';
 import React, { useState, useCallback } from 'react';
 import { useColors } from '@/hooks/useColors';
@@ -210,7 +211,7 @@ export default function StoreCollectionsScreen() {
               await deleteCollection(col.id);
               await loadCollections();
             } catch (e) {
-              Alert.alert("Couldn't delete collection", e instanceof Error ? e.message : 'Please try again.');
+              Alert.alert("Couldn't delete collection", friendlyError(e, 'Please try again.'));
             }
           },
         },
@@ -250,7 +251,7 @@ export default function StoreCollectionsScreen() {
       setMode('list');
     } catch (e) {
       // Nothing was saved — say why instead of pretending.
-      Alert.alert("Couldn't save collection", e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert("Couldn't save collection", friendlyError(e, 'Please try again.'));
     } finally {
       setSaving(false);
     }

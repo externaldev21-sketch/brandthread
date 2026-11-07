@@ -176,7 +176,7 @@ export default function CreatorProgramScreen() {
                       <Text style={[s.code, { color: theme.text }]} selectable>{b.code}</Text>
                     </View>
                     <KeyStatRow label="Commission" value={pct(b.commissionPercent)} />
-                    <KeyStatRow label="Attribution window" value={`${b.windowDays} days`} />
+                    <KeyStatRow label="Attribution window" value={`${b.windowDays} ${b.windowDays === 1 ? 'day' : 'days'}`} />
                     <KeyStatRow label="Buyer discount" value={b.buyerDiscountPercent > 0 ? `${pct(b.buyerDiscountPercent)} off` : 'None'} last />
                     <View style={s.row}>
                       <ActionButton

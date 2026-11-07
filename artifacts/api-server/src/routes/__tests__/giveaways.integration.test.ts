@@ -301,6 +301,14 @@ describe("draw", () => {
     const detail = (await api("GET", `/${g1.id}`, S)).body;
     const active = detail.winners.find((w: any) => w.status === "active");
     expect((await api("POST", `/${g1.id}/winners/${active.id}/shipped`, O, { shipped: true })).status).toBe(404);
+    const unclaimed = await api("POST", `/${g1.id}/winners/${active.id}/shipped`, S, { shipped: true });
+    expect(unclaimed.status).toBe(400);
+    expect(unclaimed.body.error).toBe("The winner hasn't added a shipping address yet.");
+    const [beforeClaim] = await db.select().from(giveawayWinners).where(eq(giveawayWinners.id, active.id));
+    expect(beforeClaim.shippedAt).toBeNull();
+    await db.update(giveawayWinners).set({ claimedAt: new Date(), shippingAddress: {
+      name: "Winner", line1: "1 Main St", city: "Austin", region: "TX", postalCode: "78701", country: "US",
+    } }).where(eq(giveawayWinners.id, active.id));
     const r = await api("POST", `/${g1.id}/winners/${active.id}/shipped`, S, { shipped: true });
     expect(r.status).toBe(200);
     expect(r.body.shippedAt).toBeTruthy();

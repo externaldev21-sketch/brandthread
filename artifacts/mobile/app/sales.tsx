@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Brandthread Seller Sales
  * Route: /sales
@@ -205,7 +206,7 @@ export default function SalesScreen() {
       }
       setShowModal(false);
     } catch (err: any) {
-      Alert.alert("Couldn't save the sale", err?.message ?? 'Try again.');
+      Alert.alert("Couldn't save the sale", friendlyError(err, 'Try again.'));
     } finally {
       setSaving(false);
     }

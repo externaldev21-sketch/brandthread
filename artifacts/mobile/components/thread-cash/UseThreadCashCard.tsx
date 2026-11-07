@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * "Use Thread Cash" checkout row — an on/off toggle, not a manual amount
  * entry: turning it on applies the buyer's full available balance (capped
@@ -106,7 +107,7 @@ export function UseThreadCashCard({
       onApply({ token: result.token, discountCents: result.discountCents });
       setBalanceCents(current => Math.max(0, current - proposedCents));
     } catch (error: any) {
-      Alert.alert('Could not apply Thread Cash', error?.message ?? 'Please try again.');
+      Alert.alert('Could not apply Thread Cash', friendlyError(error, 'Please try again.'));
     } finally {
       setApplying(false);
     }

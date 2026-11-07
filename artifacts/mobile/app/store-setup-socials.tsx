@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Store setup — connect Instagram and TikTok. Each field takes a handle or a
  * profile link; the server normalises it to a canonical https URL (only
@@ -69,7 +70,7 @@ export default function StoreSetupSocialsScreen() {
       }
       goBackOr(router);
     } catch (err) {
-      setServerError(err instanceof Error && err.message ? err.message : 'Could not save your links. Try again.');
+      setServerError(friendlyError(err, 'Could not save your links. Try again.'));
     } finally {
       setSaving(false);
     }

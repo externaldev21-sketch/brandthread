@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Seller: membership levels. Buyers move Member → Insider → Inner Circle with
  * this brand by lifetime spend; the seller sets the two thresholds (defaults
@@ -63,7 +64,7 @@ export default function MembershipLevelsScreen() {
       await api.brandMembership.saveSettings({ insiderCents, innerCircleCents: innerCents, innerCircleEarlyAccessMinutes: early });
       goBackOr(router, '/store-settings');
     } catch (e: any) {
-      Alert.alert('Couldn’t save', e?.message ?? 'Try again.');
+      Alert.alert('Couldn’t save', friendlyError(e, 'Try again.'));
     } finally {
       setSaving(false);
     }

@@ -24,18 +24,12 @@ import { RetryRow } from '@/components/ui/RetryRow';
 import { TABULAR_NUMS, tabularType } from '@/constants/typography';
 import { isBuyerDevPreview, isSellerDevPreview, isPreviewDemoMode } from '@/lib/devPreview';
 import { goBackOr } from '@/lib/navigation/goBackOr';
-import { ledgerLabel, groupLedgerByMonth, formatExpiryDate, LEDGER_FILTERS, demoLedger } from '@/lib/threadCashLedger';
+import { ledgerLabel, ledgerIcon, DAILY_REWARDS_PAUSED, groupLedgerByMonth, formatExpiryDate, LEDGER_FILTERS, demoLedger } from '@/lib/threadCashLedger';
 import type { ThreadCashLedger, ThreadCashLedgerKind, ThreadCashLedgerRow } from '@/lib/threadCashTypes';
 
 import { ChipRow } from '@/components/ui/ChipRow';
 const EMPTY: ThreadCashLedger = {
   balanceCents: 0, expiryDays: null, expiringSoon: { totalCents: 0, nextExpiresAt: null, buckets: [] }, rows: [], hasMore: false,
-};
-
-const ICONS: Record<string, IconName> = {
-  daily_checkin: 'check-circle', streak_bonus: 'zap', redemption: 'shopping-bag', checkout_spend: 'shopping-bag',
-  refund_credit: 'rotate-ccw', redemption_cancelled: 'rotate-ccw', expiry: 'clock', send_sent: 'arrow-up-right',
-  send_received: 'arrow-down-left', send_cancelled: 'corner-up-left', send_expired: 'corner-up-left',
 };
 
 export default function ThreadCashLedgerScreen() {
@@ -50,6 +44,7 @@ export default function ThreadCashLedgerScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
   const [moreError, setMoreError] = useState(false);
+  const [earnPaused, setEarnPaused] = useState(false);
   // Only the latest filter's response may land: a slow answer for the old
   // pill must never paint its rows under the new one.
   const requestSeq = useRef(0);
@@ -60,13 +55,18 @@ export default function ThreadCashLedgerScreen() {
     setMoreError(false);
     // Dev web preview has no signed-in user: never call the protected API.
     if (isBuyerDevPreview() || isSellerDevPreview()) {
+      setEarnPaused(false);
       setData(isPreviewDemoMode() ? demoLedger(kind) : EMPTY);
       setLoading(false);
       return;
     }
     try {
-      const next = await api.threadCash.ledger({ kind: kind ?? undefined });
+      const [next, status] = await Promise.all([
+        api.threadCash.ledger({ kind: kind ?? undefined }),
+        api.threadCash.get().catch(() => null),
+      ]);
       if (seq !== requestSeq.current) return;
+      setEarnPaused(Boolean(status?.earnPausedReason));
       setData(next);
     } catch {
       if (seq !== requestSeq.current) return;
@@ -114,7 +114,7 @@ export default function ThreadCashLedgerScreen() {
     return (
       <View key={row.id} style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.borderSubtle }]}>
         <View style={[styles.icon, { backgroundColor: theme.cardElevated }]}>
-          <Icon name={ICONS[row.source] ?? 'dollar-sign'} size={16} color={credit ? theme.success : theme.muted} />
+          <Icon name={ledgerIcon(row.source)} size={16} color={credit ? theme.success : theme.muted} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.label, { color: theme.text }]} numberOfLines={1}>{ledgerLabel(row.source)}</Text>
@@ -197,7 +197,7 @@ export default function ThreadCashLedgerScreen() {
                 compact
                 icon="dollar-sign"
                 title={filter ? 'No matching activity' : 'No Thread Cash activity yet'}
-                description={filter ? 'Try another filter.' : 'Check in daily to start earning.'}
+                description={earnPaused ? DAILY_REWARDS_PAUSED : filter ? 'Try another filter.' : 'Check in daily to start earning.'}
               />
             ) : groups.map((g) => (
               <View key={g.title} style={styles.section}>

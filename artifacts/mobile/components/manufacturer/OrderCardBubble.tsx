@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * A manufacturer's sample / bulk order card inside the seller conversation.
  * Always renders the live order state and the seller's next action: pay
@@ -50,7 +51,7 @@ export default function OrderCardBubble({
         {
           text: 'Decline', style: 'destructive', onPress: async () => {
             setBusy('decline'); setError(null);
-            try { await declineOrderCard(order.id); onChanged(); } catch (e: any) { setError(e?.message ?? "Couldn't decline. Try again."); } finally { setBusy(null); }
+            try { await declineOrderCard(order.id); onChanged(); } catch (e: any) { setError(friendlyError(e, "Couldn't decline. Try again.")); } finally { setBusy(null); }
           },
         },
       ],
@@ -63,7 +64,7 @@ export default function OrderCardBubble({
       {
         text: 'It arrived', onPress: async () => {
           setBusy('confirm'); setError(null);
-          try { await confirmOrderDelivery(order.id); onChanged(); } catch (e: any) { setError(e?.message ?? "Couldn't confirm delivery. Try again."); } finally { setBusy(null); }
+          try { await confirmOrderDelivery(order.id); onChanged(); } catch (e: any) { setError(friendlyError(e, "Couldn't confirm delivery. Try again.")); } finally { setBusy(null); }
         },
       },
     ]);

@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { haptics, haptic } from '@/lib/haptics';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -96,7 +97,7 @@ export default function UsersScreen() {
               await api.team.changeRole(member.id, r);
               await load();
             } catch (err: any) {
-              Alert.alert('Error', err.message ?? 'Failed to change role');
+              Alert.alert('Error', friendlyError(err, 'Failed to change role'));
             }
             setMutating(false);
           },
@@ -121,7 +122,7 @@ export default function UsersScreen() {
               await api.team.remove(member.id);
               goBackOr(router);
             } catch (err: any) {
-              Alert.alert('Error', err.message ?? 'Failed to remove member');
+              Alert.alert('Error', friendlyError(err, 'Failed to remove member'));
               setMutating(false);
             }
           },

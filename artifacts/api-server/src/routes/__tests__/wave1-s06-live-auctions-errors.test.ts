@@ -40,7 +40,7 @@ describe("live auction unexpected errors", () => {
     });
     expect(res.status).toBe(500);
     const body = await res.json() as any;
-    expect(body.error).toBe("Internal server error");
+    expect(body.error).toBe("Something went wrong. Try again.");
     expect(JSON.stringify(body)).not.toContain("live_auction_bids_secret_idx");
   });
 });

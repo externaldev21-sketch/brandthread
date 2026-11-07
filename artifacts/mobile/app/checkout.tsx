@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import * as Haptics from 'expo-haptics';
 /**
  * Checkout settings (seller). Every control is saved to the store and
@@ -215,7 +216,7 @@ function CheckoutScreen() {
       if (result?.tracking) setTracking(result.tracking);
       setOpenProvider(null);
     } catch (err) {
-      setDraftError(err instanceof ApiError && err.status === 400 ? err.message : 'Not saved. Check your connection and try again.');
+      setDraftError(friendlyError(err, 'Not saved. Check your connection and try again.'));
     } finally {
       setSavingTracking(false);
     }

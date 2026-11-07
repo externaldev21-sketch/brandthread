@@ -41,7 +41,7 @@ function wrap(fn: (req: Request, res: Response) => Promise<unknown>) {
     fn(req, res).catch((err: unknown) => {
       // Never echo internal (e.g. database) error text to the client.
       logger.error({ err }, "live cohost request failed");
-      if (!res.headersSent) res.status(500).json({ error: "Server error" });
+      if (!res.headersSent) res.status(500).json({ error: "Something went wrong. Try again." });
     });
   };
 }

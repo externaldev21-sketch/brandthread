@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Admin bulk upload to @brandthread. Platform admins pick several videos from
  * the camera roll (one Thread each) and/or photo sets (one swipeable slideshow
@@ -161,7 +162,7 @@ export default function AdminOfficialUploadScreen() {
     try {
       times = scheduleTimes(pending.length, plan);
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'Pick a different schedule.');
+      setNotice(friendlyError(e, 'Pick a different schedule.'));
       return;
     }
     setNotice(null);

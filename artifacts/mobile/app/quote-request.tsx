@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Quote Request — 5-step flow
  */
@@ -300,7 +301,7 @@ export default function QuoteRequestScreen() {
         return;
       }
     } catch (e) {
-      Alert.alert("Couldn't save draft", e instanceof Error ? e.message : 'Try again.');
+      Alert.alert("Couldn't save draft", friendlyError(e, 'Try again.'));
       return;
     }
     Alert.alert('Draft saved', 'You can resume this quote request from the Manufacturer Hub.');

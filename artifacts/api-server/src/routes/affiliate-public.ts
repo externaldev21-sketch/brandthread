@@ -50,7 +50,7 @@ router.post("/click", rateLimit("public-read"), async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Affiliate click failed");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 

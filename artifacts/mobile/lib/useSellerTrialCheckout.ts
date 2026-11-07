@@ -1,3 +1,4 @@
+import { friendlyError } from './friendlyError';
 /**
  * Starts the seller's free trial for a plan, using whatever checkout is wired
  * (lib/sellerPlanConfig.ts checkoutMode):
@@ -112,7 +113,7 @@ export function useSellerTrialCheckout({ onActive }: { onActive: () => void }) {
     } catch (e: any) {
       setBusy(false);
       if (e?.userCancelled) return;
-      setError(e?.message || "Checkout couldn't start. Check your connection and try again.");
+      setError(friendlyError(e, "Checkout couldn't start. Check your connection and try again."));
     }
   }, [api, busy, native, pkgFor, pollUntilLive, rc]);
 
@@ -123,7 +124,7 @@ export function useSellerTrialCheckout({ onActive }: { onActive: () => void }) {
       if (await pollUntilLive(2)) onActiveRef.current();
       else setError('No subscription to restore on this account.');
     } catch (e: any) {
-      setError(e?.message || "Purchases couldn't be restored. Try again.");
+      setError(friendlyError(e, "Purchases couldn't be restored. Try again."));
     }
   }, [pollUntilLive, rc]);
 

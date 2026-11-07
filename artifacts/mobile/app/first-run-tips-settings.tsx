@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Settings > Tips — the real controls for the first-run tips system:
  *  - "Skip all tips": suppresses every future first-run tip for this account
@@ -124,8 +125,7 @@ export default function FirstRunTipsSettingsScreen() {
 }
 
 function tipsErrorMessage(e: unknown, fallback: string): string {
-  const message = e instanceof Error ? e.message.trim() : '';
-  return message ? `${fallback} ${message}` : `${fallback} Check your connection and try again.`;
+  return friendlyError(e, fallback);
 }
 
 const styles = StyleSheet.create({

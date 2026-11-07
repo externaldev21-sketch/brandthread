@@ -24,6 +24,7 @@ export type ThreadCashStreakState = {
 export type ThreadCashOpenRedemption = { token: string; amountCents: number; createdAt: string };
 
 export type ThreadCashStatus = {
+  earnPausedReason?: string | null;
   balanceCents: number;
   /** The part of balanceCents a seller may cash out — Thread Cash earned
    *  from Live gifts and payments, never reward credit. Older servers omit it. */

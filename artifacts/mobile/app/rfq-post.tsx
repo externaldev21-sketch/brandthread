@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { haptics, haptic } from '@/lib/haptics';
 
 /**
@@ -148,7 +149,7 @@ export default function RfqPostScreen() {
       router.replace(`/rfq-compare?rfqId=${rfq.id}` as never);
     } catch (e: any) {
       if (promptUpgradeOnPlanGate(e, router)) return;
-      Alert.alert("Couldn't post RFQ", e?.message ?? 'Try again.');
+      Alert.alert("Couldn't post RFQ", friendlyError(e, 'Try again.'));
     } finally {
       setSubmitting(false);
     }

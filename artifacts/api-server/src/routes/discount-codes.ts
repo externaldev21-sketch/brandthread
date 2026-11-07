@@ -193,7 +193,7 @@ router.get("/", async (req, res) => {
     res.json(finishListPage(res, page, fetched).map(decorate));
   } catch (err) {
     req.log.error({ err }, "Failed to list discount codes");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -208,7 +208,7 @@ router.get("/collections", async (req, res) => {
     res.json(rows);
   } catch (err) {
     req.log.error({ err }, "Failed to list collections for discount codes");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -402,7 +402,7 @@ router.post("/", requirePermission("marketing"), validateCode, validateInput({ b
     res.status(201).json(decorate(created));
   } catch (err) {
     req.log.error({ err }, "Failed to create discount code");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -479,7 +479,7 @@ router.get("/validate", async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Failed to validate discount code");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -600,7 +600,7 @@ router.patch("/:id", requirePermission("marketing"), validateInput({ params: dis
     res.status(result.status).json(result.body);
   } catch (err) {
     req.log.error({ err, discountCodeId: req.params.id }, "Failed to update discount code");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -638,7 +638,7 @@ router.get("/:id/uses", async (req, res) => {
     })));
   } catch (err) {
     req.log.error({ err, discountCodeId: req.params.id }, "Failed to list discount code uses");
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 
@@ -673,7 +673,7 @@ router.delete("/:id", requirePermission("marketing"), validateInput({ params: di
       res.status(400).json({ error: (err as Error).message });
       return;
     }
-    res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Something went wrong. Try again." });
   }
 });
 

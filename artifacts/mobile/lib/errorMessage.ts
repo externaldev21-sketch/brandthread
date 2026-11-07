@@ -1,11 +1,11 @@
-/**
- * `error?.message ?? fallback` for a `catch (e: unknown)` binding.
- *
- * Same result as the untyped `(e: any) => e?.message ?? fallback` it
- * replaces: the error's own message whenever it has one (an empty string
- * included), otherwise the fallback.
- */
+import { friendlyError } from './friendlyError';
+
+/** Keep non-API error compatibility while making API failures safe for UI copy. */
 export function errorMessageOr(error: unknown, fallback: string): string {
-  const message = (error as { message?: unknown } | null | undefined)?.message;
+  const value = error as { message?: unknown; status?: unknown } | null | undefined;
+  const message = value?.message;
+  if (typeof value?.status === 'number' || (typeof message === 'string' && /^API \d{3}:/.test(message))) {
+    return friendlyError(error, fallback);
+  }
   return message === null || message === undefined ? fallback : String(message);
 }

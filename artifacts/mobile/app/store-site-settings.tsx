@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * My store → Settings: the website's link buttons (up to five), social
  * icons, whether the site is on, and the way to the advanced store tools
@@ -177,7 +178,7 @@ function EditSheet({ editing, socials, onClose, onSaved, onError, ensurePage }: 
       }
       await onSaved();
     } catch (e) {
-      onError(e instanceof Error && e.message ? e.message.slice(0, 120) : "Couldn't save. Try again.");
+      onError(friendlyError(e, "Couldn't save. Try again."));
     } finally {
       setBusy(false);
     }

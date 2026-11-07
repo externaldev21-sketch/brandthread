@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 /**
  * Product feed — secret catalog URLs to paste into Meta Commerce Manager
  * (Instagram / Facebook Shopping) and a TikTok catalog. Route: /product-feed
@@ -93,7 +94,7 @@ export default function ProductFeedScreen() {
       setData(await createProductFeed());
       hapticSuccess();
       showToast('Feed URL generated');
-    } catch (e: any) { setMsg(e?.message ?? "Couldn't generate the feed URL."); }
+    } catch (e: any) { setMsg(friendlyError(e, "Couldn't generate the feed URL.")); }
     finally { setBusy(false); }
   };
 
@@ -109,7 +110,7 @@ export default function ProductFeedScreen() {
             setData(await regenerateProductFeed());
             hapticSuccess();
             showToast('New URLs generated');
-          } catch (e: any) { setMsg(e?.message ?? "Couldn't regenerate the feed URLs."); }
+          } catch (e: any) { setMsg(friendlyError(e, "Couldn't regenerate the feed URLs.")); }
           finally { setBusy(false); }
         },
       },

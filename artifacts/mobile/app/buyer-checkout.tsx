@@ -1,3 +1,4 @@
+import { friendlyError } from '@/lib/friendlyError';
 import { ExpressSection, HostedExpressButton } from '@/components/checkout/PaymentSection';
 import * as Haptics from 'expo-haptics';
 /**
@@ -574,7 +575,7 @@ export default function BuyerCheckoutScreen() {
           // A hosted-path estimate that fails just leaves "Calculated at payment".
           else if (!inApp) return;
           else if (apiError && apiError.status >= 400 && apiError.status < 500 && apiError.status !== 429) {
-            setError({ title: 'Some items in your order changed', message: apiError.message });
+            setError({ title: 'Some items in your order changed', message: friendlyError(apiError, 'Refresh your order and try again.') });
           }
         });
     }, 450);
@@ -660,7 +661,7 @@ export default function BuyerCheckoutScreen() {
         await startFreshAttempt(null, base);
         showError({ title: 'Payment closed', message: 'That payment attempt timed out. Tap Pay again to start a new one. You haven’t been charged.' });
       } else if (apiError && apiError.status >= 400 && apiError.status < 500 && apiError.status !== 429) {
-        showError({ title: 'We couldn’t start your payment', message: apiError.message });
+        showError({ title: 'We couldn’t start your payment', message: friendlyError(apiError, 'Try again.') });
       } else {
         showError({ title: 'We couldn’t start your payment', message: 'Something went wrong reaching our payment service. Check your connection and try again. You haven’t been charged.' });
       }
@@ -1067,7 +1068,7 @@ export default function BuyerCheckoutScreen() {
       const soldOut = soldOutFromError(err);
       if (apiError?.code === 'ACCOUNT_REQUIRED') {
         // The seller's Checkout settings require an account (no guest checkout).
-        showError({ title: 'Sign in to check out', message: apiError.message });
+        showError({ title: 'Sign in to check out', message: friendlyError(apiError, 'Sign in and try again.') });
       } else if (soldOut) {
         // Groups already paid keep their orders; only the claimed line goes.
         setVerifiedOrders(confirmed);
