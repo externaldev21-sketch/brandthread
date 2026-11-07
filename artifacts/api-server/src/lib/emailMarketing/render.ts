@@ -1,3 +1,4 @@
+import { formatMoney } from "../formatMoney";
 /** Renders a campaign into table-based, inline-styled HTML (black/white) plus a plain-text part. */
 import type { CampaignBody } from "./validation";
 
@@ -39,7 +40,7 @@ export function escapeHtml(s: unknown): string {
 }
 
 function money(cents: number): string {
-  return `$${(Math.max(0, cents) / 100).toFixed(2)}`;
+  return formatMoney(Math.max(0, cents));
 }
 
 const FONT = "Inter,-apple-system,Segoe UI,Helvetica,Arial,sans-serif";

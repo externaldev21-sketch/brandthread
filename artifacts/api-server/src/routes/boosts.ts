@@ -1,3 +1,4 @@
+import { formatMoney } from "../lib/formatMoney";
 /**
  * Paid Promotion / Boost Tool
  *
@@ -591,7 +592,7 @@ router.post("/:id/pay", rejectNativeStripeCheckout, express.json({ limit: "4kb" 
     }
 
     // ── Create new Checkout Session ────────────────────────────────────────
-    const budgetDollars = (boost.budgetCents / 100).toFixed(2);
+    const budgetDollars = formatMoney(boost.budgetCents);
     const productName = `Brandthread Boost · ${boost.durationDays}-day promotion`;
 
     const successUrl = returnUrl.includes("?")
@@ -610,7 +611,7 @@ router.post("/:id/pay", rejectNativeStripeCheckout, express.json({ limit: "4kb" 
               unit_amount: boost.budgetCents,
               product_data: {
                 name: productName,
-                description: `$${budgetDollars} budget · ${boost.durationDays}-day boost · post ${boost.targetId.slice(0, 8)}`,
+                description: `${budgetDollars} budget · ${boost.durationDays}-day boost · post ${boost.targetId.slice(0, 8)}`,
               },
             },
           },

@@ -1,3 +1,4 @@
+import { formatMoney } from "../lib/formatMoney";
 /**
  * Ad Campaign API
  *
@@ -631,10 +632,10 @@ router.post("/:id/pay", requirePermission("marketing"), rejectNativeStripeChecko
     }
 
     // ── Create new Checkout Session ────────────────────────────────────────
-    const budgetDollars = (campaign.budgetCents / 100).toFixed(2);
+    const budgetDollars = formatMoney(campaign.budgetCents);
     const budgetLine = campaign.dailyBudgetCents
-      ? `$${(campaign.dailyBudgetCents / 100).toFixed(2)}/day × ${campaign.durationDays} days = $${budgetDollars}`
-      : `${campaign.durationDays}-day ad · $${budgetDollars} budget`;
+      ? `${formatMoney(campaign.dailyBudgetCents)}/day × ${campaign.durationDays} days = ${budgetDollars}`
+      : `${campaign.durationDays}-day ad · ${budgetDollars} budget`;
     const productName = campaign.headline
       ? `Brandthread ad · ${campaign.headline}`
       : `Brandthread ad campaign`;

@@ -1,3 +1,4 @@
+import { formatMoney } from "../../lib/formatMoney";
 /**
  * Admin → growth & promotion tools.
  *
@@ -355,7 +356,7 @@ router.post("/boosts/:id/review", async (req, res) => {
       }
       await recordAdminAction(actor, {
         action: decision === "approve" ? "boost.approve" : "boost.reject", targetType: "boost", targetId: id,
-        summary: `${decision === "approve" ? "Approved" : "Rejected"} a promoted thread (${(boost.budgetCents / 100).toFixed(2)} USD)`,
+        summary: `${decision === "approve" ? "Approved" : "Rejected"} a promoted thread (${formatMoney(boost.budgetCents)})`,
         metadata: { sellerId: boost.sellerId, threadId: boost.targetId, budgetCents: boost.budgetCents, reason: reason || null },
       }, tx);
       return "ok" as const;

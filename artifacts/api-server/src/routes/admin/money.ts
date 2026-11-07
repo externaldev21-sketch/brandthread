@@ -1,3 +1,4 @@
+import { formatMoney } from "../../lib/formatMoney";
 /**
  * Admin → money actions and money dashboards (Revenue P1 4/7).
  * Every state change is written to the admin audit log in the same
@@ -138,7 +139,7 @@ router.post("/orders/:id/refund", async (req, res) => {
       onSucceeded: async (tx, r) => {
         await recordAdminAction(actor, {
           action: "order.refund", targetType: "order", targetId: id,
-          summary: `Refunded ${(r.amountCents / 100).toFixed(2)} on order #${r.order.order_number}${note ? `: ${note}` : ""}`,
+          summary: `Refunded ${formatMoney(r.amountCents)} on order #${r.order.order_number}${note ? `: ${note}` : ""}`,
           metadata: { amountCents: r.amountCents, reason: body.reason, refundId: r.refundId, note: note || null },
         }, tx);
       },

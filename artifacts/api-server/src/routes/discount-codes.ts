@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import { db, discountCodes, discountCodeUses, liveStreams, products, shopifyImportCollections, users } from "@workspace/db";
 import { broadcastToRoom } from "../ws/liveHub";
 import { eq, and, inArray, desc } from "drizzle-orm";
@@ -91,7 +91,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // product/collection/live-stream ownership checks and their messages.
 const discountIdParams = idParams("id");
 const discountFields = {
-  code: z.string().max(64).nullish(),
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,32}$/, "Use 3–32 letters, numbers, dashes or underscores.").nullish(),
   type: z.string().max(40).optional(),
   // Percent (1–100) or a fixed amount; never negative.
   value: z.number().finite().min(0).max(100_000_000).nullish(),
@@ -111,6 +111,14 @@ const discountFields = {
 };
 const createDiscountBody = bodyObject(discountFields);
 const updateDiscountBody = bodyObject({ ...discountFields, active: z.boolean().nullish() });
+const validateCode: RequestHandler = (req, res, next) => {
+  const result = discountFields.code.safeParse(req.body?.code);
+  if (!result.success) {
+    res.status(400).json({ error: "Use 3–32 letters, numbers, dashes or underscores." });
+    return;
+  }
+  next();
+};
 
 /** What a viewer may see of a live-only code (shared in the live, so the code itself is public to viewers). */
 export function toLiveCodePublic(code: typeof discountCodes.$inferSelect) {
@@ -205,7 +213,7 @@ router.get("/collections", async (req, res) => {
 });
 
 // POST / — create a new discount code
-router.post("/", requirePermission("marketing"), validateInput({ body: createDiscountBody }), async (req, res) => {
+router.post("/", requirePermission("marketing"), validateCode, validateInput({ body: createDiscountBody }), async (req, res) => {
   try {
     const sellerId = (req as any).clerkUserId as string;
     const {
@@ -478,14 +486,15 @@ router.get("/validate", async (req, res) => {
 // ─── Seller Parameterized Endpoints ──────────────────────────────────────────
 
 // PATCH /:id — update any editable field, or pause/resume via `active`
-router.patch("/:id", requirePermission("marketing"), validateInput({ params: discountIdParams, body: updateDiscountBody }), async (req, res) => {
+router.patch("/:id", requirePermission("marketing"), validateCode, validateInput({ params: discountIdParams, body: updateDiscountBody }), async (req, res) => {
   try {
     const sellerId = (req as any).clerkUserId as string;
-    const { id } = req.params;
+    const id = req.params.id as string;
     const {
-      active, expiresAt, startsAt, minOrderCents, maxUses, oneUsePerCustomer,
+      code, active, expiresAt, startsAt, minOrderCents, maxUses, oneUsePerCustomer,
       appliesTo, productIds, value, firstOrderOnly, collectionIds, maxUsesPerCustomer, minQuantity, scheduleTimeZone,
     } = req.body as {
+      code?: string | null;
       scheduleTimeZone?: string | null;
       firstOrderOnly?: boolean;
       collectionIds?: string[];
@@ -539,6 +548,7 @@ router.patch("/:id", requirePermission("marketing"), validateInput({ params: dis
       }
 
       const updates: Record<string, unknown> = {};
+      if (code != null) updates.code = code.trim().toUpperCase();
       if (active !== undefined) updates.active = active;
       if (startsAt !== undefined || expiresAt !== undefined || scheduleTimeZone !== undefined) {
         // Compare against whichever side isn't being changed.
@@ -634,10 +644,18 @@ router.delete("/:id", requirePermission("marketing"), validateInput({ params: di
     const sellerId = (req as any).clerkUserId as string;
     const { id } = req.params;
 
-    const [deleted] = await db
-      .delete(discountCodes)
-      .where(and(eq(discountCodes.id, id), eq(discountCodes.sellerId, sellerId)))
-      .returning();
+    const deleted = await db.transaction(async (tx) => {
+      const [current] = await tx.select().from(discountCodes)
+        .where(and(eq(discountCodes.id, id), eq(discountCodes.sellerId, sellerId))).for("update");
+      if (!current) return null;
+      const [use] = await tx.select({ id: discountCodeUses.id }).from(discountCodeUses)
+        .where(eq(discountCodeUses.discountCodeId, id)).limit(1);
+      if (current.usesCount > 0 || use) {
+        throw Object.assign(new Error("This code has been used, so it can't be deleted. Pause it instead."), { status: 400 });
+      }
+      const [removed] = await tx.delete(discountCodes).where(eq(discountCodes.id, id)).returning();
+      return removed;
+    });
 
     if (!deleted) {
       res.status(404).json({ error: "Discount code not found" });
@@ -647,6 +665,10 @@ router.delete("/:id", requirePermission("marketing"), validateInput({ params: di
     res.json({ success: true });
   } catch (err) {
     req.log.error({ err, discountCodeId: req.params.id }, "Failed to delete discount code");
+    if ((err as { status?: number }).status === 400) {
+      res.status(400).json({ error: (err as Error).message });
+      return;
+    }
     res.status(500).json({ error: "Internal server error" });
   }
 });

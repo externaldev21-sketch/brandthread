@@ -1,8 +1,10 @@
+import { formatMoney } from "../lib/formatMoney";
 /**
  * Buyer-facing authenticated endpoints.
  * Mounted at /api/buyer — all routes require Clerk auth.
  */
 import { sellerScopeRefusesDestination } from "../lib/sellerAccountScope";
+import { returnWindowForOrder } from "../lib/returnEligibility";
 import { checkoutAutomaticTax, loadSellerTaxSwitches, shippingProductData } from "../lib/sellerTaxSwitches";
 import { Router } from "express";
 import {
@@ -498,7 +500,7 @@ router.post("/cart/validate", validateRequest({ body: cartValidationBodySchema }
     if (seenCents !== null && seenCents !== row.priceCents) {
       issues.push({
         itemId, productName: row.productName, type: "price_changed",
-        message: `${row.productName} is now $${currentPrice.toFixed(2)}.`,
+        message: `${row.productName} is now ${formatMoney(currentPrice * 100)}.`,
         oldValue: seenCents / 100, newValue: currentPrice, canContinue: false,
       });
     }
@@ -1721,6 +1723,7 @@ router.get("/orders/:id", validateRequest({ params: uuidParamsSchema }), async (
         cancellationReason:      orders.cancellationReason,
         cancellationNotes:       orders.cancellationNotes,
         createdAt:               orders.createdAt,
+        sellerReturnPolicy:      users.returnPolicy,
         sellerCancelWindowHours: users.buyerCancelWindowHours,
         isGift:                  orders.isGift,
         giftTo:                  orders.giftTo,
@@ -1755,6 +1758,7 @@ router.get("/orders/:id", validateRequest({ params: uuidParamsSchema }), async (
       isCustomerVisible,
       // When the buyer's self-cancel closes (seller-set window, else the
       // 21-day default); null once the order can't be cancelled by status.
+      returnWindow: returnWindowForOrder(row, row.sellerReturnPolicy),
       buyerCancelDeadline: buyerCancelDeadline(row.status, row.createdAt, row.sellerCancelWindowHours),
       items,
       ...giftResponse(row),

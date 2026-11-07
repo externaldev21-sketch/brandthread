@@ -1,3 +1,4 @@
+import { formatMoney } from "../formatMoney";
 /**
  * Carrier label adjustments (re-weigh / re-size surcharges).
  *
@@ -56,7 +57,7 @@ export function adjustmentInputError(input: Partial<LabelAdjustmentInput>): stri
 }
 
 function dollars(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`;
+  return formatMoney(cents);
 }
 
 export async function recordLabelAdjustment(

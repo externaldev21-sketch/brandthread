@@ -11,6 +11,7 @@
  * an empty thumbnail frame.
  */
 import { checkoutSessions, db, orders, productVariants, products, users } from "@workspace/db";
+import { sellerNameSql } from "./sellerName";
 import { eq, inArray } from "drizzle-orm";
 import type { EmailStoreBranding } from "./brandthreadEmail";
 import { giftCentsForCheckouts } from "./giftCards/service";
@@ -43,7 +44,7 @@ export function storeBrandingFromRow(row: StoreRow | null | undefined): EmailSto
 
 const storeColumns = {
   brandName: users.brandName,
-  displayName: users.displayName,
+  displayName: sellerNameSql,
   name: users.name,
   logoUrl: users.logoUrl,
   profileImageUrl: users.profileImageUrl,

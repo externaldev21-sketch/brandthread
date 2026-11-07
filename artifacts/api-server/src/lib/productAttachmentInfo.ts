@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 /**
  * Live product info for 'product' message attachments (chat product cards —
  * item 70). A product card's title/price/image are cached on the message
@@ -24,7 +25,7 @@ export interface ProductAttachmentInfo {
 }
 
 function formatCents(cents: number): string {
-  return `$${(Math.max(0, cents) / 100).toFixed(2)}`;
+  return formatMoney(Math.max(0, cents));
 }
 
 /** Fetch live name/image/price/availability for a set of product IDs. */

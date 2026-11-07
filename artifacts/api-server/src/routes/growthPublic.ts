@@ -1,3 +1,4 @@
+import { formatMoney } from "../lib/formatMoney";
 /**
  * Public (unauthenticated) growth handlers, mounted at the site root like
  * /u/:username (see app.ts):
@@ -70,7 +71,7 @@ export async function logBioEvent(req: Request, sellerId: string, kind: string, 
   }).catch((err) => req.log?.warn({ err }, "bio event insert failed"));
 }
 
-const usd = (cents: number) => `$${(Math.max(0, cents) / 100).toFixed(2)}`;
+const usd = (cents: number) => formatMoney(Math.max(0, cents));
 
 export async function bioPageHandler(req: Request, res: Response): Promise<void> {
   try {

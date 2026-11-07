@@ -30,7 +30,7 @@
  * refund amount field (partial refunds, "$X available for refund"), "Refund
  * when the carrier delivers it" (approve now, refund on delivery to the seller), and
  * "Send prepaid return label" (POST /api/return-labels/:id, which approves and
- * refunds on scan). `?decline=1` (Decline on the returns list) opens the
+ * refunds on delivery to the seller). `?decline=1` (Decline on the returns list) opens the
  * reason form directly.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -93,7 +93,7 @@ export default function ReturnDetailScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [showDenyForm, setShowDenyForm] = useState(decline === '1');
   const [denyReason, setDenyReason] = useState('');
-  // Item 52: partial refund, refund on scan, prepaid return label.
+  // Partial refund, refund on delivery to the seller, prepaid return label.
   const [refundText, setRefundText] = useState('');
   const [refundOnScan, setRefundOnScan] = useState(false);
   const [showLabelForm, setShowLabelForm] = useState(false);

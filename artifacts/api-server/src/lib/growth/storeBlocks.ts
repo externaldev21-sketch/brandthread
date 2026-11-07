@@ -1,3 +1,4 @@
+import { formatMoney } from "../formatMoney";
 /**
  * Store blocks — the product cards on the seller's store (Stan Store's
  * "products"). Two kinds only:
@@ -58,7 +59,7 @@ export function shipByLabel(shipBy: Date | null | undefined, now = new Date()): 
 export function priceLabel(cents: number | null | undefined): string {
   if (cents == null || !Number.isFinite(cents)) return "";
   const v = Math.max(0, Math.round(cents)) / 100;
-  return `$${Number.isInteger(v) ? v.toFixed(0) : v.toFixed(2)}`;
+  return formatMoney(v * 100).replace(/\.00$/, "");
 }
 
 /**

@@ -1,3 +1,4 @@
+import { formatMoney as formatMoneyExact } from "./formatMoney";
 /**
  * Buyer/seller notifications for stock and price changes on a product
  * variant. Both write paths (inventory.ts's quick adjust and products.ts's
@@ -181,7 +182,7 @@ export function isOutsideSavedAlertWindow(lastAlertedAt: Date | null | undefined
 }
 
 export function formatAlertPrice(priceCents: number): string {
-  return `$${(priceCents / 100).toFixed(2)}`;
+  return formatMoneyExact(priceCents);
 }
 
 export function savedAlertCopy(

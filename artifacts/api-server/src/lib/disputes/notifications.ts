@@ -1,3 +1,4 @@
+import { formatMoney as formatMoneyExact } from "../formatMoney";
 /** Seller notification copy for disputes, and which disputes are due a reminder. */
 
 export type DisputeNotificationKind = "created" | "evidence_due_soon" | "won" | "lost";
@@ -9,7 +10,7 @@ export function formatDisputeAmount(amountCents: number, currency: string): stri
     return new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() })
       .format(amountCents / 100);
   } catch {
-    return `${(amountCents / 100).toFixed(2)} ${currency.toUpperCase()}`;
+    return formatMoneyExact(amountCents, currency.toUpperCase());
   }
 }
 

@@ -292,6 +292,10 @@ export default function DiscountsScreen() {
         }
       }
     }
+    if (code.trim() && !/^[A-Z0-9_-]{3,32}$/i.test(code.trim())) {
+      Alert.alert('Invalid code', 'Use 3–32 letters, numbers, dashes or underscores.');
+      return;
+    }
     if (appliesTo === 'specific_products' && selectedProductIds.length === 0) {
       Alert.alert('Select products', 'Choose at least one product this code applies to.');
       return;
@@ -324,7 +328,7 @@ export default function DiscountsScreen() {
     setSaving(true);
     try {
       const payload: any = {
-        code: code.trim() || undefined,
+        code: code.trim().toUpperCase() || undefined,
         type: discType,
         value: discType === 'percentage' ? percent : discType === 'fixed' ? parseFloat(fixedValue) : 0,
         minOrderCents: minOrderCents ?? 0,
@@ -411,9 +415,9 @@ export default function DiscountsScreen() {
             return;
           }
           try { await api.discountCodes.delete(d.id); }
-          catch {
+          catch (err) {
             loadDiscounts();
-            Alert.alert("Couldn't delete the code", 'Check your connection and try again.');
+            Alert.alert("Couldn't delete the code", apiErrorMessage(err, 'Check your connection and try again.'));
           }
         },
       },
@@ -563,7 +567,7 @@ export default function DiscountsScreen() {
               <TextInput
                 style={s.input}
                 value={code}
-                onChangeText={t => setCode(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                onChangeText={t => setCode(t.toUpperCase())}
                 placeholder="e.g. SAVE20"
                 placeholderTextColor={MUTED}
                 autoCapitalize="characters"

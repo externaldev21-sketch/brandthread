@@ -542,6 +542,7 @@ export interface BuyerDelivery {
 // ─── Buyer view ───────────────────────────────────────────────────────────────
 
 export interface BuyerOrderView {
+  returnWindow?: { days: number; deadline: string | null; eligible: boolean; reason: string | null };
   /** "Gift this" (checkout): null/absent when the order is not a gift. */
   gift?: { to: string | null; from: string | null; message: string | null } | null;
   id: string;

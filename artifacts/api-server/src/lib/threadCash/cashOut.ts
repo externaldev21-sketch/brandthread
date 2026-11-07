@@ -1,3 +1,4 @@
+import { formatMoney } from "../formatMoney";
 /**
  * Seller Thread Cash cash-out: converts a seller's earned Thread Cash
  * (paid-funded Live gifts — thread_cash_entries source 'live_gift' with
@@ -98,7 +99,7 @@ export async function cashOutThreadCash(
     const balance = await getBalanceCents(tx, sellerId);
     if (threadCashCents > balance) {
       throw new ThreadCashError(
-        `Insufficient Thread Cash. You have $${(balance / 100).toFixed(2)}.`,
+        `Insufficient Thread Cash. You have ${formatMoney(balance)}.`,
         400,
         "INSUFFICIENT_THREAD_CASH",
       );
@@ -110,7 +111,7 @@ export async function cashOutThreadCash(
     if (threadCashCents > cashable) {
       throw new ThreadCashError(
         cashable > 0
-          ? `You can withdraw up to $${(cashable / 100).toFixed(2)}. Promo credit isn't withdrawable — it can be spent in Brandthread.`
+          ? `You can withdraw up to ${formatMoney(cashable)}. Promo credit isn't withdrawable — it can be spent in Brandthread.`
           : "Promo credit isn't withdrawable — it can be spent in Brandthread. Only Thread Cash buyers paid for can be cashed out.",
         400,
         "THREAD_CASH_NOT_CASHABLE",
@@ -120,7 +121,7 @@ export async function cashOutThreadCash(
     const recovery = await payoutPauseForRecovery(tx, sellerId);
     if (recovery.paused) {
       throw new ThreadCashError(
-        `Payouts are paused while $${(recovery.owedCents / 100).toFixed(2)} of seller debt is recovered from your upcoming order payouts.`,
+        `Payouts are paused while ${formatMoney(recovery.owedCents)} of seller debt is recovered from your upcoming order payouts.`,
         409,
         "PAYOUTS_PAUSED_RECOVERY",
       );
@@ -158,8 +159,8 @@ export async function cashOutThreadCash(
       referenceId: transfer.id,
       idempotencyKey,
       note: feeCents > 0
-        ? `Cashed out $${(threadCashCents / 100).toFixed(2)} Thread Cash for $${(payoutCents / 100).toFixed(2)} (fee $${(feeCents / 100).toFixed(2)})`
-        : `Cashed out $${(threadCashCents / 100).toFixed(2)} Thread Cash for $${(payoutCents / 100).toFixed(2)}`,
+        ? `Cashed out ${formatMoney(threadCashCents)} Thread Cash for ${formatMoney(payoutCents)} (fee ${formatMoney(feeCents)})`
+        : `Cashed out ${formatMoney(threadCashCents)} Thread Cash for ${formatMoney(payoutCents)}`,
     });
 
     await postLedgerTransaction(tx, {

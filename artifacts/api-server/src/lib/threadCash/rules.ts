@@ -1,3 +1,4 @@
+import { formatMoney } from "../formatMoney";
 /**
  * Thread Cash rules, in one place: what earns, what expires, and every cap
  * that bounds spending or sending. Pure (no DB, no clock) so the wallet, the
@@ -86,7 +87,7 @@ export function redemptionCapViolation(
   if (maxRedemptionPerOrderCents == null || amountCents <= maxRedemptionPerOrderCents) return null;
   return {
     maxCents: maxRedemptionPerOrderCents,
-    message: `You can apply up to $${(maxRedemptionPerOrderCents / 100).toFixed(2)} of Thread Cash per order.`,
+    message: `You can apply up to ${formatMoney(maxRedemptionPerOrderCents)} of Thread Cash per order.`,
   };
 }
 

@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 /**
  * Pure rules for the F6 live-commerce additions (unit-tested in
  * lib/__tests__/liveShopping.test.ts):
@@ -72,6 +73,6 @@ export function purchaseText(productTitles: string[]): string {
 
 /** "sent $5 Thread Cash" — the gift as the buyer sent it. */
 export function giftText(grossCents: number): string {
-  const dollars = grossCents % 100 === 0 ? `$${grossCents / 100}` : `$${(grossCents / 100).toFixed(2)}`;
+  const dollars = formatMoney(grossCents).replace(/\.00$/, "");
   return `sent ${dollars} Thread Cash`;
 }

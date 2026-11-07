@@ -34,7 +34,11 @@ import { call, seedBuyer, seedSeller, startApp, uid, waitFor } from "../../lib/m
 
 let app: { base: string; close: () => Promise<void> };
 beforeAll(async () => {
-  app = await startApp((server) => server.use("/api/returns", returnsRouter));
+  const { default: buyerRouter } = await import("../buyer");
+  app = await startApp((server) => {
+    server.use("/api/returns", returnsRouter);
+    server.use("/api/buyer", buyerRouter);
+  });
 });
 afterAll(async () => { await app?.close(); });
 beforeEach(() => { published.length = 0; sentEmails.length = 0; });
@@ -58,8 +62,40 @@ async function seedDeliveredOrder(sellerId: string, buyerId: string) {
 }
 
 describe("POST /api/returns (buyer return request)", () => {
+  it("includes the server's seller-specific window on buyer order detail", async () => {
+    const seller = await seedSeller("return-window");
+    const buyer = await seedBuyer("return-window");
+    await db.update(users).set({ returnPolicy: "Returns accepted within 14 days" }).where(eq(users.clerkId, seller));
+    const { order } = await seedDeliveredOrder(seller, buyer);
+    const detail = await call(app.base, "GET", `/api/buyer/orders/${order.id}`, buyer);
+    expect(detail.status).toBe(200);
+    expect(detail.body.returnWindow).toMatchObject({ days: 14, eligible: true });
+    expect(detail.body.returnWindow.deadline).toBe(new Date(order.deliveredAt!.getTime() + 14 * 86400000).toISOString());
+    await db.update(orders).set({ deliveredAt: new Date(Date.now() - 15 * 86400000) }).where(eq(orders.id, order.id));
+    expect((await call(app.base, "GET", `/api/buyer/orders/${order.id}`, buyer)).body.returnWindow)
+      .toMatchObject({ eligible: false, reason: "RETURN_WINDOW_CLOSED" });
+    await db.update(orders).set({ deliveredAt: null, status: "shipped" }).where(eq(orders.id, order.id));
+    expect((await call(app.base, "GET", `/api/buyer/orders/${order.id}`, buyer)).body.returnWindow)
+      .toMatchObject({ eligible: false, deadline: null, reason: "RETURN_NOT_DELIVERED" });
+  });
+
+  it("does not expose an unexpected database error in a return response", async () => {
+    const select = vi.spyOn(db, "select").mockImplementationOnce(() => {
+      throw new Error("private database / Stripe diagnostic");
+    });
+    try {
+      const result = await call(app.base, "GET", "/api/returns/buyer", "buyer");
+      expect(result.status).toBe(500);
+      expect(result.body.error).toBe("Something went wrong. Try again.");
+      expect(JSON.stringify(result.body)).not.toContain("private database");
+    } finally {
+      select.mockRestore();
+    }
+  });
+
   it("stores the order's real items, keeps only the buyer's uploaded photos, and tells the seller", async () => {
     const seller = await seedSeller("ret-a");
+    await db.update(users).set({ brandName: "Public store", name: "Private seller name" }).where(eq(users.clerkId, seller));
     const buyer = await seedBuyer("ret-a");
     const { order, line } = await seedDeliveredOrder(seller, buyer);
     const photo = `${evidencePrefix(buyer)}photo-1`;
@@ -92,7 +128,12 @@ describe("POST /api/returns (buyer return request)", () => {
     // Both sides can read it back with names; nobody else can.
     const asSeller = await call(app.base, "GET", `/api/returns/${created.body.id}`, seller);
     expect(asSeller.status).toBe(200);
-    expect(asSeller.body).toMatchObject({ orderNumber: order.orderNumber, sellerName: "Seller ret-a", status: "pending" });
+    expect(asSeller.body).toMatchObject({ orderNumber: order.orderNumber, sellerName: "Public store", status: "pending" });
+    const list = await call(app.base, "GET", "/api/returns/buyer", buyer);
+    expect(list.body.find((row: any) => row.id === created.body.id)?.sellerName).toBe("Public store");
+    await db.update(users).set({ brandName: null, displayName: null }).where(eq(users.clerkId, seller));
+    const nameless = await call(app.base, "GET", `/api/returns/${created.body.id}`, buyer);
+    expect(nameless.body.sellerName).not.toBe("Private seller name");
     expect(typeof asSeller.body.buyerName).toBe("string");
     expect((await call(app.base, "GET", `/api/returns/${created.body.id}`, buyer)).status).toBe(200);
     const stranger = await seedBuyer("ret-a-stranger");
@@ -237,6 +278,11 @@ describe("POST /api/returns (buyer return request)", () => {
     const approved = await approve();
     expect(approved.status).toBe(200);
     expect(approved.body).toMatchObject({ status: "approved", refundOnScan: true });
+    await waitFor(async () => published.find((notification) => notification.type === "return_approved"));
+    expect(published.find((notification) => notification.type === "return_approved")?.body)
+      .toBe("Send it back with the prepaid label in the app. You'll be refunded when it reaches the seller.");
+    await waitFor(async () => sentEmails.find((email) => email.status === "approved"));
+    expect(sentEmails.find((email) => email.status === "approved")).toMatchObject({ prepaidLabel: true });
   });
 
   it("still publishes buyer notifications without an email address", async () => {
@@ -252,6 +298,8 @@ describe("POST /api/returns (buyer return request)", () => {
     expect(denied.status).toBe(200);
     await waitFor(async () => published.find((notification) => notification.userId === buyer && notification.type === "return_denied"));
     expect(sentEmails.filter((email) => email.orderNumber === order.orderNumber)).toHaveLength(0);
+    // Do not leave a globally unique empty email behind for other job fixtures.
+    await db.update(users).set({ email: `${buyer}@money-tests.invalid` }).where(eq(users.clerkId, buyer));
   });
 });
 

@@ -1,3 +1,4 @@
+import { formatMoney } from "../lib/formatMoney";
 /**
  * Brandthread AI Support Chat — account-aware customer support chatbot.
  *
@@ -147,7 +148,7 @@ async function buildUserContext(clerkId: string): Promise<{ role: string; summar
       // Bank payouts — status from Stripe Connect payout webhooks.
       const bankPayouts = await recentSellerPayouts(clerkId, 5).catch(() => []);
 
-      const cents = (n: number) => `$${(n / 100).toFixed(2)}`;
+      const cents = (n: number) => formatMoney(n);
       const orderStatusCount = (status: string) =>
         sellerOrders.filter(o => o.status === status).length;
 
@@ -199,7 +200,7 @@ async function buildUserContext(clerkId: string): Promise<{ role: string; summar
     }
 
     // ── Buyer context ──────────────────────────────────────────────────────────
-    const cents = (n: number) => `$${((n ?? 0) / 100).toFixed(2)}`;
+    const cents = (n: number) => formatMoney(n ?? 0);
     const orderStatusCount = (status: string) =>
       buyerOrders.filter(o => o.status === status).length;
 

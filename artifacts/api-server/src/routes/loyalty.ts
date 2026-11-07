@@ -1,3 +1,4 @@
+import { formatMoney } from "../lib/formatMoney";
 /**
  * Buyer Loyalty / Rewards Points
  *
@@ -414,7 +415,7 @@ export async function redeemLoyaltyPoints(
       points:      -points,
       source:      "redemption",
       referenceId: token,
-      note:        `Redeemed ${points} pts for $${(discountCents / 100).toFixed(2)} off`,
+      note:        `Redeemed ${points} pts for ${formatMoney(discountCents)} off`,
     });
 
     return { token, pointsUsed: points, discountCents };

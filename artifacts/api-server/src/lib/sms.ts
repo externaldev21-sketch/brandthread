@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 /**
  * Opt-in SMS order updates over Twilio Programmable Messaging.
  *
@@ -163,7 +164,7 @@ export type OrderSmsContext = {
 };
 
 function money(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
+  return formatMoney(cents);
 }
 
 export function composeOrderSms(kind: OrderSmsKind, ctx: OrderSmsContext): string {

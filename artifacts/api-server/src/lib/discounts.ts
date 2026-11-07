@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 /**
  * Shared discount-code rule engine.
  *
@@ -148,7 +149,7 @@ export async function validateDiscountCode(input: {
     }
   }
   if (input.cartSubtotalCents < (discount.minOrderCents ?? 0)) {
-    throw new DiscountValidationError("MIN_ORDER_NOT_MET", `Spend $${((discount.minOrderCents ?? 0) / 100).toFixed(2)} or more to use this code.`, {
+    throw new DiscountValidationError("MIN_ORDER_NOT_MET", `Spend ${formatMoney(discount.minOrderCents ?? 0)} or more to use this code.`, {
       minOrderCents: discount.minOrderCents,
     });
   }
@@ -198,7 +199,7 @@ export async function validateDiscountCode(input: {
       break;
     case "fixed":
       appliedAmountCents = Math.min(Math.round(value * 100), eligibleCents);
-      description = `$${value.toFixed(2)} off`;
+      description = `${formatMoney(value * 100)} off`;
       break;
     case "free_shipping":
       appliedAmountCents = 0;

@@ -539,6 +539,7 @@ export function adaptOrderDetail(row: OrderDetailRow): BuyerOrderView {
   const status = (row.status === 'pending' ? 'new' : row.status === 'fulfilled' ? 'ready_to_ship' : (row.status ?? 'new')) as OrderStatus;
   return {
     id:                row.id,
+    returnWindow:      row.returnWindow,
     orderNumber:       row.orderNumber,
     sellerId:          row.ownerId ?? '',
     sellerName:        row.sellerDisplayName ?? 'Seller',
@@ -1014,11 +1015,11 @@ export default function BuyerOrderDetailScreen() {
   // is a no-op there.)
   function handleRequestReturn() {
     if (!order) return;
-    if (returnRequest?.id) {
+    if (returnRequest?.id && (returnRequest.status === 'pending' || returnRequest.status === 'approved')) {
       router.push(('/return-detail?returnId=' + encodeURIComponent(returnRequest.id)) as never);
       return;
     }
-    if (isReturnEligible(order.status)) {
+    if (order.returnWindow?.eligible) {
       router.push(('/return-request?orderId=' + encodeURIComponent(order.id)) as never);
     }
   }
@@ -1475,7 +1476,7 @@ export default function BuyerOrderDetailScreen() {
             </>
           )}
           {/* Once a return exists, its status card above is the one way in. */}
-          {!returnRequest && isReturnEligible(order.status) ? (
+          {(!returnRequest || returnRequest.status === 'refunded' || returnRequest.status === 'denied') && order.returnWindow?.eligible ? (
             <SecondaryButton
               label="Request return"
               icon="refresh-ccw"

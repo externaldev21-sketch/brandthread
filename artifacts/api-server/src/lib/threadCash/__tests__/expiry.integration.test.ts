@@ -174,6 +174,25 @@ describe("redeemThreadCash", () => {
     await expect(redeemThreadCash(buyer, 50, `k-${crypto.randomUUID()}`)).rejects.toMatchObject({ code: "INSUFFICIENT_THREAD_CASH" });
   });
 
+  it("formats warning and earned dates in the buyer's timezone with grouped dollars", async () => {
+    await setConfig(30);
+    const buyer = await makeBuyer();
+    await db.update(users).set({ timezone: "America/Los_Angeles" }).where(eq(users.clerkId, buyer));
+    const now = new Date("2026-03-01T12:00:00Z");
+    await db.insert(threadCashEntries).values({
+      buyerId: buyer, amountCents: 123456, source: "daily_checkin", funding: "promo",
+      referenceId: crypto.randomUUID(), createdAt: new Date("2026-02-04T01:00:00Z"),
+    });
+    await runThreadCashExpiry(now);
+    const [notice] = await db.select().from(notificationsFeed).where(eq(notificationsFeed.userId, buyer));
+    expect(notice.title).toBe("$1,234.56 Thread Cash expires soon");
+    expect(notice.body).toBe("Use it by Mar 5 before it expires.");
+    await runThreadCashExpiry(new Date("2026-03-07T12:00:00Z"));
+    const ledger = await db.select().from(threadCashEntries).where(eq(threadCashEntries.buyerId, buyer));
+    expect(ledger.find(row => row.source === "expiry")?.note)
+      .toBe("Expired $1,234.56 Thread Cash earned Feb 3, 2026");
+  });
+
   it("enforces the per-order cap", async () => {
     await setConfig(null, 500);
     const buyer = await makeBuyer();

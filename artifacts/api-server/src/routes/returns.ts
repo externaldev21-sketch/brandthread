@@ -1,4 +1,6 @@
 import express, { Router } from "express";
+import { sellerNameSql } from "../lib/sellerName";
+import { formatMoney } from "../lib/formatMoney";
 import { db, returns, orders, orderItems, users } from "@workspace/db";
 import { eq, and, inArray, sql } from "drizzle-orm";
 import { z } from "@workspace/api-zod";
@@ -136,7 +138,7 @@ const RETURN_STATUS_COPY: Record<"pending" | "approved" | "denied" | "refunded",
     title: "Refund issued",
     body: (orderNumber, refundAmountCents) =>
       refundAmountCents
-        ? `A refund of $${(refundAmountCents / 100).toFixed(2)} was issued for order #${orderNumber}.`
+        ? `A refund of ${formatMoney(refundAmountCents)} was issued for order #${orderNumber}.`
         : `A refund was issued for order #${orderNumber}.`,
   },
 };
@@ -148,6 +150,7 @@ async function notifyReturnStatus(returnId: string, status: "pending" | "approve
       buyerEmail: users.email,
       orderId: returns.orderId,
       orderNumber: orders.orderNumber,
+      refundOnScan: returns.refundOnScan,
       refundMethod: sql<string | null>`(SELECT r.method FROM order_refunds r WHERE r.idempotency_key = 'return/' || ${returns.id} AND r.state = 'succeeded' LIMIT 1)`,
     })
     .from(returns)
@@ -166,7 +169,9 @@ async function notifyReturnStatus(returnId: string, status: "pending" | "approve
     category: "returns",
     type: copy.type,
     title: copy.title,
-    body: copy.body(row.orderNumber, refundAmountCents),
+    body: status === "approved" && row.refundOnScan
+      ? "Send it back with the prepaid label in the app. You'll be refunded when it reaches the seller."
+      : copy.body(row.orderNumber, refundAmountCents),
     targetId: returnId,
     targetType: "return",
     cta: "View return",
@@ -184,6 +189,7 @@ async function notifyReturnStatus(returnId: string, status: "pending" | "approve
     refundAmountCents,
     refundMethod: row.refundMethod === "original" || row.refundMethod === "thread_cash" || row.refundMethod === "store_credit" ? row.refundMethod : null,
     sellerResponse,
+    prepaidLabel: row.refundOnScan,
     store: await loadStoreBrandingForOrderSafe(row.orderId),
     idempotencyKey: `return-status/${returnId}/${status}`,
   });
@@ -355,7 +361,8 @@ router.post("/", validateInput({ body: createReturnBody }), async (req, res) => 
     return res.status(201).json(await signEvidence(created));
   } catch (err: any) {
     const status = err.status ?? 500;
-    return res.status(status).json({ error: err.message ?? "Internal server error", code: err.code });
+    req.log.error({ err }, "Return request failed");
+    return res.status(status).json({ error: status >= 500 ? "Something went wrong. Try again." : err.message, code: status < 500 ? err.code : undefined });
   }
 });
 
@@ -390,7 +397,7 @@ router.get("/buyer", async (req, res) => {
         updatedAt: returns.updatedAt,
         orderNumber: orders.orderNumber,
         totalCents: orders.totalCents,
-        sellerName: sql<string>`COALESCE(${users.brandName}, ${users.displayName}, 'Seller')`,
+        sellerName: sellerNameSql,
       })
       .from(returns)
       .innerJoin(orders, eq(orders.id, returns.orderId))
@@ -404,7 +411,8 @@ router.get("/buyer", async (req, res) => {
     return res.json(await Promise.all(rows.map(signEvidence)));
   } catch (err: any) {
     const status = err.status ?? 500;
-    return res.status(status).json({ error: err.message ?? "Internal server error" });
+    req.log.error({ err }, "Return request failed");
+    return res.status(status).json({ error: status >= 500 ? "Something went wrong. Try again." : err.message });
   }
 });
 
@@ -455,7 +463,8 @@ router.get("/", async (req, res) => {
     return res.json(await Promise.all(rows.map(signEvidence)));
   } catch (err: any) {
     const status = err.status ?? 500;
-    return res.status(status).json({ error: err.message ?? "Internal server error" });
+    req.log.error({ err }, "Return request failed");
+    return res.status(status).json({ error: status >= 500 ? "Something went wrong. Try again." : err.message });
   }
 });
 
@@ -489,7 +498,7 @@ router.get("/:id", async (req, res) => {
         updatedAt: returns.updatedAt,
         orderNumber: orders.orderNumber,
         totalCents: orders.totalCents,
-        sellerName: sql<string>`(SELECT COALESCE(u.brand_name, u.display_name, u.name, 'Seller') FROM users u WHERE u.clerk_id = ${returns.sellerId} LIMIT 1)`,
+        sellerName: sql<string>`(SELECT ${sellerNameSql} FROM ${users} WHERE ${users.clerkId} = ${returns.sellerId} LIMIT 1)`,
         buyerName: sql<string>`(SELECT COALESCE(u.display_name, u.name, 'Buyer') FROM users u WHERE u.clerk_id = ${returns.buyerId} LIMIT 1)`,
         // How the refund was actually paid (card / Thread Cash / store credit), once it was.
         refundMethod: sql<string | null>`(SELECT r.method FROM order_refunds r WHERE r.idempotency_key = 'return/' || ${returns.id} AND r.state = 'succeeded' LIMIT 1)`,
@@ -510,7 +519,8 @@ router.get("/:id", async (req, res) => {
     return res.json(await signEvidence(row));
   } catch (err: any) {
     const status = err.status ?? 500;
-    return res.status(status).json({ error: err.message ?? "Internal server error" });
+    req.log.error({ err }, "Return request failed");
+    return res.status(status).json({ error: status >= 500 ? "Something went wrong. Try again." : err.message });
   }
 });
 
@@ -688,7 +698,8 @@ router.patch("/:id/status", validateInput({ params: returnIdParams, body: return
     }
   } catch (err: any) {
     const status = err.status ?? 500;
-    return res.status(status).json({ error: err.message ?? "Internal server error" });
+    req.log.error({ err }, "Return request failed");
+    return res.status(status).json({ error: status >= 500 ? "Something went wrong. Try again." : err.message });
   }
 });
 

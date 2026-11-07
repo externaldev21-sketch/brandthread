@@ -1,3 +1,4 @@
+import { formatMoney } from "../lib/formatMoney";
 import dns from "dns/promises";
 import { allowStoreUnlock, handleStoreUnlock, sendStorePasswordPage, storeLockedFor, storePasswordRequired, storeUnlockToken } from "../lib/storePasswordGate";
 import { applyStoreSettingsEffects, effectiveStoreSettings, storeAnalyticsEnabled } from "../lib/storeSettingsEffects";
@@ -249,7 +250,7 @@ function normalizeThreadTheme(value: unknown): Record<string, unknown> {
 }
 
 function formatUsdCents(cents: number): string {
-  return `$${(Math.max(0, cents) / 100).toFixed(2)}`;
+  return formatMoney(Math.max(0, cents));
 }
 
 /**
@@ -648,7 +649,7 @@ ${builder.pagesHtml}
     if (count === 0) { bar.style.display = "none"; return; }
     bar.style.display = "flex";
     document.getElementById("bt-cart-count").textContent = count + (count === 1 ? " item" : " items");
-    document.getElementById("bt-cart-subtotal").textContent = "$" + (subtotal / 100).toFixed(2);
+    document.getElementById("bt-cart-subtotal").textContent = (subtotal / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
   }
   function addToCart(btn) {
     var items = readCart();

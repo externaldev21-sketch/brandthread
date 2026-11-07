@@ -40,6 +40,19 @@ beforeEach(() => {
 });
 
 describe("dispute email", () => {
+  it("tells prepaid-return buyers to send the parcel and wait for delivery", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test_dummy");
+    vi.stubEnv("RESEND_FROM_EMAIL", "Brandthread <orders@brandthread.app>");
+    const send = vi.fn(async (_url: unknown, _init?: RequestInit) => ({ ok: true, status: 200, json: async () => ({ id: "email" }) }));
+    vi.stubGlobal("fetch", send);
+    expect(await sendReturnStatusEmail({
+      to: "buyer@example.com", orderNumber: "BT-1234", status: "approved",
+      prepaidLabel: true, idempotencyKey: "test-prepaid-return",
+    })).toBe(true);
+    const payload = JSON.parse(String(send.mock.calls[0]![1]!.body));
+    expect(payload.html).toContain("Send it back with the prepaid label in the app.");
+    expect(payload.html).toContain("refunded when it reaches the seller.");
+  });
   it("keeps marketing footers distinct and requires a real mailing-address configuration", () => {
     const options = { preheader: "News", title: "News", bodyHtml: "<p>News</p>", marketing: { unsubscribeUrl: "https://brandthread.app/api/public/emails/unsubscribe/test" } };
     const html = renderBrandthreadEmail(options);

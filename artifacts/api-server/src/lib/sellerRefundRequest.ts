@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 /**
  * Validation for a seller-issued refund (POST /api/orders/:id/refund).
  *
@@ -80,5 +81,5 @@ export function sellerRefundBlockedReason(order: {
 }
 
 export function formatRefundAmount(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
+  return formatMoney(cents);
 }

@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 /**
  * Durable winner/runner-up lifecycle. A PostgreSQL session advisory lock
  * serializes workers across replicas. Auction-row locks fence checkout claims.
@@ -152,7 +153,7 @@ async function notifyOffer(a: Row): Promise<void> {
     userId: a.winner_user_id, category: "order", type: paid ? "auction_paid" : "auction_payment_due",
     title: paid ? "Auction payment received" : Number(a.offer_number) ? "Your auction offer" : "Complete your auction payment",
     body: paid ? `${a.product_name}: your saved-card payment succeeded.`
-      : `${a.product_name} is offered at $${(Number(a.current_bid_cents) / 100).toFixed(2)} plus shipping and tax. Pay by ${new Date(a.pay_by).toISOString()}.`,
+      : `${a.product_name} is offered at ${formatMoney(Number(a.current_bid_cents))} plus shipping and tax. Pay by ${new Date(a.pay_by).toISOString()}.`,
     targetId: a.stream_id, targetType: "live", targetImageUrl: a.image_uri,
   });
   await db.execute(sql`

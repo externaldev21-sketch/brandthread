@@ -1,3 +1,4 @@
+import { formatMoney } from "../formatMoney";
 /**
  * Thread Cash wallet: balance, daily check-in award, and checkout redemption
  * reservation. Same append-only, SUM()-is-the-balance shape as
@@ -432,7 +433,7 @@ export async function redeemThreadCash(
       await postDueExpiries(tx, buyerId, activeExpiryDays(config), new Date());
       const balance = await getBalanceCents(tx, buyerId);
       if (amountCents > balance) {
-        throw new ThreadCashError(`Insufficient Thread Cash. You have $${(balance / 100).toFixed(2)}.`, 400, "INSUFFICIENT_THREAD_CASH");
+        throw new ThreadCashError(`Insufficient Thread Cash. You have ${formatMoney(balance)}.`, 400, "INSUFFICIENT_THREAD_CASH");
       }
       const token = `TCASH-${buyerId.slice(-6).toUpperCase()}-${randomUUID().toUpperCase()}`;
       // Promo credit is spent before paid Thread Cash (lib/threadCash/funding.ts).
@@ -442,7 +443,7 @@ export async function redeemThreadCash(
         source: "redemption",
         referenceId: token,
         idempotencyKey,
-        note: `Redeemed $${(amountCents / 100).toFixed(2)} Thread Cash`,
+        note: `Redeemed ${formatMoney(amountCents)} Thread Cash`,
       }, amountCents, split);
       return { token, discountCents: amountCents };
     });
@@ -652,7 +653,7 @@ async function returnOpenChildren(executor: DbExecutor, buyerId: string, rows: C
       source: "redemption_cancelled",
       referenceId: child.referenceId,
       idempotencyKey: `redemption-cancel:${child.referenceId}`,
-      note: `Returned $${(cents / 100).toFixed(2)} Thread Cash from checkout`,
+      note: `Returned ${formatMoney(cents)} Thread Cash from checkout`,
     });
     returned += cents;
   }
@@ -735,7 +736,7 @@ export async function splitThreadCashRedemption(buyerId: string, token: string, 
         source: "redemption_cancelled",
         referenceId: parent,
         idempotencyKey: SPLIT_MARKER(parent),
-        note: `Split $${(total / 100).toFixed(2)} Thread Cash across ${amounts.length} stores`,
+        note: `Split ${formatMoney(total)} Thread Cash across ${amounts.length} stores`,
       });
     } else {
       if (!(await hasSplitMarker(tx, buyerId, parent))) {
@@ -761,7 +762,7 @@ export async function splitThreadCashRedemption(buyerId: string, token: string, 
         source: "redemption",
         referenceId: child,
         idempotencyKey: `redemption-split:${child}`,
-        note: `Redeemed $${(amounts[index] / 100).toFixed(2)} Thread Cash (one store's share)`,
+        note: `Redeemed ${formatMoney(amounts[index])} Thread Cash (one store's share)`,
       });
       tokens.push(child);
     }
@@ -869,7 +870,7 @@ export async function cancelThreadCashRedemption(
       source: "redemption_cancelled",
       referenceId: normalizedToken,
       idempotencyKey: cancelKey,
-      note: `Returned $${(returnedCents / 100).toFixed(2)} Thread Cash from checkout`,
+      note: `Returned ${formatMoney(returnedCents)} Thread Cash from checkout`,
     }, await entrySplit(tx, redemption));
     return { returnedCents, balanceCents: await getBalanceCents(tx, buyerId) };
   });
@@ -1182,7 +1183,7 @@ export async function sendThreadCash(
         throw new ThreadCashError(
           sendable < await getBalanceCents(tx, senderId)
             ? "Some of your Thread Cash was received from a friend and can't be sent again."
-            : `Insufficient Thread Cash. You have $${(sendable / 100).toFixed(2)}.`,
+            : `Insufficient Thread Cash. You have ${formatMoney(sendable)}.`,
           400,
           "INSUFFICIENT_THREAD_CASH",
         );
@@ -1224,7 +1225,7 @@ export async function sendThreadCash(
         buyerId: senderId,
         source: "send_sent",
         referenceId: transfer.id,
-        note: note ? `Sent $${(amountCents / 100).toFixed(2)} Thread Cash: ${note}` : `Sent $${(amountCents / 100).toFixed(2)} Thread Cash`,
+        note: note ? `Sent ${formatMoney(amountCents)} Thread Cash: ${note}` : `Sent ${formatMoney(amountCents)} Thread Cash`,
       }, amountCents, splitPromoFirst(amountCents, await getFundingBalances(tx, senderId)));
       return { transferId: transfer.id };
     });
@@ -1317,7 +1318,7 @@ export async function sendLiveGift(
         throw new ThreadCashError(
           sendable < await getBalanceCents(tx, buyerId)
             ? "Some of your Thread Cash was received from a friend and can't be sent again."
-            : `Insufficient Thread Cash. You have $${(sendable / 100).toFixed(2)}.`,
+            : `Insufficient Thread Cash. You have ${formatMoney(sendable)}.`,
           400,
           "INSUFFICIENT_THREAD_CASH",
         );
@@ -1359,7 +1360,7 @@ export async function sendLiveGift(
         source: "live_gift_sent",
         referenceId: streamId,
         idempotencyKey,
-        note: `Sent $${(amountCents / 100).toFixed(2)} Thread Cash in a live`,
+        note: `Sent ${formatMoney(amountCents)} Thread Cash in a live`,
       }, amountCents, split);
 
       // Brandthread keeps LIVE_GIFT_PLATFORM_FEE_BPS of the gift; the seller
@@ -1374,7 +1375,7 @@ export async function sendLiveGift(
           buyerId: sellerId,
           source: "live_gift",
           referenceId: streamId,
-          note: `Received $${(netCents / 100).toFixed(2)} Thread Cash gift in a live`,
+          note: `Received ${formatMoney(netCents)} Thread Cash gift in a live`,
         }, { paidCents, promoCents: netCents - paidCents });
       }
       await tx.insert(liveGiftPlatformFees).values({
@@ -1439,7 +1440,7 @@ export async function claimThreadCash(transferId: string, claimerId: string): Pr
       buyerId: claimerId,
       source: "send_received",
       referenceId: transferId,
-      note: `Received $${(transfer.amountCents / 100).toFixed(2)} Thread Cash`,
+      note: `Received ${formatMoney(transfer.amountCents)} Thread Cash`,
     }, await sentSplit(tx, transfer));
     return { amountCents: transfer.amountCents };
   });
@@ -1465,7 +1466,7 @@ export async function cancelThreadCash(transferId: string, senderId: string): Pr
       buyerId: senderId,
       source: "send_cancelled",
       referenceId: transferId,
-      note: `Cancelled Thread Cash send of $${(transfer.amountCents / 100).toFixed(2)}`,
+      note: `Cancelled Thread Cash send of ${formatMoney(transfer.amountCents)}`,
     }, await sentSplit(tx, transfer));
   });
 }
@@ -1490,7 +1491,7 @@ export async function cancelPendingThreadCashForAccount(tx: DbExecutor, clerkId:
       buyerId: t.senderId,
       source: "send_cancelled",
       referenceId: t.id,
-      note: `Cancelled Thread Cash send of $${(t.amountCents / 100).toFixed(2)}`,
+      note: `Cancelled Thread Cash send of ${formatMoney(t.amountCents)}`,
     }, await sentSplit(tx, t));
   }
   return cancelled.length;
@@ -1506,7 +1507,7 @@ async function expireOneTransfer(tx: DbExecutor, transfer: typeof threadCashTran
     buyerId: transfer.senderId,
     source: "send_expired",
     referenceId: transfer.id,
-    note: `Thread Cash send of $${(transfer.amountCents / 100).toFixed(2)} expired and was returned`,
+    note: `Thread Cash send of ${formatMoney(transfer.amountCents)} expired and was returned`,
   }, await sentSplit(tx, transfer));
   return true;
 }

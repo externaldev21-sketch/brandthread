@@ -1,3 +1,4 @@
+import { formatMoney as formatMoneyExact } from "./formatMoney";
 /**
  * Order-lifecycle Activity notifications that had no row before (item 79):
  *
@@ -35,7 +36,7 @@ import { logger } from "./logger";
 import { formatMoney } from "./money/fees";
 import { orderThumbnailPath } from "./orderItemImages";
 
-export const formatOrderCents = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
+export const formatOrderCents = (cents: number): string => formatMoneyExact(cents);
 
 /** "Maya Lopez" → "Maya". Null when there is no usable name. */
 export function firstNameOf(name: string | null | undefined): string | null {

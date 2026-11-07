@@ -1,3 +1,4 @@
+import { formatMoney } from "../lib/formatMoney";
 /**
  * Seller trial reminder, sent TRIAL_REMINDER_DAYS_BEFORE days before the
  * first charge (lib/planCatalogue.ts: a 7-day trial reminds on day 5).
@@ -61,7 +62,7 @@ function entitledFeatures(plan: string | null): string[] {
 }
 
 export function formatPlanAmount(cents: number): string {
-  return `$${(cents / 100).toFixed(2).replace(/\.00$/, "")}`;
+  return formatMoney(cents).replace(/\.00$/, "");
 }
 
 /**

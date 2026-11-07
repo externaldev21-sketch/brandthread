@@ -52,8 +52,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { UnavailableScreen, isMissingParam } from '@/components/ui/UnavailableScreen';
 import { Button } from '@/components/ui';
 import { useApi } from '@/hooks/useApi';
-import { activeReturnFor, isReturnEligible, remainingReturnQuantity, resolutionForRefundMethod, returnSubmitError, type RefundMethodKey } from '@/lib/returns';
-import { openReturnWindow } from '@/lib/returnWindow';
+import { activeReturnFor, remainingReturnQuantity, resolutionForRefundMethod, returnSubmitError, type RefundMethodKey } from '@/lib/returns';
 import { classifyOrderLoadError, isInvalidOrderId, ORDER_LOAD_FALLBACK } from '@/lib/orderLoadError';
 import { isBuyerDevPreview, isSellerDevPreview } from '@/lib/devPreview';
 import { PhotoViewer } from '@/components/media/PhotoViewer';
@@ -199,7 +198,7 @@ export default function BuyerReturnRequestScreen() {
         .map(item => [item.lineItemId!, remainingReturnQuantity(item, history, orderId)]));
       setAvailableQuantities(available);
       setQuantities(available);
-      setPhase(isReturnEligible(resolved.status) ? 'form' : 'ineligible');
+      setPhase('form');
     } catch (err) {
       const failure = classifyOrderLoadError(err);
       if (failure.kind === 'error') { setLoadErrorMessage(failure.message); setPhase('error'); }
@@ -388,10 +387,25 @@ export default function BuyerReturnRequestScreen() {
     );
   }
 
-  const items = order?.lineItems ?? [];
+  const items = (order?.lineItems ?? []).filter(item => (availableQuantities[item.lineItemId ?? ''] ?? 0) > 0);
   const itemsTotal = items.reduce((sum, item) => sum + item.unitPriceCents * (quantities[item.lineItemId ?? ''] ?? 0), 0);
-  // From delivery when known (else the order date); hidden once it has passed.
-  const returnWindow = openReturnWindow(order);
+  const returnWindow = order?.returnWindow;
+  const unavailable = !items.length
+    ? 'Everything in this order has already been returned.'
+    : !returnWindow?.eligible
+      ? returnWindow?.reason === 'RETURN_WINDOW_CLOSED' && returnWindow.deadline
+        ? `The ${returnWindow.days}-day return window for this order closed on ${fmtDate(returnWindow.deadline)}.`
+        : 'You can request a return once delivery is confirmed.'
+      : null;
+  if (unavailable) return (
+    <BrandthreadScreen noSafeTop>
+      {header}
+      <View style={{ padding: SP.md }}>
+        <Text style={{ color: theme.text }}>{unavailable}</Text>
+        <Button label="Back to order" onPress={() => router.replace({ pathname: '/buyer-order-detail', params: { id: orderId } })} />
+      </View>
+    </BrandthreadScreen>
+  );
 
   return (
     <BrandthreadScreen noSafeTop noSafeBottom>
@@ -530,10 +544,10 @@ export default function BuyerReturnRequestScreen() {
               key={method}
               label={method === 'original' ? 'Original payment method' : method === 'thread_cash' ? 'Thread Cash' : `Store credit at ${order?.sellerName ?? 'this store'}`}
               detail={method === 'original'
-                ? 'Back on your card 5–10 business days after approval.'
+                ? 'Back on your card 5–10 business days after the seller approves your return, or once it reaches them if they send a prepaid label.'
                 : method === 'thread_cash'
-                  ? 'In your Thread Cash as soon as it’s approved. Spend it at any store.'
-                  : 'A gift card for this store as soon as it’s approved. Never expires.'}
+                  ? 'In your Thread Cash after the seller approves your return, or once it reaches them if they send a prepaid label. Spend it at any store.'
+                  : 'A gift card for this store after the seller approves your return, or once it reaches them if they send a prepaid label. Never expires.'}
               selected={refundMethod === method}
               onPress={() => { haptics.selection(); setRefundMethod(method); }}
               isLast={idx === refundMethods.length - 1}
@@ -543,7 +557,7 @@ export default function BuyerReturnRequestScreen() {
           {returnWindow ? (
             <View style={[s.summaryRow, { marginTop: SP.sm }]} testID="return-window">
               <Icon name="calendar" size={ICON.sm} color={theme.muted} />
-              <Text style={[s.summarySub, { flex: 1, marginTop: 0 }]}>30-day return window · request by {fmtDate(returnWindow.deadline)}</Text>
+              <Text style={[s.summarySub, { flex: 1, marginTop: 0 }]}>{returnWindow.days}-day return window · request by {fmtDate(returnWindow.deadline!)}</Text>
             </View>
           ) : null}
         </Section>

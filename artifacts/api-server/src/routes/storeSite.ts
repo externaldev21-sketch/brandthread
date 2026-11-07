@@ -1,3 +1,4 @@
+import { formatMoney } from "../lib/formatMoney";
 /**
  * The seller's store website — public, unauthenticated, mounted at the site
  * root next to /u/:username and /bio/:slug (see app.ts):
@@ -37,7 +38,7 @@ const objectStorage = new ObjectStorageService();
 /** Signed image URLs on public pages stay valid for a day of shares and back-navigations. */
 const IMAGE_URL_TTL_SEC = 24 * 60 * 60;
 
-export const usd = (cents: number) => `$${(Math.max(0, cents) / 100).toFixed(2)}`;
+export const usd = (cents: number) => formatMoney(Math.max(0, cents));
 
 /**
  * Stripe publishable key for embedded payment on the checkout page. Without

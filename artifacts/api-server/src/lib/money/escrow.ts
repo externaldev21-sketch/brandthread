@@ -1,3 +1,4 @@
+import { formatMoney } from "../formatMoney";
 /**
  * Held preorder funds ("escrow") and per-order release.
  *
@@ -643,7 +644,7 @@ export async function executeOrderRelease(
           amountCents: transferAmount,
           orderId: release.order_id,
           description: netted > 0
-            ? `Released to seller on shipment ($${(netted / 100).toFixed(2)} kept for a lost chargeback)`
+            ? `Released to seller on shipment (${formatMoney(netted)} kept for a lost chargeback)`
             : "Released to seller on shipment",
           stripeTransferId: transferId,
         });

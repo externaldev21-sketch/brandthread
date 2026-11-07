@@ -63,6 +63,7 @@ const HOUR = 3_600_000;
 beforeAll(async () => {
   await db.insert(users).values([SELLER, OTHER_SELLER, BUYER, BUYER2].map((clerkId) => ({
     clerkId, email: `${clerkId}@test.local`, name: clerkId === BUYER ? "Ada Buyer" : clerkId,
+    displayName: clerkId === BUYER ? "Ada Buyer" : clerkId,
     role: "buyer", accountType: clerkId === SELLER || clerkId === OTHER_SELLER ? "seller" : "buyer",
   })));
   await db.insert(products).values(PRODUCT_IDS.map((productId, index) => ({
@@ -105,9 +106,32 @@ async function storedCode(codeId: string) {
 const sellerCodes = () => db.select().from(discountCodes)
   .where(eq(discountCodes.sellerId, SELLER)).orderBy(discountCodes.id);
 
+it("validates code characters on create and edit and preserves used codes", async () => {
+  const created = await call("POST", "/", SELLER, { code: "  valid-code_1 ", type: "fixed", value: 5 });
+  expect(created.status).toBe(201);
+  expect(created.body.code).toBe("VALID-CODE_1");
+  for (const code of ["X", "A".repeat(33), "TWO WORDS", "SAVE🎉", "SAVE!"]) {
+    const create = await call("POST", "/", SELLER, { code, type: "fixed", value: 5 });
+    const edit = await call("PATCH", `/${created.body.id}`, SELLER, { code });
+    expect(create.status).toBe(400);
+    expect(edit.status).toBe(400);
+    expect(create.body.error).toBe("Use 3–32 letters, numbers, dashes or underscores.");
+    expect(edit.body.error).toBe(create.body.error);
+  }
+  const edited = await call("PATCH", `/${created.body.id}`, SELLER, { code: "new-code_2" });
+  expect(edited.body.code).toBe("NEW-CODE_2");
+  await redeem(created.body.id, BUYER);
+  const refused = await call("DELETE", `/${created.body.id}`, SELLER);
+  expect(refused.status).toBe(400);
+  expect(refused.body.error).toBe("This code has been used, so it can't be deleted. Pause it instead.");
+  expect((await db.select().from(discountCodeUses).where(eq(discountCodeUses.discountCodeId, created.body.id)))).toHaveLength(1);
+  const unused = await call("POST", "/", SELLER, { code: "UNUSED-DELETE", type: "fixed", value: 5 });
+  expect((await call("DELETE", `/${unused.body.id}`, SELLER)).status).toBe(200);
+});
+
 async function createTargetingCode(targeting: Record<string, unknown>) {
   const result = await call("POST", "/", SELLER, {
-    code: crypto.randomUUID(), type: "percentage", value: 10, ...targeting,
+    code: crypto.randomUUID().slice(0, 32), type: "percentage", value: 10, ...targeting,
   });
   expect(result.status).toBe(201);
   return result.body.id as string;
@@ -136,7 +160,7 @@ describe.each(targetingCases)("discount targeting: $label ownership in the datab
   ])("POST rejects $name lists without inserting a code", async ({ list, error }) => {
     const before = await sellerCodes();
     const result = await call("POST", "/", SELLER, {
-      code: crypto.randomUUID(), type: "percentage", value: 10, appliesTo: scope, [field]: list,
+      code: crypto.randomUUID().slice(0, 32), type: "percentage", value: 10, appliesTo: scope, [field]: list,
     });
     expect(result.status).toBe(400);
     expect(result.body.error).toBe(error);
@@ -148,7 +172,7 @@ describe.each(targetingCases)("discount targeting: $label ownership in the datab
     const before = await sellerCodes();
     for (const list of [[foreign], [missing], [owned, foreign], [owned, missing]]) {
       const result = await call(method, method === "POST" ? "/" : `/${codeId}`, SELLER, {
-        ...(method === "POST" ? { code: crypto.randomUUID(), type: "percentage", value: 10 } : {}),
+        ...(method === "POST" ? { code: crypto.randomUUID().slice(0, 32), type: "percentage", value: 10 } : {}),
         [field]: list,
       });
       expect(result.status).toBe(400);
@@ -238,7 +262,7 @@ describe.each([
     { clearFirst: true, empty: null },
   ])("keeps the persisted scope valid: %j", async ({ clearFirst, empty }) => {
     const created = await call("POST", "/", SELLER, {
-      code: crypto.randomUUID(), type: "percentage", value: 10, [field]: [targetId],
+      code: crypto.randomUUID().slice(0, 32), type: "percentage", value: 10, [field]: [targetId],
     });
     expect(created.status).toBe(201);
     const path = `/${created.body.id}`;
@@ -311,7 +335,7 @@ describe.each([
 ])("discount amounts: PATCH stored $type codes", ({ type, invalidValues, validValues, error }) => {
   async function createAmountCode() {
     const created = await call("POST", "/", SELLER, {
-      code: crypto.randomUUID(), type, value: 10,
+      code: crypto.randomUUID().slice(0, 32), type, value: 10,
     });
     expect(created.status).toBe(201);
     return created.body.id as string;
@@ -407,7 +431,7 @@ describe("discount codes: limits and active dates", () => {
     const laterStart = "2031-01-01T04:00:00.000Z";
     const earlierEnd = "2031-01-01T02:00:00.000Z";
     const created = await call("POST", "/", SELLER, {
-      code: crypto.randomUUID(), type: "percentage", value: 10, startsAt, expiresAt,
+      code: crypto.randomUUID().slice(0, 32), type: "percentage", value: 10, startsAt, expiresAt,
     });
     expect(created.status).toBe(201);
     // Each edit is valid against the original window, but not against the other edit.

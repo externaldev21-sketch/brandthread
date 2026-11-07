@@ -24,3 +24,19 @@ export function assertReturnDeliveryWindow(
     });
   }
 }
+
+/** Response metadata uses the exact same eligibility rule as return creation. */
+export function returnWindowForOrder(
+  order: Parameters<typeof assertReturnDeliveryWindow>[0],
+  policy: string | null | undefined,
+  now = Date.now(),
+) {
+  const days = sellerReturnWindowDays(policy);
+  const deadline = order.deliveredAt ? new Date(order.deliveredAt.getTime() + days * 86_400_000).toISOString() : null;
+  try {
+    assertReturnDeliveryWindow(order, days, now);
+    return { days, deadline, eligible: true, reason: null };
+  } catch (error) {
+    return { days, deadline, eligible: false, reason: (error as { code: string }).code };
+  }
+}

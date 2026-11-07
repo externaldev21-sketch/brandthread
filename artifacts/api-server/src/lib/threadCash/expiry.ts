@@ -8,7 +8,9 @@
  * lazy check at redemption, and a crashed/retried run can overlap freely.
  */
 import { and, asc, eq, gt, lte, sql, type SQL } from "drizzle-orm";
-import { db, threadCashEntries, threadCashExpiryWarnings, threadCashExpirySchedule } from "@workspace/db";
+import { db, users, threadCashEntries, threadCashExpiryWarnings, threadCashExpirySchedule } from "@workspace/db";
+import { resolveUserTimezone } from "../userTimezone";
+import { formatMoney } from "../formatMoney";
 import { logger } from "../logger";
 import {
   dueExpiries, expiringSoon, expiryReferenceFor, replayLots, spendableCents,
@@ -48,6 +50,9 @@ export async function loadLots(executor: DbExecutor, buyerId: string, expiryDays
 export async function postDueExpiries(executor: DbExecutor, buyerId: string, expiryDays: number | null, now: Date): Promise<number> {
   if (expiryDays == null) return 0;
   const due = dueExpiries(await loadLots(executor, buyerId, expiryDays), now);
+  const [buyer] = due.length ? await executor.select({ timezone: users.timezone, quietHoursTimezone: users.quietHoursTimezone })
+    .from(users).where(eq(users.clerkId, buyerId)).limit(1) : [];
+  const timeZone = resolveUserTimezone({ userTimezone: buyer?.timezone, quietHoursTimezone: buyer?.quietHoursTimezone });
   let expired = 0;
   for (const lot of due) {
     const key = expiryReferenceFor(lot.entryId);
@@ -57,7 +62,7 @@ export async function postDueExpiries(executor: DbExecutor, buyerId: string, exp
       source: "expiry",
       referenceId: key,
       idempotencyKey: key,
-      note: `Expired $${(lot.remainingCents / 100).toFixed(2)} Thread Cash earned ${lot.earnedAt.toISOString().slice(0, 10)}`,
+      note: `Expired ${formatMoney(lot.remainingCents)} Thread Cash earned ${lot.earnedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone })}`,
     }).onConflictDoNothing().returning({ id: threadCashEntries.id });
     if (inserted.length > 0) {
       expired += lot.remainingCents;
@@ -210,8 +215,11 @@ export async function warnBuyerOfExpiry(buyerId: string, now = new Date()): Prom
 
   // Imported lazily: routes/notifications-feed pulls in the whole push stack.
   const { publishNotification } = await import("../../routes/notifications-feed");
-  const dollars = (summary.expiringSoon.totalCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
-  const when = next.expiresAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const dollars = formatMoney(summary.expiringSoon.totalCents);
+  const [buyer] = await db.select({ timezone: users.timezone, quietHoursTimezone: users.quietHoursTimezone })
+    .from(users).where(eq(users.clerkId, buyerId)).limit(1);
+  const timeZone = resolveUserTimezone({ userTimezone: buyer?.timezone, quietHoursTimezone: buyer?.quietHoursTimezone });
+  const when = next.expiresAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });
   await publishNotification({
     userId: buyerId,
     category: "finance",

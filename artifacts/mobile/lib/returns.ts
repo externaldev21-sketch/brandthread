@@ -253,7 +253,7 @@ export function returnHeadline(view: Pick<ReturnView, 'status' | 'buyerName' | '
 export type ReturnStepState = 'done' | 'current' | 'upcoming';
 
 /** Klarna / Shopee-style vertical steps, from real status + timestamps only. */
-export function returnSteps(view: Pick<ReturnView, 'status' | 'createdAt' | 'updatedAt'> & Partial<Pick<ReturnView, 'refundMethod' | 'buyerName' | 'sellerName'>>, viewer: ReturnViewer = 'buyer'): { key: string; label: string; state: ReturnStepState; at?: string }[] {
+export function returnSteps(view: Pick<ReturnView, 'status' | 'createdAt' | 'updatedAt'> & Partial<Pick<ReturnView, 'refundMethod' | 'buyerName' | 'sellerName' | 'refundOnScan'>>, viewer: ReturnViewer = 'buyer'): { key: string; label: string; state: ReturnStepState; at?: string }[] {
   const requested = { key: 'requested', label: 'Return requested', state: 'done' as ReturnStepState, at: view.createdAt };
   if (view.status === 'denied') {
     return [requested, { key: 'declined', label: 'Declined by the seller', state: 'current', at: view.updatedAt }];
@@ -269,6 +269,12 @@ export function returnSteps(view: Pick<ReturnView, 'status' | 'createdAt' | 'upd
     ];
   }
   if (view.status === 'approved') {
+    if (view.refundOnScan) return [
+      requested,
+      { key: 'review', label: 'Approved by the seller', state: 'done', at: view.updatedAt },
+      { key: 'send', label: 'Send it back with the prepaid label', state: 'current' },
+      { key: 'refund', label: 'Refund when it reaches the seller', state: 'upcoming' },
+    ];
     return [
       requested,
       { key: 'review', label: 'Approved by the seller', state: 'done', at: view.updatedAt },
@@ -292,11 +298,9 @@ export function returnSteps(view: Pick<ReturnView, 'status' | 'createdAt' | 'upd
 export function returnSubmitError(error: unknown): { message: string; alreadyExists: boolean } {
   const status = (error as { status?: number } | null)?.status;
   if (status === 409) return { message: 'You already have an open return for this order.', alreadyExists: true };
-  if (status === 400) {
-    const raw = (error as { body?: string; message?: string } | null)?.body ?? '';
-    let serverMessage = '';
-    try { serverMessage = JSON.parse(raw)?.error ?? ''; } catch { serverMessage = ''; }
-    return { message: serverMessage || 'This order can’t be returned right now.', alreadyExists: false };
-  }
+  if (status) return {
+    message: apiErrorMessage(error, 'Couldn’t send your request. Try again.'),
+    alreadyExists: false,
+  };
   return { message: 'Couldn’t send your request. Check your connection and try again.', alreadyExists: false };
 }

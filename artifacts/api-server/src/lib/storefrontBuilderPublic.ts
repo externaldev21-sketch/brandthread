@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 /**
  * Public view of the Store Builder state saved on `storefronts` (migration 270):
  * collections, pages and navigation menus.
@@ -413,7 +414,7 @@ function productCard(p: PublicCollection["products"][number]): string {
     : `<div class="product-image-placeholder" aria-hidden="true"></div>`;
   return `<article class="product-card">
               <div class="product-image">${img}</div>
-              <div class="product-meta"><span>${esc(p.name)}</span><span>$${(Math.max(0, p.priceCents) / 100).toFixed(2)}</span></div>
+              <div class="product-meta"><span>${esc(p.name)}</span><span>${formatMoney(Math.max(0, p.priceCents))}</span></div>
               <button type="button" class="add-to-cart-btn" ${p.inStock ? "" : "disabled"}
                 data-product-id="${esc(p.id)}" data-variant-id="${esc(p.variantId)}"
                 data-name="${esc(p.name)}" data-price="${p.priceCents}" data-image="${esc(p.image ?? "")}">

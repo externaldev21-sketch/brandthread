@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 /**
  * Saved-product alerts: "Back in stock" and "Price drop" for buyers who saved
  * (wishlisted) a product. Every stock/price write path funnels in here —
@@ -57,7 +58,7 @@ export function qualifiesForPriceDrop(referenceCents: number | null | undefined,
 }
 
 export function formatUsd(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
+  return formatMoney(cents);
 }
 
 // ─── In-flight tracking (tests + graceful logging) ───────────────────────────

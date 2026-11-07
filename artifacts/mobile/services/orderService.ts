@@ -683,6 +683,7 @@ export interface BuyerOrderItemApiRow {
 
 /** GET /api/buyer/orders(/:id) row (only the fields read here). */
 export interface BuyerOrderApiRow {
+  returnWindow?: BuyerOrderView['returnWindow'];
   isGift?: boolean;
   gift?: { to?: string | null; from?: string | null; message?: string | null } | null;
   buyerCancelDeadline?: string | null;
@@ -741,6 +742,7 @@ export function mapApiBuyerOrder(raw: BuyerOrderApiRow | Record<string, unknown>
   return {
     id:                o.id,
     orderNumber:       o.orderNumber,
+    returnWindow:      o.returnWindow,
     sellerId:          o.ownerId          ?? '',
     sellerName:        o.sellerDisplayName ?? o.sellerName ?? 'Seller',
     sellerHandle:      o.sellerHandle     ?? `@seller`,

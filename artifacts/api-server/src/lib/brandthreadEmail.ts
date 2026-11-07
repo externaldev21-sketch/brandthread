@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ReplitConnectors } from "@replit/connectors-sdk";
@@ -72,7 +73,7 @@ function escapeHtml(value: unknown): string {
 }
 
 function formatCents(cents: number): string {
-  return `$${(Math.max(0, cents) / 100).toFixed(2)}`;
+  return formatMoney(Math.max(0, cents));
 }
 
 function formatSignedCents(cents: number): string {
@@ -868,6 +869,7 @@ export async function sendReturnStatusEmail(options: {
   status: "pending" | "approved" | "denied" | "refunded";
   refundAmountCents?: number | null;
   refundMethod?: "original" | "thread_cash" | "store_credit" | null;
+  prepaidLabel?: boolean;
   sellerResponse?: string | null;
   store?: EmailStoreBranding | null;
   idempotencyKey: string;
@@ -881,7 +883,9 @@ export async function sendReturnStatusEmail(options: {
     approved: {
       title: "Your return was approved",
       subtitle: `Your return request for order ${options.orderNumber} was approved.`,
-      body: "The seller approved your return request. Your refund will be processed once the payment provider confirms the transaction.",
+      body: options.prepaidLabel
+        ? "Send it back with the prepaid label in the app. You'll be refunded when it reaches the seller."
+        : "The seller approved your return request. Your refund will be processed once the payment provider confirms the transaction.",
     },
     denied: {
       title: "Return request update",
@@ -927,7 +931,7 @@ export async function sendPayoutEmail(options: {
   const currency = (options.currency ?? "USD").toUpperCase();
   const amount = currency === "USD"
     ? formatCents(options.amountCents)
-    : `${(Math.max(0, options.amountCents) / 100).toFixed(2)} ${escapeHtml(currency)}`;
+    : escapeHtml(formatMoney(Math.max(0, options.amountCents), currency));
   const html = renderBrandthreadEmail({
     preheader: `${amount} was sent to your bank account.`,
     eyebrow: "Payout sent",

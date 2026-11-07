@@ -1,3 +1,4 @@
+import { formatMoney as formatMoneyExact } from "../lib/formatMoney";
 /**
  * Stripe webhook handler — raw body required for signature verification.
  * Mounted at /api/webhooks (before express.json() middleware).
@@ -1853,7 +1854,7 @@ export async function handleSubscriptionTrialWillEnd(sub: any, eventId: string):
     const quantity = typeof item.quantity === "number" ? item.quantity : 1;
     return total + unitAmount * quantity;
   }, 0);
-  const amount = `$${(amountCents / 100).toFixed(2).replace(/\.00$/, "")}`;
+  const amount = formatMoneyExact(amountCents).replace(/\.00$/, "");
   const trialEnd = new Date(trialEndUnix * 1000).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -2349,9 +2350,7 @@ async function handleSellerPayoutPaid(payout: any, connectedAccountId?: string |
 
   const amount = typeof payout.amount === "number" ? payout.amount : 0;
   const currency = typeof payout.currency === "string" ? payout.currency.toUpperCase() : "USD";
-  const formatted = currency === "USD"
-    ? `$${(amount / 100).toFixed(2)}`
-    : `${(amount / 100).toFixed(2)} ${currency}`;
+  const formatted = formatMoneyExact(amount, currency);
   try {
     await publishNotification({
       userId: seller.clerkId,

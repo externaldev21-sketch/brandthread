@@ -1,3 +1,4 @@
+import { formatMoney } from "../formatMoney";
 /**
  * Failed production cannot leave debt stranded in a dead drop's held pool.
  * Move it to a tracked seller recovery, collected by the existing release and
@@ -92,12 +93,12 @@ export async function announceFailedDropShortfall(result: Awaited<ReturnType<typ
     await publishNotification({
       userId: result.sellerId, category: "money", type: "failed_drop_recovery_reduced",
       title: "Failed drop debt reduced",
-      body: `Returned funds reduced your debt for ${result.name} by $${(result.returnedCents / 100).toFixed(2)}.`,
+      body: `Returned funds reduced your debt for ${result.name} by ${formatMoney(result.returnedCents)}.`,
       targetId: result.dropId, targetType: "drop",
     }).catch((err) => logger.error({ err, dropId: result.dropId }, "Failed-drop recovery notice failed"));
     return;
   }
-  const amount = `$${(result.addedCents / 100).toFixed(2)}`;
+  const amount = formatMoney(result.addedCents);
   await publishNotification({
     userId: result.sellerId, category: "money", type: "failed_drop_recovery_opened",
     title: "Failed drop refund shortfall",
@@ -113,7 +114,7 @@ export async function announceFailedDropShortfall(result: Awaited<ReturnType<typ
       await Promise.all(admins.map((admin) => publishNotification({
         userId: admin.id, category: "money", type: "failed_drop_shortfall_alert",
         title: "Failed drop: unrecovered shortfall",
-        body: `${result.name} has $${(result.owedCents / 100).toFixed(2)} outstanding seller debt. Review the failed-drop shortfall report.`,
+        body: `${result.name} has ${formatMoney(result.owedCents)} outstanding seller debt. Review the failed-drop shortfall report.`,
         targetId: result.dropId, targetType: "drop",
       }).catch((err) => logger.error({ err, dropId: result.dropId }, "Failed-drop admin alert delivery failed"))));
     } catch (err) {

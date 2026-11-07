@@ -1,3 +1,4 @@
+import { formatMoney } from "../formatMoney";
 /**
  * Seller payouts (connected account → seller's bank), fed by Stripe Connect
  * webhooks.
@@ -196,7 +197,7 @@ export async function reconcileCashoutAttempt(payout: any, row: SellerPayoutRow)
 
 function formatAmount(cents: number, currency: string): string {
   const upper = currency.toUpperCase();
-  return upper === "USD" ? `$${(cents / 100).toFixed(2)}` : `${(cents / 100).toFixed(2)} ${upper}`;
+  return formatMoney(cents, upper);
 }
 
 async function notifyPayoutFailed(sellerId: string, row: SellerPayoutRow): Promise<void> {
