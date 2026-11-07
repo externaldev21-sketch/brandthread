@@ -708,7 +708,7 @@ export default function BuyerSearchScreen() {
     return (
       <View testID="buyer-search-recent">
         <View style={styles.sectionHeaderRow}>
-          <Text style={[styles.sectionLabel, { paddingHorizontal: 0 }]}>RECENT</Text>
+          <Text style={[styles.sectionLabel, { paddingHorizontal: 0 }]}>Recent</Text>
           {recentSearches.length > 0 && (
             <TouchableOpacity onPress={() => router.push('/buyer-search-history' as never)} accessibilityRole="button" accessibilityLabel="See all recent searches" hitSlop={12}>
               <Text style={[styles.sectionAction, { color: fg }]}>See all</Text>
@@ -744,7 +744,7 @@ export default function BuyerSearchScreen() {
     <View testID="buyer-search-browse-header">
       {renderRecentRows(3, { showEmpty: false })}
       <TrendingBrands onPress={goToBrand} max={4} />
-      <Text style={styles.sectionLabel}>EXPLORE</Text>
+      <Text style={styles.sectionLabel}>Explore</Text>
     </View>
   );
 

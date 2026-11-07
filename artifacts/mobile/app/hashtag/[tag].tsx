@@ -1,3 +1,4 @@
+import { useSignInGate } from '@/hooks/useSignInGate';
 import { radius as ControlRadius, RADII } from '@/constants/radii';
 
 /**
@@ -77,6 +78,7 @@ function demoItems(): ProfileGridItem[] {
 }
 
 export default function HashtagScreen() {
+  const { goToSignIn } = useSignInGate();
   const params = useLocalSearchParams<{ tag: string }>();
   const tag = useMemo(() => normalizeTag(String(params.tag ?? '')), [params.tag]);
   const router = useRouter();
@@ -152,7 +154,7 @@ export default function HashtagScreen() {
 
   const toggleFollow = useCallback(async () => {
     if (preview) { hapticFollow(!isFollowing); setIsFollowing((v) => !v); return; }
-    if (!isSignedIn) { router.push('/sign-in' as never); return; }
+    if (!isSignedIn) { goToSignIn(); return; }
     const next = !isFollowing;
     hapticFollow(next);
     setIsFollowing(next);
@@ -161,7 +163,7 @@ export default function HashtagScreen() {
     } catch {
       setIsFollowing(!next);
     }
-  }, [api, tag, isFollowing, isSignedIn, preview, router]);
+  }, [api, tag, isFollowing, isSignedIn, preview, goToSignIn]);
 
   const openPost = useCallback((item: ProfileGridItem) => {
     router.push(`/buyer-post-viewer?postId=${encodeURIComponent(item.id)}` as never);

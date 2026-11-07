@@ -63,12 +63,14 @@ export default function LoyaltyScreen() {
   // A failed fetch must never render as a genuine "0 points" balance — track
   // it separately so a real outage shows a retry row instead of a fake zero.
   const [loadError,   setLoadError]   = useState(false);
+  const [rewardsPaused, setRewardsPaused] = useState(true);
 
   const valueCents = loyaltyPointsToCents(balance);   // 100 pts = $1.00 (lib/loyaltyTerms.ts)
 
   const load = useCallback(() => {
     setLoading(true);
     setLoadError(false);
+    setRewardsPaused(true);
     // Dev web preview only: no real signed-in Clerk user behind this preview
     // session, so skip the network round-trip and show clearly fresh/demo
     // data instead — same convention as thread-cash.tsx. Never reachable
@@ -90,8 +92,9 @@ export default function LoyaltyScreen() {
       });
       return;
     }
-    (api as any).loyalty?.get?.()
-      .then((d: any) => {
+    Promise.all([(api as any).loyalty?.get?.(), api.referrals.stats().catch(() => null)])
+      .then(([d, referralStatus]: any[]) => {
+        setRewardsPaused(referralStatus?.rewardsPaused !== false);
         setBalance(Number(d?.balance ?? 0));
         setHistory(d?.history ?? []);
       })
@@ -145,7 +148,7 @@ export default function LoyaltyScreen() {
 
         {/* Balance hero */}
         <View style={[s.heroCard, { backgroundColor: theme.accentDim, borderColor: theme.accent }]}>
-          <Text style={[s.heroLabel, { color: theme.accentLight }]}>YOUR BALANCE</Text>
+          <Text style={[s.heroLabel, { color: theme.accentLight }]}>Your balance</Text>
           <Text style={s.heroBalance}>{balance.toLocaleString()}</Text>
           <Text style={[s.heroUnit, { color: theme.accentLight }]}>points</Text>
           {balance > 0 && (
@@ -159,10 +162,10 @@ export default function LoyaltyScreen() {
         </View>
 
         {/* How to earn */}
-        <Text style={s.sectionLabel}>HOW TO EARN</Text>
+        <Text style={s.sectionLabel}>How to earn</Text>
         {[
           { icon: 'shopping-bag' as const, title: '1 point per $1 spent',  sub: 'Automatically earned on every completed purchase' },
-          { icon: 'users'        as const, title: `${REFERRAL_JOIN_POINTS} pts per referral`,  sub: `When a friend joins with your invite. You also get ${formatMoney(REFERRAL_GET_CENTS)} Thread Cash after their first order of ${formatMoney(REFERRAL_MIN_ORDER_CENTS)} or more` },
+          { icon: 'users'        as const, title: `${REFERRAL_JOIN_POINTS} pts per referral`,  sub: rewardsPaused ? 'When a friend joins with your invite.' : `When a friend joins with your invite. You also get ${formatMoney(REFERRAL_GET_CENTS)} Thread Cash after their first order of ${formatMoney(REFERRAL_MIN_ORDER_CENTS)} or more` },
           { icon: 'gift'         as const, title: `${LOYALTY_SIGNUP_POINTS} pts on sign-up`,    sub: 'One-time welcome bonus for new members' },
         ].map((item, i) => (
           <View key={i} style={s.earnCard}>
@@ -177,7 +180,7 @@ export default function LoyaltyScreen() {
         ))}
 
         {/* Redeem */}
-        <Text style={[s.sectionLabel, { marginTop: SP.lg }]}>REDEEM POINTS</Text>
+        <Text style={[s.sectionLabel, { marginTop: SP.lg }]}>Redeem points</Text>
         <View style={s.redeemCard}>
           <Text style={s.redeemLabel}>Points to redeem (min {LOYALTY_MIN_REDEEM_POINTS})</Text>
           <View style={s.redeemRow}>
@@ -207,7 +210,7 @@ export default function LoyaltyScreen() {
             accessibilityState={{ disabled: !canRedeem }}
             testID="loyalty-redeem-button"
           >
-            <Text style={[s.redeemBtnText, { color: theme.onAccent }, !canRedeem && { color: TEXT_DISABLED }]}>Use points in Cart</Text>
+            <Text style={[s.redeemBtnText, { color: theme.onAccent }, !canRedeem && { color: TEXT_DISABLED }]}>Use points in cart</Text>
           </TouchableOpacity>
           <Text style={s.redeemDisabledNote} testID="loyalty-redeem-helper">
             {redeemCheck.ok
@@ -219,7 +222,7 @@ export default function LoyaltyScreen() {
         {/* History */}
         {history.length > 0 && (
           <>
-            <Text style={[s.sectionLabel, { marginTop: SP.lg }]}>POINTS HISTORY</Text>
+            <Text style={[s.sectionLabel, { marginTop: SP.lg }]}>Points history</Text>
             {history.map(entry => {
               const meta = sourceMeta[entry.source] ?? { icon: 'circle', label: entry.source, color: theme.muted };
               const isPositive = entry.points > 0;

@@ -113,7 +113,7 @@ export function FeedTopBar({
                 <Glass variant="regular" tint="dark" radius={15} noBlur style={StyleSheet.absoluteFill} />
               )}
               {hasActiveLive && <View style={styles.liveDot} />}
-              <Text style={[styles.liveText, hasActiveLive && styles.liveTextActive]}>LIVE</Text>
+        <Text style={[styles.liveText, hasActiveLive && styles.liveTextActive]}>Live</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.iconBtn, friendsHit.boostStyle]}

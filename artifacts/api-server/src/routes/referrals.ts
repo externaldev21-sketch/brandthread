@@ -195,7 +195,7 @@ router.get("/stats", async (req, res) => {
     total: rows.length,
     clicks: me?.clicks ?? 0,
     earnedCents,
-    pendingCents,
+    pendingCents: terms.rewardsPaused ? 0 : pendingCents,
     terms,
     /** Loyalty points earned on joins (500 each), unchanged from before. */
     pointsEarned: rows.length * REFERRAL_JOIN_POINTS,

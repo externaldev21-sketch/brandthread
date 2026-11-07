@@ -62,6 +62,7 @@ beforeAll(async () => {
 
   await db.insert(users).values(allUserIds.map((clerkId) => ({
     clerkId, email: `${clerkId}@test.local`, name: clerkId, displayName: clerkId === SELLER ? "Atelier Test" : clerkId,
+    brandName: clerkId === SELLER ? "Public atelier" : null, ageBand: "18_plus" as const,
     username: clerkId.replace(/[^a-z0-9]/gi, "").slice(0, 28), role: "buyer", accountType: clerkId === SELLER || clerkId === OTHER_SELLER ? "seller" : "buyer",
   })));
   // A broadcast is promotional: only followers who opted in get a device push.
@@ -138,10 +139,11 @@ describe("seller follower push broadcasts", () => {
     expect(r.body.delivery).toMatchObject({ recipients: 4, sent: 4, skipped: 5 });
     expect(r.body.broadcast).toMatchObject({ recipientCount: 4, sentCount: 4, skippedCount: 5, status: "sent" });
 
-    const feed = await db.select({ userId: notificationsFeed.userId, targetType: notificationsFeed.targetType, targetId: notificationsFeed.targetId })
+    const feed = await db.select({ userId: notificationsFeed.userId, targetType: notificationsFeed.targetType, targetId: notificationsFeed.targetId, actorName: notificationsFeed.actorName })
       .from(notificationsFeed).where(eq(notificationsFeed.actorId, SELLER));
     expect(feed.map((f) => f.userId).sort()).toEqual([id("ok1"), id("ok2"), id("quiet"), id("nopromo")].sort());
     expect(feed.every((f) => f.targetType === "product" && f.targetId === mine!.id)).toBe(true);
+    expect(feed.every((f) => f.actorName === "Public atelier")).toBe(true);
 
     // Only the two followers outside quiet hours get a device push.
     expect(pushed.sort()).toEqual([tok("ok1"), tok("ok2")].sort());

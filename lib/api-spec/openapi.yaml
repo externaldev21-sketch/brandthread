@@ -1533,13 +1533,14 @@ components:
       properties:
         total: { type: integer }
         rewardsPaused: { type: boolean }
+        pendingCents: { type: integer, minimum: 0 }
         terms: { $ref: "#/components/schemas/ReferralRewardTerms" }
     VacationSettingsInput:
       type: object
       required: [vacationMode]
       properties:
         vacationMode: { type: boolean }
-        vacationMessage: { type: [string, "null"] }
+        vacationMessage: { type: [string, "null"], maxLength: 300 }
         vacationUntil: { type: [string, "null"] }
     VacationSettingsResult:
       type: object

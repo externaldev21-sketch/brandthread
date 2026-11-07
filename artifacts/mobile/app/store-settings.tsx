@@ -206,7 +206,7 @@ export default function StoreSettingsScreen() {
         {loadError ? <Text style={ss.errorText}>{loadError}</Text> : null}
 
         {/* STORE IDENTITY */}
-        <SectionHeader title="IDENTITY" style={ss.sectionHeader} />
+        <SectionHeader title="Identity" style={ss.sectionHeader} />
         <BrandthreadCard style={ss.card}>
           <FieldRow ss={ss} label="Store name">
             <TextInput returnKeyType="done"
@@ -300,7 +300,7 @@ export default function StoreSettingsScreen() {
         </BrandthreadCard>
 
         {/* STORE STATUS */}
-        <SectionHeader title="STATUS" style={ss.sectionHeader} />
+        <SectionHeader title="Status" style={ss.sectionHeader} />
         <BrandthreadCard style={ss.card}>
           <View style={ss.chipRow}>
             {STATUS_OPTIONS.map(opt => {
@@ -340,7 +340,7 @@ export default function StoreSettingsScreen() {
         </BrandthreadCard>
 
         {/* CHECKOUT & ACCOUNTS */}
-        <SectionHeader title="CHECKOUT" style={ss.sectionHeader} />
+        <SectionHeader title="Checkout" style={ss.sectionHeader} />
         <BrandthreadCard style={ss.card}>
           <ListRow
             title="Checkout"
@@ -393,11 +393,11 @@ export default function StoreSettingsScreen() {
         </BrandthreadCard>
 
         {/* DISCOVER */}
-        <SectionHeader title="STORE PAGE" style={ss.sectionHeader} />
+        <SectionHeader title="Store page" style={ss.sectionHeader} />
         <BrandthreadCard style={ss.card}>
           <SwitchRow label="Lookbook" value={lookbook} onValueChange={toggleLookbook} />
         </BrandthreadCard>
-        <SectionHeader title="DISCOVER" style={ss.sectionHeader} />
+        <SectionHeader title="Discover" style={ss.sectionHeader} />
         <BrandthreadCard style={ss.card}>
           <SwitchRow
             label="Show in Rising brands"

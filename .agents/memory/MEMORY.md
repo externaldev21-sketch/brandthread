@@ -140,7 +140,7 @@
 - [Live auction launch safety](live-auction-payment-policy.md) — keep auctions off until automatic payment, checkout fallback, runner-up offers and unpaid-win blocking are verified.
 - [Failed-drop manufacturing risk](failed-drop-manufacturing-risk.md) — preserve buyer refunds; failed production losses belong to the seller, but debt is not guaranteed cash recovery.
 - [Raw SQL timestamp boundary](raw-sql-timestamps.md) — raw execute timestamps are strings, unlike mapped ORM dates; normalize before deadline or release comparisons.
-- [Commerce test age gates](commerce-test-age-gates.md) — full-app fixtures must answer the age question; never weaken the guard to unblock downstream checkout tests.
+- [Age-gated test fixtures](commerce-test-age-gates.md) — commerce and push fixtures need confirmed ages; never weaken production guards to unblock downstream tests.
 - [Password reset resend contract](password-reset-resend.md) — delayed emails remain usable after resends; success retires all codes, without multiplying guessing allowances.
 - [Sign-in alert boundary](sign-in-alert-boundary.md) — one device-aware sender; preserve either historical opt-out and synchronize both settings APIs.
 - [Marketing notification boundary](marketing-notification-boundary.md) — seller engagement needs promotional consent and an email opt-out; setup advice must never use sales alerts.

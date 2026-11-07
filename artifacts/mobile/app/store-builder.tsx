@@ -387,7 +387,7 @@ export default function StoreBuilderScreen() {
                 <Text style={s.shopifyLogoText}>S</Text>
               </View>
               <View style={s.shopifyCopy}>
-                <Text style={s.shopifyEyebrow}>SHOPIFY TRANSFER</Text>
+                <Text style={s.shopifyEyebrow}>Shopify transfer</Text>
                 <Text style={s.shopifyTitle}>Transfer Shopify Store to Brandthread</Text>
                 <Text style={s.shopifyDesc}>Copy your public products and collections, then build them into Thread Theme.</Text>
               </View>

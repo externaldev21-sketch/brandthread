@@ -192,10 +192,10 @@ function Countdown({
   const { theme } = useAppTheme();
   const { days, hours, minutes, seconds, isLive } = parts;
   const units = [
-    { label: 'DAYS', value: days },
-    { label: 'HOURS', value: hours },
-    { label: 'MIN', value: minutes },
-    { label: 'SEC', value: seconds },
+    { label: 'Days', value: days },
+    { label: 'Hours', value: hours },
+    { label: 'Min', value: minutes },
+    { label: 'Sec', value: seconds },
   ];
 
   if (isLive) {
@@ -203,7 +203,7 @@ function Countdown({
       <View style={styles.livePanel}>
         <View style={styles.livePulse} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.liveTitle}>LIVE NOW</Text>
+          <Text style={styles.liveTitle}>Live now</Text>
           <Text style={styles.liveSub}>Limited drop · while stock lasts</Text>
         </View>
         <Icon name="zap" size={22} color={ON_DARK} />
@@ -213,7 +213,7 @@ function Countdown({
 
   return (
     <View>
-      <Text style={styles.eyebrow}>THE DROP OPENS IN</Text>
+      <Text style={styles.eyebrow}>The drop opens in</Text>
       <View style={styles.timerRow}>
         {units.map(unit => (
           <View key={unit.label} style={styles.timerUnit}>
@@ -304,7 +304,7 @@ function ProductTile({
           )}
           {!locked && soldOut && (
             <View style={[styles.stockBadge, styles.soldOutBadge]}>
-              <Text style={styles.soldOutBadgeText}>SOLD OUT</Text>
+              <Text style={styles.soldOutBadgeText}>Sold out</Text>
             </View>
           )}
 
@@ -652,7 +652,7 @@ export default function BuyerDropDetail() {
         <View style={styles.content}>
           <View style={styles.releaseMeta}>
             <View>
-              <Text style={styles.metaLabel}>DROPS</Text>
+              <Text style={styles.metaLabel}>Drops</Text>
               <Text style={styles.metaValue}>
                 {drop.releaseAt ? new Date(drop.releaseAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Available now'}
               </Text>
@@ -668,7 +668,7 @@ export default function BuyerDropDetail() {
               <>
                 <View style={styles.metaDivider} />
                 <View>
-                  <Text style={styles.metaLabel}>ORDERS</Text>
+                  <Text style={styles.metaLabel}>Orders</Text>
                   <Text style={styles.metaValue}>{drop.orderCount}</Text>
                 </View>
               </>
@@ -685,7 +685,7 @@ export default function BuyerDropDetail() {
             {isLive && !showRecap && (
               <View style={[styles.stockPill, { backgroundColor: `${theme.accent}20`, borderColor: `${theme.accent}44` }]}>
                 <View style={[styles.stockDot, { backgroundColor: theme.accent }]} />
-                <Text style={[styles.stockText, { color: theme.accent }]}>LIMITED</Text>
+                <Text style={[styles.stockText, { color: theme.accent }]}>Limited</Text>
               </View>
             )}
           </View>

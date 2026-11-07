@@ -67,7 +67,7 @@ export default function LiveLinkScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <ScreenHeader title="LIVE" onBack={() => goBackOr(router, '/(buyer)')} />
+      <ScreenHeader title="Live" onBack={() => goBackOr(router, '/(buyer)')} />
       {state.kind === 'loading' || (isLoaded && isSignedIn) ? (
         <ActivityIndicator color={c.foreground} style={{ marginTop: 80 }} />
       ) : state.kind === 'ended' ? (

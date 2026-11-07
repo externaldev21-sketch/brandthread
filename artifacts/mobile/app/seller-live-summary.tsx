@@ -60,7 +60,7 @@ export default function SellerLiveSummaryScreen() {
       <View style={styles.bigRow}>
         <View style={styles.bigCol}>
           <Text style={[styles.bigNum, TABULAR_NUMS]} testID="summary-peak">{n(summary?.peakViewers)}</Text>
-          <Text style={styles.bigLabel}>PEAK VIEWERS</Text>
+          <Text style={styles.bigLabel}>Peak viewers</Text>
         </View>
         <View style={styles.avatar}>
           {myAvatar
@@ -69,7 +69,7 @@ export default function SellerLiveSummaryScreen() {
         </View>
         <View style={styles.bigCol}>
           <Text style={[styles.bigNum, TABULAR_NUMS]} testID="summary-total">{n(summary?.totalViewers)}</Text>
-          <Text style={styles.bigLabel}>TOTAL VIEWERS</Text>
+          <Text style={styles.bigLabel}>Total viewers</Text>
         </View>
       </View>
 

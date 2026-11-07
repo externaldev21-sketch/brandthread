@@ -105,7 +105,7 @@ export default function ReportScreen() {
           </Text>
 
           <View style={s.nextCard}>
-            <Text style={s.nextLabel}>WHAT HAPPENS NEXT</Text>
+            <Text style={s.nextLabel}>What happens next</Text>
             {[
               { icon: 'search' as const, text: `We review the ${targetNoun} against our Community Guidelines.` },
               { icon: 'shield' as const, text: 'If it breaks the rules, we remove it and may suspend the account.' },

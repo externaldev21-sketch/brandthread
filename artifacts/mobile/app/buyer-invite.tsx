@@ -34,6 +34,7 @@ type InviteData = {
 };
 
 type Stats = {
+  rewardsPaused?: boolean;
   total: number;
   pointsEarned: number;
   clicks?: number;
@@ -182,10 +183,10 @@ export default function BuyerInviteScreen() {
               <Text style={styles.tileValue}>{stats?.total ?? 0}</Text>
               <Text style={styles.tileLabel}>{stats?.total === 1 ? 'Friend joined' : 'Friends joined'}</Text>
             </View>
-            <View style={styles.tile}>
+            {stats?.rewardsPaused === false && <View style={styles.tile}>
               <Text style={styles.tileValue}>{formatCents(pendingCents)}</Text>
               <Text style={styles.tileLabel}>Pending</Text>
-            </View>
+            </View>}
             <View style={styles.tile}>
               <Text style={styles.tileValue}>{formatCents(earnedCents)}</Text>
               <Text style={styles.tileLabel}>Earned</Text>

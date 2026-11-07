@@ -169,7 +169,15 @@ router.get("/seller", requireAuth, async (req, res) => {
     LIMIT  100
   `)).rows as Array<Record<string, any>>;
   const profiles = await profilesById(rows.map((r) => r.asker_id));
-  const unanswered = rows.filter((r) => !r.answer_id).length;
+  const unansweredResult = await db.execute(sql`
+    SELECT count(*)::int AS count
+    FROM product_questions q
+    JOIN products p ON p.id = q.product_id
+    LEFT JOIN product_answers a ON a.question_id = q.id
+    WHERE q.seller_id = ${sellerId} AND q.status = 'published'
+      AND p.deleted_at IS NULL AND a.id IS NULL
+  `);
+  const unanswered = Number(unansweredResult.rows[0]?.count ?? 0);
   return res.json({
     unansweredCount: unanswered,
     questions: rows.map((r) => ({

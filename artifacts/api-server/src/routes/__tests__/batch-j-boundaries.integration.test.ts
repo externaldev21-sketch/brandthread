@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db, users, products, reviews, productQuestions, storefronts, blocks, orderProblemReports, dropSmsBlasts, conversations, conversationParticipants } from "@workspace/db";
+import { db, users, products, reviews, productQuestions, storefronts, blocks, orderProblemReports, dropSmsBlasts, conversations, conversationParticipants, referrals } from "@workspace/db";
 import { changeStoreSlug, findStoreSlugOwner, resolveStoreSlug } from "../../lib/storeSlugAliases";
 import { resolveReportTarget } from "../../lib/reportTargets";
 
@@ -91,6 +91,7 @@ afterAll(async () => {
   await db.delete(productQuestions).where(eq(productQuestions.productId, productId));
   await db.delete(products).where(eq(products.id, productId));
   await db.delete(storefronts).where(eq(storefronts.id, storefrontId));
+  await db.delete(referrals).where(eq(referrals.inviterId, buyer));
   await db.delete(users).where(inArray(users.clerkId, [seller, buyer, viewer]));
 });
 
@@ -115,6 +116,23 @@ describe("public identity", () => {
 });
 
 describe("paused referral rewards", () => {
+  it("Batch K: pending cash is zero while paused and returns when rewards resume", async () => {
+    await db.insert(referrals).values({ inviterId: buyer, inviteeId: viewer, inviteCode: "BATCHK", status: "pending" });
+    try {
+      for (const paused of [true, false]) {
+        state.rewardPause = paused;
+        const response = await request("/referrals/stats", "GET", undefined, buyer);
+        expect(response.status).toBe(200);
+        const stats = await response.json() as any;
+        expect(stats.rewardsPaused).toBe(paused);
+        expect(stats.pendingCents).toBe(paused ? 0 : 500);
+        expect(stats.pointsEarned).toBe(500);
+      }
+    } finally {
+      await db.delete(referrals).where(eq(referrals.inviterId, buyer));
+      state.rewardPause = true;
+    }
+  });
   it("reports pause state and removes the promise from code, landing metadata and stats", async () => {
     const code = await (await request("/referrals/code", "GET", undefined, buyer)).json() as any;
     expect(code.rewardsPaused).toBe(true);
@@ -132,6 +150,14 @@ describe("paused referral rewards", () => {
 });
 
 describe("billing pause and vacation", () => {
+  it("Batch K: accepts 300 message characters and rejects 301 clearly", async () => {
+    const settings = await (await request("/vacation")).json() as any;
+    const body = { vacationMode: true, vacationUntil: settings.planPausedUntil };
+    expect((await request("/vacation", "PUT", { ...body, vacationMessage: "a".repeat(300) })).status).toBe(200);
+    const rejected = await request("/vacation", "PUT", { ...body, vacationMessage: "a".repeat(301) });
+    expect(rejected.status).toBe(400);
+    expect((await rejected.json() as any).error).toBe("Keep your away message to 300 characters or fewer.");
+  });
   it("rejects reopening and an earlier return date while billing is paused", async () => {
     for (const body of [{ vacationMode: false }, { vacationMode: true, vacationUntil: new Date(Date.now() + 3 * 86400_000).toISOString() }]) {
       const response = await request("/vacation", "PUT", body);

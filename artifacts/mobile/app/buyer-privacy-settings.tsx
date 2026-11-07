@@ -262,7 +262,7 @@ export default function BuyerPrivacySettings() {
         {saveError ? <Card style={[styles.card, styles.errorCard]}><ListRow icon="alert-circle" iconColor={colors.destructive} title={saveError} disabled /></Card> : null}
 
         {/* PROFILE VISIBILITY */}
-        <SectionHeader title="PROFILE" />
+        <SectionHeader title="Profile" />
         <Card style={styles.card}>
           {showPrivateRow ? (
             <>
@@ -294,7 +294,7 @@ export default function BuyerPrivacySettings() {
         </Card>
 
         {/* INTERACTIONS */}
-        <SectionHeader title="WHO CAN" style={styles.sectionSpacing} />
+        <SectionHeader title="Who can" style={styles.sectionSpacing} />
         <Card style={styles.card}>
           <ListRow
             icon="user-plus"
@@ -338,7 +338,7 @@ export default function BuyerPrivacySettings() {
         </Card>
 
         {/* ACTIVITY */}
-        <SectionHeader title="ACTIVITY" style={styles.sectionSpacing} />
+        <SectionHeader title="Activity" style={styles.sectionSpacing} />
         <Card style={styles.card}>
           <ListRow
             icon="activity"
@@ -362,7 +362,7 @@ export default function BuyerPrivacySettings() {
         </Card>
 
         {/* SEARCH & DISCOVERY */}
-        <SectionHeader title="DISCOVERY" style={styles.sectionSpacing} />
+        <SectionHeader title="Discovery" style={styles.sectionSpacing} />
         <Card style={styles.card}>
           <ListRow
             icon="search"
@@ -383,7 +383,7 @@ export default function BuyerPrivacySettings() {
         </Card>
 
         {/* MESSAGES */}
-        <SectionHeader title="MESSAGES" style={styles.sectionSpacing} />
+        <SectionHeader title="Messages" style={styles.sectionSpacing} />
         <Card style={styles.card}>
           <ListRow
             icon="message-circle"
@@ -401,7 +401,7 @@ export default function BuyerPrivacySettings() {
         </Card>
 
         {/* BLOCKED & MUTED & RESTRICTED */}
-        <SectionHeader title="SAFETY" style={styles.sectionSpacing} />
+        <SectionHeader title="Safety" style={styles.sectionSpacing} />
         <Card style={styles.card}>
           <ListRow
             icon="slash"

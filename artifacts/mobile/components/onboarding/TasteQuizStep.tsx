@@ -249,7 +249,7 @@ export function TasteQuizStep({ onDone }: Props) {
               <Text style={styles.stampText}>LIKE</Text>
             </Animated.View>
             <Animated.View style={[styles.stamp, styles.stampPass, { opacity: passOpacity }]} pointerEvents="none">
-              <Text style={styles.stampText}>PASS</Text>
+              <Text style={styles.stampText}>Pass</Text>
             </Animated.View>
             <Caption product={current} styles={styles} />
           </Animated.View>

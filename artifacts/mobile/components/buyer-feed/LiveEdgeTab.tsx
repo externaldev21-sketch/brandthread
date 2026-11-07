@@ -192,7 +192,7 @@ export function LiveEdgeTab({
   return (
     <View style={[StyleSheet.absoluteFill, styles.unclipped]} pointerEvents="box-none">
       <View style={styles.labelMeasure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text style={styles.restLabel} maxFontSizeMultiplier={1} onLayout={measureLabel} testID="live-edge-label-measure">LIVE</Text>
+        <Text style={styles.restLabel} maxFontSizeMultiplier={1} onLayout={measureLabel} testID="live-edge-label-measure">Live</Text>
       </View>
       {open && (
         // Tap-outside catcher: closes and does NOT let the tap through.
@@ -225,7 +225,7 @@ export function LiveEdgeTab({
             <Animated.View style={[styles.outContent, outContentStyle]}>
               <View style={styles.dot} />
               <Feather name="tv" size={15} color={ON_DARK} />
-              <Text style={styles.label} maxFontSizeMultiplier={1.2}>LIVE</Text>
+                    <Text style={styles.label} maxFontSizeMultiplier={1.2}>Live</Text>
             </Animated.View>
           </Animated.View>
           <Animated.View style={[styles.restTab, {
@@ -234,7 +234,7 @@ export function LiveEdgeTab({
             height: restWidth,
             top: (LIVE_EDGE_HEIGHT - restWidth) / 2,
           }, restTabStyle]} pointerEvents="none" testID="live-edge-rest-tab">
-            <Text style={styles.restLabel} maxFontSizeMultiplier={1} testID="live-edge-rest-label">LIVE</Text>
+          <Text style={styles.restLabel} maxFontSizeMultiplier={1} testID="live-edge-rest-label">Live</Text>
           </Animated.View>
         </Animated.View>
       </GestureDetector>

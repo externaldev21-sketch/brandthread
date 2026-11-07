@@ -78,7 +78,7 @@ export default function BuyerSecurity() {
 
       <ScrollView contentContainerStyle={{ padding: SP.md, paddingBottom: insets.bottom + 40 }}>
         {/* Protection toggles */}
-        <SectionHeader title="PROTECTION" />
+        <SectionHeader title="Protection" />
         <Card style={s.card}>
           {/* 2FA — enrollment happens in Login methods */}
           <ListRow
@@ -104,7 +104,7 @@ export default function BuyerSecurity() {
         </Card>
 
         {/* Access */}
-        <SectionHeader title="ACCESS" style={s.sectionSpacing} />
+        <SectionHeader title="Access" style={s.sectionSpacing} />
         <Card style={s.card}>
           <ListRow
             icon="key"

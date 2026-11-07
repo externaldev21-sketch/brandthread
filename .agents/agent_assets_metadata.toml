@@ -929,3 +929,17 @@ mtime_ms = 1794084422722
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/ab43ed92-29a5-4c5f-b57e-3991494f6abf/92276f9a-44ee-48eb-a60c-4db2102225bc"
 storage_version_token = "1794084427828423"
 content_type = "text/plain"
+
+[[outputs]]
+id = "I5R9Tu2BEF542fBtiJOld"
+uri = "file://generated-artifacts/batch-k-files.txt"
+type = "text"
+title = "Batch K — files changed by item"
+description = "Complete per-item source, generated-type and test file list, with verification results."
+logical_id = "bd7515b0-e4a5-4ec0-8528-8f9f4b35b99e"
+content_hash = "sha256:1b75a32accf3858acf0f44f630be618dfbf10d03b50222ed2027a195cbd52a90"
+size = 4405
+mtime_ms = 1794087768865
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c8017a58-af99-4654-be4f-b3160d5d3e36/bd7515b0-e4a5-4ec0-8528-8f9f4b35b99e/744eccc9-ab89-4d8a-9ce7-d2e9c70a47bb"
+storage_version_token = "1794087813130037"
+content_type = "text/plain"

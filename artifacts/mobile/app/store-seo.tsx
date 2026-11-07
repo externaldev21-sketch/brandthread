@@ -81,7 +81,7 @@ export default function StoreSEOScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[se.scroll, { paddingBottom: 60 + tabBarInset }]}>
 
         {/* HOMEPAGE SEO */}
-        <SectionHeader title="HOMEPAGE" style={se.sh} />
+        <SectionHeader title="Homepage" style={se.sh} />
         <BrandthreadCard style={se.card}>
           <View style={se.fieldRow}>
             <View style={se.labelRow}>
@@ -151,7 +151,7 @@ export default function StoreSEOScreen() {
         </BrandthreadCard>
 
         {/* GOOGLE PREVIEW */}
-        <SectionHeader title="PREVIEW" style={se.sh} />
+        <SectionHeader title="Preview" style={se.sh} />
         <BrandthreadCard style={[se.card, { backgroundColor: SURFACE }]}>
           <Text style={se.previewTitle} numberOfLines={1}>
             {seo.homepageTitle || storeName || 'Your Store Name'}
@@ -163,7 +163,7 @@ export default function StoreSEOScreen() {
         </BrandthreadCard>
 
         {/* SEARCH */}
-        <SectionHeader title="SEARCH" style={se.sh} />
+        <SectionHeader title="Search" style={se.sh} />
         <BrandthreadCard style={se.card}>
           <View style={se.switchRow}>
             <View style={{ flex: 1 }}>
@@ -195,7 +195,7 @@ export default function StoreSEOScreen() {
         </BrandthreadCard>
 
         {/* PRODUCT DEFAULTS */}
-        <SectionHeader title="PRODUCTS" style={se.sh} />
+        <SectionHeader title="Products" style={se.sh} />
         <BrandthreadCard style={se.card}>
           <View style={se.fieldRow}>
             <Text style={se.fieldLabel}>Title Template</Text>
@@ -224,7 +224,7 @@ export default function StoreSEOScreen() {
         </BrandthreadCard>
 
         {/* COLLECTION DEFAULTS */}
-        <SectionHeader title="COLLECTIONS" style={se.sh} />
+        <SectionHeader title="Collections" style={se.sh} />
         <BrandthreadCard style={se.card}>
           <View style={se.fieldRow}>
             <Text style={se.fieldLabel}>Title Template</Text>

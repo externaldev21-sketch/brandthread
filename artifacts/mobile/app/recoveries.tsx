@@ -87,7 +87,7 @@ export default function RecoveriesScreen() {
               <Row label="Payouts" value={data?.payoutsPaused ? 'Paused' : 'Active'} last />
             </View>
 
-            <Text style={[styles.section, { color: colors.mutedForeground }]}>CHARGEBACKS</Text>
+            <Text style={[styles.section, { color: colors.mutedForeground }]}>Chargebacks</Text>
             {recoveries.map((r) => (
               <RecoveryCard key={r.id} recovery={r} onOpenOrder={r.orderId ? () => router.push(`/order-detail?id=${encodeURIComponent(r.orderId!)}` as never) : undefined} />
             ))}

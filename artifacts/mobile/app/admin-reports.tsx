@@ -404,7 +404,7 @@ function ReviewSheet({
           </View>
 
           <View style={s.contentBox}>
-            <Text style={s.contentEyebrow}>REPORTED CONTENT</Text>
+            <Text style={s.contentEyebrow}>Reported content</Text>
             <Text style={s.contentText}>{item.contentExcerpt || item.targetLabel || 'No text — open the item in the app to review media.'}</Text>
           </View>
 

@@ -196,12 +196,14 @@ export default function VacationModeScreen() {
               style={s.input}
               value={message}
               onChangeText={setMessage}
+              maxLength={300}
               placeholder="We're away until Mar 4. Thanks for your patience."
               placeholderTextColor={MUTED}
               multiline
               numberOfLines={3}
               textAlignVertical="top"
             />
+            <Text style={s.optional}>{message.length}/300</Text>
 
             <NativeDateTimeField
               mode="date"

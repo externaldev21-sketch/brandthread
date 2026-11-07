@@ -37,9 +37,14 @@ export const GetReferralInviteResponse = zod.object({
 })
 
 
+export const getReferralStatsResponsePendingCentsMin = 0;
+
+
+
 export const GetReferralStatsResponse = zod.object({
   "total": zod.number(),
   "rewardsPaused": zod.boolean(),
+  "pendingCents": zod.number().min(getReferralStatsResponsePendingCentsMin).optional(),
   "terms": zod.object({
   "rewardsPaused": zod.boolean(),
   "inviteeRewardCents": zod.number(),
@@ -57,9 +62,13 @@ export const GetSellerVacationResponse = zod.object({
 })
 
 
+export const updateSellerVacationBodyVacationMessageMax = 300;
+
+
+
 export const UpdateSellerVacationBody = zod.object({
   "vacationMode": zod.boolean(),
-  "vacationMessage": zod.string().nullish(),
+  "vacationMessage": zod.string().max(updateSellerVacationBodyVacationMessageMax).nullish(),
   "vacationUntil": zod.string().nullish()
 })
 

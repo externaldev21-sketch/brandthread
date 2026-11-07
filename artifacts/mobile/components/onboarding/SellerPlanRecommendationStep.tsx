@@ -31,7 +31,7 @@ export function SellerPlanRecommendationStep({
 
   return (
     <ScrollView contentContainerStyle={styles.root} showsVerticalScrollIndicator={false}>
-      <Text style={[styles.eyebrow, { color: theme.secondary }]}>RECOMMENDED PLAN</Text>
+      <Text style={[styles.eyebrow, { color: theme.secondary }]}>Recommended plan</Text>
       <Text style={styles.title}>We recommend {SELLER_PLANS.find((plan) => plan.id === recommendation.planId)?.name}</Text>
       <Text style={styles.reason}>{recommendation.reason}</Text>
       <Text style={styles.guidance}>You can choose any plan and change it before subscribing.</Text>

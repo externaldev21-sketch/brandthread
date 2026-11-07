@@ -268,7 +268,7 @@ export default function LoginActivity({ securityRoute }: { securityRoute?: strin
 
           {current ? (
             <>
-              <Text style={s.sectionLabel}>CURRENT SESSION</Text>
+              <Text style={s.sectionLabel}>Current session</Text>
               <View style={s.card}><SessionRow session={current} isLast /></View>
             </>
           ) : null}

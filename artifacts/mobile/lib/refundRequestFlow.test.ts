@@ -64,7 +64,7 @@ describe('uploadEvidencePhotos', () => {
 describe('submitRefundRequest', () => {
   const deps = () => ({
     uploadEvidence: vi.fn(async () => ({ objectPath: '/objects/returns/u/x' })),
-    createReturn: vi.fn(async () => ({})),
+    createReturn: vi.fn(async () => ({ id: 'return-1' })),
     cancelOrder: vi.fn(async () => ({ cancelled: true, refunded: true })),
   });
 
@@ -82,10 +82,11 @@ describe('submitRefundRequest', () => {
 
   it('uploads photos first and sends their object paths, never file:// URIs', async () => {
     const d = deps();
-    await submitRefundRequest(
+    const result = await submitRefundRequest(
       { order: { id: 'o2', status: 'delivered' }, reason: 'Item damaged', description: 'Cracked', photos: [{ uri: 'file:///a' }] },
       d,
     );
+    expect(result).toEqual({ kind: 'return', returnId: 'return-1' });
     expect(d.createReturn).toHaveBeenCalledWith({
       orderId: 'o2', reason: 'Item damaged', notes: 'Cracked', resolutionRequested: 'refund',
       evidenceUrls: ['/objects/returns/u/x'],

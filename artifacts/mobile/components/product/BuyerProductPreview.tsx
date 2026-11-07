@@ -58,12 +58,12 @@ export function BuyerProductPreview({ product, testID }: {
           {product.isPreOrder && (
             <View style={s.preOrderBadge}>
               <Feather name="clock" size={12} color={theme.secondary} />
-              <Text style={s.preOrderBadgeText}>PRE-ORDER</Text>
+              <Text style={s.preOrderBadgeText}>Pre-order</Text>
             </View>
           )}
           {hasDiscount && (
             <View style={s.saleBadge}>
-              <Text style={s.saleBadgeText}>SALE</Text>
+              <Text style={s.saleBadgeText}>Sale</Text>
             </View>
           )}
         </View>

@@ -4187,6 +4187,7 @@ export function createApi(getToken: GetToken, getCacheScope: GetCacheScope = () 
       stats: () =>
         get<{
           total: number;
+          rewardsPaused: boolean;
           pointsEarned: number;
           clicks?: number;
           earnedCents?: number;

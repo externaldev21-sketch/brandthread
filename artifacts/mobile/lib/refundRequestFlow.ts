@@ -89,13 +89,13 @@ export type RefundRequestDeps = {
   uploadEvidence: (image: { uri: string; mimeType?: string | null }) => Promise<{ objectPath: string }>;
   createReturn: (body: {
     orderId: string; reason: string; notes?: string; resolutionRequested?: string; evidenceUrls?: string[];
-  }) => Promise<unknown>;
+  }) => Promise<{ id: string }>;
   cancelOrder: (orderId: string) => Promise<{ cancelled: boolean; refunded: boolean }>;
   onPhotoChange?: (uri: string, patch: Partial<EvidencePhoto>) => void;
 };
 
 export type RefundRequestResult =
-  | { kind: 'return' }
+  | { kind: 'return'; returnId: string }
   | { kind: 'cancel'; refunded: boolean };
 
 export async function submitRefundRequest(
@@ -115,14 +115,14 @@ export async function submitRefundRequest(
     return { kind: 'cancel', refunded: result.refunded };
   }
   const evidenceUrls = await uploadEvidencePhotos(input.photos, deps.uploadEvidence, deps.onPhotoChange);
-  await deps.createReturn({
+  const created = await deps.createReturn({
     orderId: input.order.id,
     reason: input.reason,
     notes: input.description,
     resolutionRequested: 'refund',
     evidenceUrls,
   });
-  return { kind: 'return' };
+  return { kind: 'return', returnId: created.id };
 }
 
 /** The server's own explanation when it has one ({ detail } or { error }). */

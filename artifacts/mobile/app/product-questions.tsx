@@ -1,3 +1,4 @@
+import { useSignInGate } from '@/hooks/useSignInGate';
 /**
  * Product Q&A — public questions and the seller's answers, with an ask
  * composer. Reached from "Questions" on the product page. Anyone can read;
@@ -40,6 +41,7 @@ import { fmtRelativeDay } from '@/lib/format';
 const fmtDate = (iso: string) => fmtRelativeDay(iso);
 
 export default function ProductQuestionsScreen() {
+  const { goToSignIn } = useSignInGate();
   const { productId, productName } = useLocalSearchParams<{ productId: string; productName?: string }>();
   const api = useApi();
   const router = useRouter();
@@ -68,7 +70,7 @@ export default function ProductQuestionsScreen() {
   useEffect(() => { void load(); }, [load]);
 
   const startAsk = () => {
-    if (!isSignedIn) { router.push('/sign-in' as never); return; }
+    if (!isSignedIn) { goToSignIn(); return; }
     setComposing(true);
   };
 

@@ -40,11 +40,11 @@ export default function SellerPushBroadcastResults() {
             <>
               <Text style={[styles.title, { color: c.foreground }]}>{data.title}</Text>
               <Text style={[styles.note, { color: c.mutedForeground }]}>{data.body}</Text>
-              <Text style={[styles.meta, { color: c.mutedForeground }]}>Sent {formatDay(data.createdAt)}</Text>
+              <Text style={[styles.meta, { color: c.mutedForeground }]}>Sent {formatDay(data.createdAt)} · {data.audience === 'past_buyers' ? 'Past buyers' : 'Followers'}</Text>
               <View style={[styles.grid, { borderColor: c.border }]}>
                 {stats.map((s, i) => (
                   <View key={s.label} style={[styles.cell, i % 2 === 1 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.border }, i > 1 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}>
-                    <Text style={[styles.value, { color: c.foreground }]}>{s.value}</Text>
+                    <Text style={[styles.value, { color: c.foreground }]}>{s.value.toLocaleString()}</Text>
                     <Text style={[styles.label, { color: c.mutedForeground }]}>{s.label}</Text>
                   </View>
                 ))}

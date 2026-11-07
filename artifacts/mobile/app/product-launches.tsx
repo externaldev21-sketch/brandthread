@@ -140,11 +140,11 @@ export default function ProductLaunchesScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(true); }} tintColor={colors.accentForeground} />}
           showsVerticalScrollIndicator={false}
         >
-          {scheduled.length > 0 && <Text style={[s.section, { color: colors.mutedForeground }]}>SCHEDULED</Text>}
+          {scheduled.length > 0 && <Text style={[s.section, { color: colors.mutedForeground }]}>Scheduled</Text>}
           {scheduled.map((l) => (
             <LaunchRow key={l.productId} launch={l} onPress={() => setEditing({ productId: l.productId, name: l.name, existing: l })} />
           ))}
-          {launched.length > 0 && <Text style={[s.section, { color: colors.mutedForeground }]}>LAUNCHED</Text>}
+          {launched.length > 0 && <Text style={[s.section, { color: colors.mutedForeground }]}>Launched</Text>}
           {launched.map((l) => (
             <LaunchRow key={l.productId} launch={l} onPress={() => router.push(('/product-detail?id=' + encodeURIComponent(l.productId)) as never)} />
           ))}
@@ -334,7 +334,7 @@ function LaunchEditor({
       <ScrollView contentContainerStyle={[s.form, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         <Text style={[s.productName, { color: colors.foreground }]} numberOfLines={2}>{target.name}</Text>
 
-        <Text style={[s.label, { color: colors.mutedForeground }]}>LAUNCH DATE AND TIME</Text>
+        <Text style={[s.label, { color: colors.mutedForeground }]}>Launch date and time</Text>
         <LaunchTimePicker dateValue={date} timeValue={time} onDateChange={setDate} onTimeChange={setTime} />
         <TouchableOpacity
           style={[s.zoneBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
@@ -348,7 +348,7 @@ function LaunchEditor({
 
         {drawsEnabled ? (
           <>
-            <Text style={[s.label, { color: colors.mutedForeground }]}>RELEASE</Text>
+            <Text style={[s.label, { color: colors.mutedForeground }]}>Release</Text>
             <SegmentedControl
               options={[{ id: 'fcfs', label: 'First come' }, { id: 'draw', label: 'Draw' }]}
               selectedId={release}
@@ -357,7 +357,7 @@ function LaunchEditor({
             />
             {release === 'draw' ? (
               <>
-                <Text style={[s.label, { color: colors.mutedForeground }]}>ENTRIES CLOSE AFTER</Text>
+                <Text style={[s.label, { color: colors.mutedForeground }]}>Entries close after</Text>
                 <View style={s.chips}>
                   {DRAW_WINDOWS.map((w) => {
                     const on = w.minutes === drawWindowMin;
@@ -390,7 +390,7 @@ function LaunchEditor({
         <PrimaryButton label={existing ? 'Save launch' : 'Schedule launch'} onPress={save} loading={saving} disabled={saving} />
         {drawLog.length > 0 ? (
           <View style={{ gap: SP.xs }} testID="draw-log">
-            <Text style={[s.label, { color: colors.mutedForeground }]}>DRAW LOG</Text>
+            <Text style={[s.label, { color: colors.mutedForeground }]}>Draw log</Text>
             {drawLog.map((e) => (
               <View key={e.id} style={[s.logRow, { borderColor: colors.border }]}>
                 <Text style={[s.name, { color: colors.foreground }]}>{drawEventLabel(e.kind, e.detail)}</Text>

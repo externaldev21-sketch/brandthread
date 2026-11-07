@@ -11,6 +11,7 @@
  *   - text moderation via lib/contentModerator.
  */
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
+import { sellerNameSql } from "./sellerName";
 import {
   db,
   drops,
@@ -296,9 +297,9 @@ export async function claimBroadcastSlot(
 }
 
 async function sellerIdentity(sellerId: string) {
-  const [s] = await db.select({ displayName: users.displayName, username: users.username })
+  const [s] = await db.select({ publicName: sellerNameSql, username: users.username })
     .from(users).where(eq(users.clerkId, sellerId)).limit(1);
-  const name = s?.displayName || s?.username || "A brand you follow";
+  const name = s?.publicName || (s?.username ? `@${s.username}` : "A brand you follow");
   return {
     name,
     handle: s?.username ?? undefined,

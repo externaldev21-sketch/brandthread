@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import crypto from "node:crypto";
 import { db, products, productQuestions } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 const suffix = crypto.randomBytes(6).toString("hex");
 const SELLER = `qa-seller-${suffix}`;
@@ -145,6 +145,21 @@ describe("answering", () => {
 });
 
 describe("seller inbox and deletion", () => {
+  it("counts all unanswered questions beyond the 100-row inbox page", async () => {
+    const before = await (await fetch(`${base}/api/product-qa/seller`, { headers: as(SELLER) })).json() as any;
+    const added = await db.insert(productQuestions).values(Array.from({ length: 105 }, (_, i) => ({
+      productId, sellerId: SELLER, askerId: BUYER, body: `Batch K question ${i}`, status: "published",
+    }))).returning({ id: productQuestions.id });
+    try {
+      for (const query of ["", "?status=unanswered"]) {
+        const result = await (await fetch(`${base}/api/product-qa/seller${query}`, { headers: as(SELLER) })).json() as any;
+        expect(result.questions).toHaveLength(100);
+        expect(result.unansweredCount).toBe(before.unansweredCount + 105);
+      }
+    } finally {
+      await db.delete(productQuestions).where(inArray(productQuestions.id, added.map(row => row.id)));
+    }
+  });
   it("lists only the seller's own questions", async () => {
     const mine = await (await fetch(`${base}/api/product-qa/seller`, { headers: as(SELLER) })).json() as any;
     expect(mine.questions.some((q: any) => q.id === questionId)).toBe(true);

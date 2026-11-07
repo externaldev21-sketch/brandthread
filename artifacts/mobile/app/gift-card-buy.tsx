@@ -1,4 +1,5 @@
 import { friendlyError } from '@/lib/friendlyError';
+import { useSignInGate } from '@/hooks/useSignInGate';
 import { radius as ControlRadius } from '@/constants/radii';
 /**
  * Buy a store gift card. Reached from a store's profile menu ("Gift cards").
@@ -86,6 +87,7 @@ export default function GiftCardBuyScreen() {
 }
 
 function BuyForm({ info, signedIn, preview, previewDone }: { info: GiftCardStoreInfo; signedIn: boolean; preview: boolean; previewDone?: string }) {
+  const { goToSignIn } = useSignInGate();
   const ck = useCheckoutColors();
   const s = useMemo(() => makeStyles(ck), [ck]);
   const api = useApi();
@@ -283,7 +285,7 @@ function BuyForm({ info, signedIn, preview, previewDone }: { info: GiftCardStore
 
       <Button
         label={!signedIn ? 'Sign in to buy' : amountCents ? `Pay ${formatCents(amountCents)}` : 'Pay'}
-        onPress={() => !signedIn ? router.push('/sign-in') : void pay()}
+        onPress={() => !signedIn ? goToSignIn() : void pay()}
         disabled={signedIn && !canPay}
         loading={paying}
         fullWidth

@@ -69,6 +69,7 @@ beforeAll(async () => {
 
   await db.insert(users).values(allUserIds.map((clerkId) => ({
     clerkId, email: `${clerkId}@test.local`, name: clerkId, displayName: clerkId === SELLER ? "Atelier Test" : clerkId,
+    ageBand: "18_plus" as const,
     username: clerkId.replace(/[^a-z0-9]/gi, "").slice(0, 28), role: "buyer",
     accountType: clerkId === SELLER || clerkId === RACE_SELLER ? "seller" : "buyer",
     promoPushOptIn: clerkId !== id("ok2"),

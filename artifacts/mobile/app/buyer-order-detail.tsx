@@ -328,7 +328,7 @@ function ReviewSheet({
         {/* Header */}
         <View style={rvs.header}>
           <View style={{ flex: 1 }}>
-            <Text style={[rvs.eyebrow, { color: theme.muted }]}>LEAVE FEEDBACK</Text>
+            <Text style={[rvs.eyebrow, { color: theme.muted }]}>Leave feedback</Text>
             <Text style={[rvs.title, { color: theme.text }]}>Rate {sellerName}</Text>
           </View>
           <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Close">
@@ -1261,7 +1261,7 @@ export default function BuyerOrderDetailScreen() {
             <GradientCard colors={GRAD_CARD_GLOW}>
               <View style={styles.returnHeader}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.returnEyebrow}>RETURN</Text>
+                  <Text style={styles.returnEyebrow}>Return</Text>
                   <Text style={styles.returnTitle}>{returnStatusLabel(returnRequest.status as ReturnStatusKey)}</Text>
                 </View>
                 <StatusBadge label={returnStatusLabel(returnRequest.status as ReturnStatusKey).toUpperCase()} variant="neutral" />
@@ -1453,7 +1453,7 @@ export default function BuyerOrderDetailScreen() {
                 <Text style={styles.preOrderDetail}>Est. ship date: {fmtDate(order.preOrderEstShipDate)}</Text>
               )}
               <View style={{ marginTop: SP.sm }}>
-                <StatusBadge label="IN PRODUCTION" variant="info" />
+                <StatusBadge label="In production" variant="info" />
               </View>
             </GradientCard>
             {previewOnly ? null : <AddToWalletButton orderId={order.id} />}

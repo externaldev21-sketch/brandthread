@@ -110,7 +110,7 @@ export function LiveAvatarRing({
       {showTag && (
         <View pointerEvents="none" style={[styles.tagWrap, { bottom: -(ringGap + 6) * tagScale }]}>
           <View style={[styles.tag, { transform: [{ scale: tagScale }] }]}>
-            <Text style={styles.tagText}>LIVE</Text>
+          <Text style={styles.tagText}>Live</Text>
           </View>
         </View>
       )}

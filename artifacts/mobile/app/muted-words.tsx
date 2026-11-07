@@ -229,7 +229,7 @@ export default function MutedWordsScreen() {
 
         {available.length > 0 && !atLimit ? (
           <>
-            <Text style={s.sectionLabel}>SUGGESTIONS</Text>
+            <Text style={s.sectionLabel}>Suggestions</Text>
             <View style={s.chips}>
               {available.map((suggestion) => (
                 <PressableScale key={suggestion} style={s.suggestion} disabled={!canEdit} onPress={() => add(suggestion)} accessibilityRole="button" accessibilityLabel={`Mute ${suggestion}`}>

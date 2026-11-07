@@ -12,7 +12,7 @@ vi.mock("drizzle-orm", () => {
 });
 vi.mock("@workspace/db", () => {
   const chain: any = {
-    select: () => chain, from: () => chain, where: () => chain, limit: async () => [{ displayName: "Atelier", username: "atelier" }],
+    select: () => chain, from: () => chain, where: () => chain, limit: async () => [{ publicName: "Atelier", username: "atelier" }],
     update: () => chain, set: () => chain,
     execute: async () => ({ rows: [{ id: "follower_1", ok: true }, { id: "follower_2", ok: true }] }),
     then: undefined,
@@ -42,7 +42,7 @@ describe("seller push broadcast consent (QA-0148)", () => {
     await deliverBroadcast("claim_1", "seller_1", { title: "New drop", body: "Out now", deeplinkType: null, deeplinkId: null } as any);
     expect(published).toHaveLength(2);
     for (const n of published) {
-      expect(n).toMatchObject({ type: "seller_broadcast", pushKind: "promotional" });
+      expect(n).toMatchObject({ type: "seller_broadcast", pushKind: "promotional", actorName: "Atelier" });
     }
   });
 });

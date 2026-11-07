@@ -53,7 +53,7 @@ export function SellerPaywallOneTimeOffer({
       )}
     >
       <View style={styles.wrap}>
-        <Text style={[styles.eyebrow, { color: theme.muted }]}>A ONE-TIME OFFER FOR NEW BRANDS</Text>
+        <Text style={[styles.eyebrow, { color: theme.muted }]}>A one-time offer for new brands</Text>
         <Text style={[styles.title, { color: theme.text }]}>
           {discountPercent}% off {plan.name} for your first month
         </Text>

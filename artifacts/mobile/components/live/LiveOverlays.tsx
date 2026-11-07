@@ -81,7 +81,7 @@ export function LiveHostRow({
             <Text style={[styles.followText, following && styles.followTextOn]}>{following ? 'Following' : 'Follow'}</Text>
           </Pressable>
         ) : (
-          <View style={styles.liveTag}><Text style={styles.liveTagText}>LIVE</Text></View>
+    <View style={styles.liveTag}><Text style={styles.liveTagText}>Live</Text></View>
         )}
       </View>
     </View>

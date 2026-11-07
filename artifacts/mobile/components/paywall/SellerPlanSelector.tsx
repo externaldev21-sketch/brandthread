@@ -87,7 +87,7 @@ export function SellerPlanSelector({
           >
             {isRecommended && (
               <View style={[styles.recBadge, inverted && styles.recBadgeOnInverted]}>
-                <Text style={[styles.recBadgeText, inverted && styles.recBadgeTextOnInverted]}>RECOMMENDED</Text>
+                <Text style={[styles.recBadgeText, inverted && styles.recBadgeTextOnInverted]}>Recommended</Text>
               </View>
             )}
 

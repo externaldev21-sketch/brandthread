@@ -145,7 +145,7 @@ export default function SellerPushBroadcastScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <ScreenHeader title="Follower push" onBack={onBack} />
+      <ScreenHeader title="Push notification" onBack={onBack} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: SP.md, paddingBottom: SP.xl }} keyboardShouldPersistTaps="handled">
           {loading ? <ActivityIndicator color={c.foreground} style={{ marginVertical: 40 }} /> : loadError ? (
@@ -226,8 +226,8 @@ export default function SellerPushBroadcastScreen() {
                   {previewCard(review.notification.title, review.notification.body)}
                   <Text style={[styles.note, { color: c.mutedForeground, marginTop: SP.sm }]}>
                     {review.audienceType === 'past_buyers'
-                      ? `Goes to ${review.audience.recipients} of your ${review.audience.buyers} past buyers.${review.audience.eligible > review.audience.recipients ? ` Your ${review.audience.cap.toLocaleString()} most recent buyers get it.` : ''} People who muted brand announcements, turned push off or blocked you are skipped.`
-                      : `Goes to ${review.audience.recipients} of your ${review.audience.followers} followers. People who muted brand announcements, turned push off or blocked you are skipped.`}
+                      ? `Goes to ${review.audience.recipients.toLocaleString()} of your ${people(review.audience.buyers, 'past_buyers')}.${review.audience.eligible > review.audience.recipients ? ` Your ${review.audience.cap.toLocaleString()} most recent buyers get it.` : ''} People who muted brand announcements, turned push off or blocked you are skipped.`
+                      : `Goes to ${review.audience.recipients.toLocaleString()} of your ${people(review.audience.followers, 'followers')}. People who muted brand announcements, turned push off or blocked you are skipped.`}
                   </Text>
                   <Text style={[styles.note, { color: c.mutedForeground, marginTop: SP.sm }]}>
                     {review.canSendNow

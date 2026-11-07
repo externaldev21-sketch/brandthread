@@ -434,24 +434,24 @@ export function OrderRow({
               <Text style={s.orderNum}>{order.orderNumber}</Text>
               {order.status === 'new' && (
                 <View style={s.newDot}>
-                  <Text style={s.newDotText}>NEW</Text>
+                  <Text style={s.newDotText}>New</Text>
                 </View>
               )}
               {order.hasUnreadMessage && <View style={s.unreadDot} />}
               {isHighRisk && (
                 <View style={s.riskBadge}>
                   <Icon name="alert-triangle" size={9} color={RED} />
-                  <Text style={s.riskText}>RISK</Text>
+                  <Text style={s.riskText}>Risk</Text>
                 </View>
               )}
               {hasReturn && (
                 <View style={s.returnBadge}>
-                  <Text style={s.returnBadgeText}>RETURN</Text>
+                  <Text style={s.returnBadgeText}>Return</Text>
                 </View>
               )}
               {hasDispute && (
                 <View style={s.disputeBadge}>
-                  <Text style={s.disputeBadgeText}>DISPUTE</Text>
+                  <Text style={s.disputeBadgeText}>Dispute</Text>
                 </View>
               )}
             </View>
@@ -498,7 +498,7 @@ export function OrderRow({
           />
           {order.isPreOrder && (
             <View style={s.tagPill}>
-              <Text style={s.tagText}>PRE-ORDER</Text>
+              <Text style={s.tagText}>Pre-order</Text>
             </View>
           )}
           {order.isManufacturerFulfilled && (

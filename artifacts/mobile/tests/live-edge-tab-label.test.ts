@@ -13,7 +13,7 @@ describe('LIVE edge label clearance', () => {
     expect(source).toContain('top: (LIVE_EDGE_HEIGHT - restWidth) / 2');
   });
   it('does not truncate the resting word or clip its rotated wrappers', () => {
-    const label = source.match(/<Text[^>]*testID="live-edge-rest-label"[^>]*>LIVE<\/Text>/)?.[0];
+    const label = source.match(/<Text[^>]*testID="live-edge-rest-label"[^>]*>Live<\/Text>/)?.[0];
     expect(label).toBeTruthy();
     expect(label).not.toContain('numberOfLines');
     expect(label).not.toContain('ellipsizeMode');

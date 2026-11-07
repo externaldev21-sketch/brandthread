@@ -1744,12 +1744,12 @@ export default function BuyerProductDetailScreen() {
             {product.isPreOrder && (
               <View style={s.preOrderBadge}>
                 <AppIcon name="clock" size={12} color={CYAN} />
-                <Text style={s.preOrderBadgeText}>PRE-ORDER</Text>
+                <Text style={s.preOrderBadgeText}>Pre-order</Text>
               </View>
             )}
             {hasDiscount && (
               <View style={s.saleBadge}>
-                <Text style={s.saleBadgeText}>SALE</Text>
+                <Text style={s.saleBadgeText}>Sale</Text>
               </View>
             )}
           </View>

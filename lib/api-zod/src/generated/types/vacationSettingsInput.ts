@@ -8,7 +8,10 @@
 
 export interface VacationSettingsInput {
   vacationMode: boolean;
-  /** @nullable */
+  /**
+     * @maxLength 300
+     * @nullable
+     */
   vacationMessage?: string | null;
   /** @nullable */
   vacationUntil?: string | null;

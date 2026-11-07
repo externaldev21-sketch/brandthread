@@ -24,6 +24,7 @@ import { friendlyError } from '@/lib/friendlyError';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { GIVEAWAY_LIMITS, giveawayFormError, giveawayPrizeValueError, giveawayPrizeValueWarning } from '@/lib/giveawayFormValidation';
 import { parseDecimalToCents } from '@/lib/money';
+import { sanitizePriceInput } from '@/lib/priceInput';
 import {
   availableDurations, buildGiveawayPatch, canEditGiveaway, formFromGiveaway, isStartLocked, withCurrentOption,
   type ServerGiveaway,
@@ -248,10 +249,10 @@ export default function SellerGiveawayCreate() {
     } finally { setBusy(false); }
   }
 
-  const field = (label: string, value: string, set: (v: string) => void, opts: { multiline?: boolean; placeholder?: string; onEdit?: () => void; maxLength?: number } = {}) => (
+  const field = (label: string, value: string, set: (v: string) => void, opts: { multiline?: boolean; placeholder?: string; onEdit?: () => void; maxLength?: number; keyboardType?: 'decimal-pad' } = {}) => (
     <>
       <Text style={[styles.label, { color: c.mutedForeground }]}>{label}</Text>
-      <TextInput value={value} onChangeText={(t) => { set(t); opts.onEdit?.(); }} multiline={opts.multiline} placeholder={opts.placeholder} placeholderTextColor={c.mutedForeground} maxLength={opts.maxLength}
+      <TextInput value={value} onChangeText={(t) => { set(t); opts.onEdit?.(); }} keyboardType={opts.keyboardType} multiline={opts.multiline} placeholder={opts.placeholder} placeholderTextColor={c.mutedForeground} maxLength={opts.maxLength}
         style={[styles.input, opts.multiline && styles.multiline, { color: c.foreground, borderColor: c.border }]} accessibilityLabel={label} />
     </>
   );
@@ -276,7 +277,7 @@ export default function SellerGiveawayCreate() {
         <ScrollView contentContainerStyle={{ padding: SP.md, paddingBottom: SP.xl }} keyboardShouldPersistTaps="handled">
           {field('Title', title, setTitle, { placeholder: 'Win the black jacket', maxLength: GIVEAWAY_LIMITS.title })}
           {field('Prize', prize, setPrize, { placeholder: 'The Nord jacket, any size', maxLength: GIVEAWAY_LIMITS.prize })}
-          {field('Approximate retail value per prize (USD)', prizeValue, setPrizeValue, { placeholder: '200.00', maxLength: 10 })}
+          {field('Approximate retail value per prize (USD)', prizeValue, v => setPrizeValue(sanitizePriceInput(v)), { placeholder: '200.00', maxLength: 10, keyboardType: 'decimal-pad' })}
           {field('Sponsor business mailing address (public)', sponsorAddress, setSponsorAddress, { placeholder: 'Street address, city, region, postal code, country', maxLength: 500 })}
           <Text style={[styles.note, { color: c.mutedForeground }]}>This business address appears in the public giveaway rules.</Text>
           <ListRow icon="shopping-bag" title="Prize product" value={product?.label ?? 'None'} chevron onPress={() => setSheet('product')} />

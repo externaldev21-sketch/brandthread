@@ -31,6 +31,7 @@ import { goBackOr } from '@/lib/navigation/goBackOr';
 import { buildProductUrl } from '@/lib/shareLinks';
 import { MissingItemState } from '@/components/states/MissingItemState';
 import { useAuth } from '@clerk/expo';
+import { useSignInGate } from '@/hooks/useSignInGate';
 import { getSellerFollowState, setSellerFollowing } from '@/services/socialService';
 import { hapticFollow } from '@/lib/haptics';
 import { PREVIEW_PRODUCT_REVIEW_SUMMARY, previewReviewsEnabled } from '@/lib/previewReviews';
@@ -83,6 +84,7 @@ function AccordionText({ text, styles }: { text: string; styles: ReturnType<type
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 
 export default function ProductStoreScreen() {
+  const { goToSignIn } = useSignInGate();
   const { theme } = useAppTheme();
   const {
     background: BG, surface: SURFACE, card: CARD, border: BORDER,
@@ -135,7 +137,7 @@ export default function ProductStoreScreen() {
   const handleFollowSeller = async () => {
     const sellerId = product?.sellerId;
     if (!sellerId || followBusy) return;
-    if (!isSignedIn) { router.push('/sign-in' as never); return; }
+    if (!isSignedIn) { goToSignIn(); return; }
     const was = followingSeller === true;
     hapticFollow(!was);
     setFollowingSeller(!was);

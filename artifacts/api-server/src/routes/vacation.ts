@@ -18,7 +18,7 @@ const router = Router();
 // Shape + size guards; the handler requires a boolean vacationMode itself.
 const vacationBody = looseBody({
   vacationMode:    cappedUnknown(10),
-  vacationMessage: optText(10_000),
+  vacationMessage: optText(300),
   vacationUntil:   cappedUnknown(100),
 });
 router.use(requireAuth);
@@ -59,7 +59,12 @@ router.get("/", async (req, res) => {
 });
 
 // PUT /api/seller/vacation
-router.put("/", validateBody(vacationBody), async (req, res) => {
+router.put("/", (req, res, next) => {
+  if (typeof req.body?.vacationMessage === "string" && req.body.vacationMessage.length > 300) {
+    res.status(400).json({ error: "Keep your away message to 300 characters or fewer." }); return;
+  }
+  next();
+}, validateBody(vacationBody), async (req, res) => {
   const clerkId = (req as any).clerkUserId as string;
   const { vacationMode, vacationMessage, vacationUntil } = req.body as {
     vacationMode?:    boolean;

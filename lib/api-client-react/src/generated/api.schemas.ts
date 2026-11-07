@@ -30,13 +30,18 @@ export interface ReferralInviteResult {
 export interface ReferralStatsResult {
   total: number;
   rewardsPaused: boolean;
+  /** @minimum 0 */
+  pendingCents?: number;
   terms: ReferralRewardTerms;
   [key: string]: unknown;
  }
 
 export interface VacationSettingsInput {
   vacationMode: boolean;
-  /** @nullable */
+  /**
+     * @maxLength 300
+     * @nullable
+     */
   vacationMessage?: string | null;
   /** @nullable */
   vacationUntil?: string | null;

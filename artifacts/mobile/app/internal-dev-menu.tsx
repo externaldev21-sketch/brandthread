@@ -77,7 +77,7 @@ export default function InternalDevMenuScreen() {
       <ScreenHeader title="Developer" variant="push" onBack={() => goBackOr(router, '/')} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: SP.md, paddingTop: SP.md, paddingBottom: insets.bottom + 48 }}>
         <View style={s.group}>
-          <SectionHeader title="BUILD" />
+          <SectionHeader title="Build" />
           <Card style={s.card}>
             {buildRows.map((row, i) => (
               <React.Fragment key={row.label}>
@@ -89,7 +89,7 @@ export default function InternalDevMenuScreen() {
         </View>
 
         <View style={s.group}>
-          <SectionHeader title="FEATURE FLAGS" />
+          <SectionHeader title="Feature flags" />
           <Card style={s.card}>
             {flagRows.map((key, i) => (
               <React.Fragment key={key}>

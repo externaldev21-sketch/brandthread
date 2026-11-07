@@ -10,6 +10,8 @@ import type { ReferralRewardTerms } from './referralRewardTerms';
 export interface ReferralStatsResult {
   total: number;
   rewardsPaused: boolean;
+  /** @minimum 0 */
+  pendingCents?: number;
   terms: ReferralRewardTerms;
   [key: string]: unknown;
  }

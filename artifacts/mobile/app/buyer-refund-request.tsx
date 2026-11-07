@@ -64,6 +64,7 @@ export default function BuyerRefundRequestScreen() {
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [createdReturnId, setCreatedReturnId] = useState<string | null>(null);
   const [evidencePhotos, setEvidencePhotos] = useState<EvidencePhoto[]>([]);
   const [cancelResult, setCancelResult] = useState<{ refunded: boolean } | null>(null);
   const api = useApi();
@@ -78,12 +79,16 @@ export default function BuyerRefundRequestScreen() {
   }
 
   async function pickEvidence() {
+    const slotsLeft = 5 - evidencePhotos.length;
+    if (slotsLeft <= 0) return;
+    try {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) { showAlert('Allow photo access', 'Turn on photo access in Settings to add photos.'); return; }
     const result = await ImagePicker.launchImageLibraryAsync({
       // POST /api/returns/evidence takes JPEG, PNG or WebP photos only.
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
+      selectionLimit: slotsLeft,
       quality: 0.9,
     });
     if (!result.canceled) {
@@ -93,6 +98,9 @@ export default function BuyerRefundRequestScreen() {
           .filter(a => !prev.some(p => p.uri === a.uri))
           .map((a): EvidencePhoto => ({ uri: a.uri, mimeType: a.mimeType ?? null })),
       ].slice(0, 5));
+    }
+    } catch {
+      showAlert("Couldn't open your photos", "Couldn't open your photos. Try again.");
     }
   }
 
@@ -138,6 +146,7 @@ export default function BuyerRefundRequestScreen() {
       );
       haptics.success();
       if (result.kind === 'cancel') setCancelResult({ refunded: result.refunded });
+      else setCreatedReturnId(result.returnId);
       setSubmitted(true);
     } catch (error) {
       haptics.error();
@@ -210,6 +219,7 @@ export default function BuyerRefundRequestScreen() {
           <Text style={s.successTitle}>Refund request submitted</Text>
           <Text style={s.successSub}>Your request is under review. Refunds are not automatic — the seller or payment provider must confirm.</Text>
           <Text style={s.successNote}>We'll notify you when there's an update on your order.</Text>
+          {createdReturnId && <PrimaryButton label="View request status" onPress={() => router.replace(`/return-detail?returnId=${encodeURIComponent(createdReturnId)}` as never)} style={s.doneBtn} />}
           <PrimaryButton label="Back to order" onPress={() => goBackOr(router)} style={s.doneBtn} />
         </View>
       </View>
@@ -283,7 +293,9 @@ export default function BuyerRefundRequestScreen() {
         {/* Details */}
         <View style={s.card}>
           <Text style={s.sectionTitle}>Details</Text>
+          <Text style={s.maxNote}>{description.length}/1,000</Text>
           <TextInput
+            maxLength={1000}
             style={s.textarea}
             value={description}
             onChangeText={setDescription}

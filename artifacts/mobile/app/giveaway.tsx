@@ -36,8 +36,12 @@ export default function GiveawayScreen() {
   });
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
+  const addressRefs = React.useRef<Record<string, TextInput | null>>({});
+  const requiredAddressFields = ['name', 'line1', 'city', 'region', 'postalCode', 'country'];
   const claimPrize = async () => {
     if (!code || claimBusy) return;
+    const missing = requiredAddressFields.find(field => !shippingAddress[field]?.trim());
+    if (missing) { addressRefs.current[missing]?.focus(); return; }
     setClaimBusy(true); setClaimError(null);
     try {
       const result = await api.giveaways.claim(code, shippingAddress);
@@ -141,16 +145,21 @@ export default function GiveawayScreen() {
                     ['city', 'City'], ['region', 'State or region'], ['postalCode', 'Postal code'], ['country', 'Country code (e.g. US)'],
                   ] as const).map(([field, label]) => <TextInput
                     key={field} accessibilityLabel={label} placeholder={label} placeholderTextColor={c.mutedForeground}
+                    ref={input => { addressRefs.current[field] = input; }}
                     testID={`prize-address-${field}`} value={shippingAddress[field]}
                     onChangeText={value => setShippingAddress(previous => ({ ...previous, [field]: value }))}
                     autoCapitalize={field === 'country' ? 'characters' : 'words'}
                     maxLength={field === 'country' ? 2 : field === 'postalCode' ? 20 : 200}
                     returnKeyType={field === 'country' ? 'done' : 'next'}
-                    onSubmitEditing={field === 'country' ? claimPrize : undefined}
+                    onSubmitEditing={() => {
+                      if (field === 'country') { void claimPrize(); return; }
+                      const fields = ['name', 'line1', 'line2', 'city', 'region', 'postalCode', 'country'];
+                      addressRefs.current[fields[fields.indexOf(field) + 1]]?.focus();
+                    }}
                     style={{ color: c.foreground, borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SP.sm, fontFamily: FONT.regular, fontSize: FS.base }}
                   />)}
                   {claimError ? <Text accessibilityRole="alert" style={[styles.note, { color: c.foreground }]}>{claimError}</Text> : null}
-                  <Button label="Claim prize" loading={claimBusy} disabled={claimBusy || ['name', 'line1', 'city', 'region', 'postalCode', 'country'].some(field => !shippingAddress[field]?.trim())}
+                  <Button label="Claim prize" loading={claimBusy} disabled={claimBusy || requiredAddressFields.some(field => !shippingAddress[field]?.trim())}
                     onPress={claimPrize} />
                 </>}
           </View>

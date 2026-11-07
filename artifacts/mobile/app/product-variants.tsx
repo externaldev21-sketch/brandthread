@@ -268,7 +268,7 @@ export default function ProductVariantsScreen() {
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={st.scroll}>
         {!!productName && <Text style={st.productName} numberOfLines={2}>{productName}</Text>}
 
-        <SectionHeader title="OPTIONS" style={st.sh} />
+        <SectionHeader title="Options" style={st.sh} />
         {axes.length === 0 && !addingAxis && (
           <BrandthreadCard style={st.card}>
             <Text style={st.emptyTitle}>No options yet</Text>
@@ -421,7 +421,7 @@ export default function ProductVariantsScreen() {
 
         {rules && (
           <>
-            <SectionHeader title="STOCK" style={st.sh} />
+            <SectionHeader title="Stock" style={st.sh} />
             <BrandthreadCard style={st.card}>
               <Text style={st.axisName}>When a product sells out</Text>
               {BEHAVIORS.map((b) => {

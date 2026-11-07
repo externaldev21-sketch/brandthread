@@ -433,7 +433,7 @@ const BuyerOrderCard = React.memo(function BuyerOrderCard({ order, onOpen, onTra
       <View style={styles.statusRow}>
         {order.isPreOrder && (
           <View style={styles.preOrderBadge}>
-            <Text style={styles.preOrderText}>PRE-ORDER</Text>
+            <Text style={styles.preOrderText}>Pre-order</Text>
           </View>
         )}
         <Text style={styles.totalText}>{formatMoney(order.payment.totalCents)}</Text>

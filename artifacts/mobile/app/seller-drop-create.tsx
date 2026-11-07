@@ -550,7 +550,7 @@ export default function SellerDropCreate() {
         <ScrollView contentContainerStyle={{ padding: SP.md, paddingBottom: insets.bottom + SP.xxl + tabBarInset, gap: SP.lg }}>
 
           <View style={styles.field}>
-            <Text style={[styles.label, { color: theme.muted }]}>DROP NAME</Text>
+            <Text style={[styles.label, { color: theme.muted }]}>Drop name</Text>
             <TextInput
               style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.card }]}
               value={name}
@@ -562,7 +562,7 @@ export default function SellerDropCreate() {
           </View>
 
           <View style={styles.field}>
-            <Text style={[styles.label, { color: theme.muted }]}>TYPE</Text>
+            <Text style={[styles.label, { color: theme.muted }]}>Type</Text>
             <View style={styles.segmented}>
               {(['pre-order', 'pre-made'] as const).map(t => (
                 <TouchableOpacity
@@ -589,7 +589,7 @@ export default function SellerDropCreate() {
           </View>
 
           <View style={styles.field}>
-            <Text style={[styles.label, { color: theme.muted }]}>HERO MEDIA</Text>
+            <Text style={[styles.label, { color: theme.muted }]}>Hero media</Text>
             {(heroImageUrl || heroVideoUrl) ? (
               <View style={styles.heroPreviewWrap}>
                 {heroImageUrl ? (
@@ -636,7 +636,7 @@ export default function SellerDropCreate() {
           </View>
 
           <View style={styles.field}>
-            <Text style={[styles.label, { color: theme.muted }]}>DROP DATE & TIME</Text>
+            <Text style={[styles.label, { color: theme.muted }]}>Drop date & time</Text>
             <DateTimeChipPicker
               dateValue={releaseDate}
               timeValue={releaseTime}
@@ -663,7 +663,7 @@ export default function SellerDropCreate() {
 
           <View style={styles.field}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.label, { color: theme.muted }]}>SET AN END TIME</Text>
+              <Text style={[styles.label, { color: theme.muted }]}>Set an end time</Text>
               <HapticSwitch value={hasEndDate} onValueChange={setHasEndDate} accessibilityLabel="Set an end time" />
             </View>
             {hasEndDate && (
@@ -681,7 +681,7 @@ export default function SellerDropCreate() {
 
           <View style={styles.field}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.label, { color: theme.muted }]}>EARLY ACCESS FOR FOLLOWERS</Text>
+              <Text style={[styles.label, { color: theme.muted }]}>Early access for followers</Text>
               <HapticSwitch value={earlyAccessEnabled} onValueChange={setEarlyAccessEnabled} accessibilityLabel="Early access for followers" />
             </View>
             {earlyAccessEnabled && (
@@ -702,7 +702,7 @@ export default function SellerDropCreate() {
 
           <View style={styles.field}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.label, { color: theme.muted }]}>PAST BUYERS ONLY</Text>
+              <Text style={[styles.label, { color: theme.muted }]}>Past buyers only</Text>
               <HapticSwitch value={membersOnly} onValueChange={setMembersOnly} testID="drop-members-only-toggle" />
             </View>
             {membersOnly && (
@@ -711,7 +711,7 @@ export default function SellerDropCreate() {
           </View>
 
           <View style={styles.field}>
-            <Text style={[styles.label, { color: theme.muted }]}>PRODUCTS IN THIS DROP</Text>
+            <Text style={[styles.label, { color: theme.muted }]}>Products in this drop</Text>
             {allProducts.length === 0 ? (
               <View style={{ gap: SP.sm }}>
                 <Text style={{ color: theme.muted, fontFamily: FONT.regular, fontSize: FS.sm }}>Add a product first, then come back to include it.</Text>

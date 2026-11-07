@@ -158,7 +158,7 @@ export default function AppLockSettingsScreen() {
 
           {settings.enabled ? (
             <>
-              <Text style={s.sectionLabel}>REQUIRE AFTER LEAVING THE APP</Text>
+              <Text style={s.sectionLabel}>Require after leaving the app</Text>
               <View style={s.card}>
                 {GRACE_OPTIONS.map((option, index) => {
                   const selected = settings.graceSeconds === option.seconds;

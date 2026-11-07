@@ -1,3 +1,4 @@
+import { useSignInGate } from '@/hooks/useSignInGate';
 import { hapticDestructiveConfirm, hapticSuccess, hapticToggle, haptics } from '@/lib/haptics';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -103,6 +104,7 @@ const PREVIEW_DEMO_ADDRESSES = [
 ];
 
 export default function BuyerAddressesScreen() {
+  const { goToSignIn } = useSignInGate();
   const { theme } = useAppTheme();
   const palette = useColors();
   const styles = makeStyles(theme, palette);
@@ -455,7 +457,7 @@ export default function BuyerAddressesScreen() {
                     description="Your shipping addresses are saved to your account for faster checkout."
                     compact
                   />
-                  <Button label="Sign in" size="slim" onPress={() => router.push('/sign-in' as never)} />
+                  <Button label="Sign in" size="slim" onPress={goToSignIn} />
                 </View>
               ) : addresses.length === 0 ? (
                 <EmptyState

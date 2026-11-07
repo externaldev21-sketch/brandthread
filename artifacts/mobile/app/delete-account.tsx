@@ -385,7 +385,7 @@ export default function DeleteAccountScreen() {
 
             {check ? (
               <>
-                <Text style={s.sectionLabel}>WHAT WE DELETE</Text>
+                <Text style={s.sectionLabel}>What we delete</Text>
                 <View style={s.listCard}>
                   {check.willDelete.map((line) => (
                     <View key={line} style={s.listRow}>
@@ -395,7 +395,7 @@ export default function DeleteAccountScreen() {
                   ))}
                 </View>
 
-                <Text style={s.sectionLabel}>WHAT WE KEEP</Text>
+                <Text style={s.sectionLabel}>What we keep</Text>
                 <View style={s.listCard}>
                   {check.willRetain.map((line) => (
                     <View key={line} style={s.listRow}>

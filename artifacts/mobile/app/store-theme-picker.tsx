@@ -125,12 +125,12 @@ export default function StoreThemePicker() {
             </View>
             {isCurrent && (
               <View style={styles.currentBadge}>
-                <Text style={styles.currentBadgeText}>CURRENT</Text>
+                <Text style={styles.currentBadgeText}>Current</Text>
               </View>
             )}
             {isPreviewing && !isCurrent && (
               <View style={styles.previewingBadge}>
-                <Text style={styles.previewingBadgeText}>PREVIEWING</Text>
+                <Text style={styles.previewingBadgeText}>Previewing</Text>
               </View>
             )}
           </View>

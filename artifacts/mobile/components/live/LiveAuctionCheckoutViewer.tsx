@@ -822,7 +822,7 @@ function BuyerLiveNativeScreen() {
         <View style={s.topLeft}>
           <View style={[s.livePill, { backgroundColor: LIVE_RED }]}>
             <View style={s.liveDot} />
-            <Text style={s.livePillText}>LIVE</Text>
+              <Text style={s.livePillText}>Live</Text>
           </View>
           <Text style={s.sellerName} numberOfLines={1}>
             {stream?.brand_name ?? stream?.seller_name ?? 'Live'}

@@ -148,7 +148,7 @@ export default function SellerDropPreview() {
             </TouchableOpacity>
             <View style={styles.previewBadge}>
               <Icon name="eye" size={12} color={ON_DARK} />
-              <Text style={styles.previewBadgeText}>BUYER VIEW</Text>
+              <Text style={styles.previewBadgeText}>Buyer view</Text>
             </View>
           </View>
 
@@ -159,7 +159,7 @@ export default function SellerDropPreview() {
             ) : !countdown ? (
               <Text style={styles.countdownText}>No launch date set</Text>
             ) : countdown.isLive ? (
-              <Text style={styles.live}>LIVE NOW</Text>
+              <Text style={styles.live}>Live now</Text>
             ) : (
               <Text style={styles.countdownText}>
                 {`${countdown.days}d ${countdown.hours}h ${countdown.minutes}m ${countdown.seconds}s`}

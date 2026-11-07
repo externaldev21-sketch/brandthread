@@ -39,7 +39,7 @@ export function RfqSummaryCardBubble({
         <View style={styles.head}>
           <View style={styles.icon}><Icon name="send" size={18} color={FG} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.kicker}>REQUEST FOR QUOTATION</Text>
+            <Text style={styles.kicker}>Request for quotation</Text>
             <Text style={styles.title} numberOfLines={2}>{rfq.garmentType}</Text>
             <Text style={styles.meta}>{rfq.quantity.toLocaleString('en-US')} units · sent to {rfq.manufacturersCount}</Text>
           </View>
@@ -83,7 +83,7 @@ export function SampleRequestCardBubble({
         <View style={styles.head}>
           <View style={styles.icon}><Icon name="scissors" size={18} color={FG} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.kicker}>SAMPLE REQUEST</Text>
+            <Text style={styles.kicker}>Sample request</Text>
             <Text style={styles.title} numberOfLines={2}>{request.productName}</Text>
             <Text style={styles.meta}>{request.manufacturerName}</Text>
           </View>

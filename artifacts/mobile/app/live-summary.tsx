@@ -134,7 +134,7 @@ export default function LiveSummaryScreen() {
         {/* Hero: status, title, duration · date */}
         <View style={s.hero}>
           {isLive ? (
-            <View style={s.livePill}><View style={s.liveDot} /><Text style={s.livePillText}>LIVE</Text></View>
+            <View style={s.livePill}><View style={s.liveDot} /><Text style={s.livePillText}>Live</Text></View>
           ) : (
             <Text style={s.heroKicker}>Live ended</Text>
           )}

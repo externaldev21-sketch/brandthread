@@ -204,7 +204,7 @@ export function CohostStage({ streamId, creds, onDone }: Props) {
         <View style={s.topLeft}>
           <View style={s.livePill}>
             <View style={s.liveDot} />
-            <Text style={s.livePillText}>LIVE</Text>
+          <Text style={s.livePillText}>Live</Text>
           </View>
           <View style={s.countPill}>
             <Icon name="eye" size={13} color={theme.text} />

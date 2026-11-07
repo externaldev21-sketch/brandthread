@@ -94,7 +94,7 @@ export default function MembershipLevelsScreen() {
         <View style={s.center}><ActivityIndicator color={colors.foreground} /></View>
       ) : (
         <ScrollView contentContainerStyle={[s.body, { paddingBottom: insets.bottom + SP.lg }]} keyboardShouldPersistTaps="handled">
-          <Text style={[s.label, { color: colors.mutedForeground }]}>LIFETIME SPEND WITH YOU</Text>
+          <Text style={[s.label, { color: colors.mutedForeground }]}>Lifetime spend with you</Text>
           <View style={[s.group, { borderColor: colors.border }]}>
             <View style={[s.row, { borderColor: colors.border }]}>
               <Text style={[s.rowLabel, { color: colors.foreground }]}>Member</Text>
@@ -105,7 +105,7 @@ export default function MembershipLevelsScreen() {
           </View>
           {problem ? <Text style={[s.error, { color: colors.foreground }]}>{problem}</Text> : null}
 
-          <Text style={[s.label, { color: colors.mutedForeground }]}>INNER CIRCLE EARLY ACCESS TO DROPS</Text>
+          <Text style={[s.label, { color: colors.mutedForeground }]}>Inner circle early access to drops</Text>
           <View style={s.chips}>
             {EARLY_ACCESS.map((o) => {
               const on = o.minutes === early;

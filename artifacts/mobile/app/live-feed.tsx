@@ -22,7 +22,7 @@ export default function LiveFeedScreen() {
   const { theme } = useAppTheme();
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }} testID="live-feed-screen">
-      <ScreenHeader title="LIVE" backAccessibilityLabel="Close LIVE" />
+      <ScreenHeader title="Live" backAccessibilityLabel="Close live" />
       <LiveShowsGrid
         bottomInset={insets.bottom}
         onOpenShow={stream => router.push(liveHref({ streamId: stream.id }) as never)}
