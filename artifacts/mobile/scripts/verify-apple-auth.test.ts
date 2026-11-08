@@ -31,10 +31,9 @@ describe("Apple sign-in native configuration", () => {
     expect(appConfig.plugins).toContain("expo-apple-authentication");
   });
 
-  it("uses Expo's current supported iOS image alias", () => {
+  it("accepts the pinned release images and latest development images", () => {
     expect(REQUIRED_IMAGE).toBe("latest");
     expect(getIosBuildConfigErrors(easConfig)).toEqual([]);
-    // Additive profiles (testflight, preview-ios-simulator, ...) may exist; scripts/eas-profiles.test.ts pins their resolved image.
     expect(Object.keys(easConfig.build)).toEqual(expect.arrayContaining(REQUIRED_PROFILES));
   });
 
@@ -48,12 +47,14 @@ describe("Apple sign-in native configuration", () => {
       "ios.usesAppleSignIn must be true",
     ]);
     expect(getIosBuildConfigErrors({
-      build: {
-        development: { ios: { image: "not-a-real-image" } },
-        preview: { ios: { image: REQUIRED_IMAGE } },
-        production: { ios: { image: REQUIRED_IMAGE } },
-      },
+      build: { ...easConfig.build, development: { ios: { image: "not-a-real-image" } } },
     })).toHaveLength(1);
+  });
+
+  it.each(["production", "testflight"])("rejects an unpinned %s image", (profile) => {
+    expect(getIosBuildConfigErrors({
+      build: { ...easConfig.build, [profile]: { ios: { image: "latest" } } },
+    })).toEqual([`${profile}.ios.image must be "macos-tahoe-26.5-xcode-26.6"`]);
   });
 
   it("runs every identity, Apple capability, and image check before native prebuild", () => {

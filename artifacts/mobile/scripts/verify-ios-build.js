@@ -5,8 +5,15 @@ const path = require("node:path");
 
 const projectRoot = path.resolve(__dirname, "..");
 const configPath = path.join(projectRoot, "eas.json");
-const REQUIRED_PROFILES = ["development", "preview", "production"];
 const REQUIRED_IMAGE = "latest";
+const RELEASE_IMAGE = "macos-tahoe-26.5-xcode-26.6";
+const PROFILE_IMAGES = {
+  development: REQUIRED_IMAGE,
+  preview: REQUIRED_IMAGE,
+  production: RELEASE_IMAGE,
+  testflight: RELEASE_IMAGE,
+};
+const REQUIRED_PROFILES = Object.keys(PROFILE_IMAGES);
 
 function readConfig() {
   try {
@@ -22,9 +29,10 @@ function getIosBuildConfigErrors(config) {
   const profiles = config?.build ?? {};
   for (const profile of REQUIRED_PROFILES) {
     const image = profiles[profile]?.ios?.image;
-    if (image !== REQUIRED_IMAGE) {
+    const requiredImage = PROFILE_IMAGES[profile];
+    if (image !== requiredImage) {
       errors.push(
-        `${profile}.ios.image must be "${REQUIRED_IMAGE}" so Launch uses Expo's current supported iOS build image`,
+        `${profile}.ios.image must be "${requiredImage}"`,
       );
     }
   }
@@ -42,13 +50,14 @@ function verifyIosBuild() {
     return false;
   }
   console.log(
-    `Verified development, preview, and production iOS profiles use Expo's ${REQUIRED_IMAGE} image.`,
+    `Verified development and preview use "${REQUIRED_IMAGE}"; production and testflight use "${RELEASE_IMAGE}".`,
   );
   return true;
 }
 
 module.exports = {
   REQUIRED_IMAGE,
+  RELEASE_IMAGE,
   REQUIRED_PROFILES,
   getIosBuildConfigErrors,
   verifyIosBuild,

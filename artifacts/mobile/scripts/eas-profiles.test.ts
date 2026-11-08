@@ -11,7 +11,8 @@ describe("additive EAS build profiles", () => {
       distribution: "store",
       environment: "production",
       channel: "production",
-      ios: { image: "latest", autoIncrement: "buildNumber" },
+      pnpm: "10.26.1",
+      ios: { image: "macos-tahoe-26.5-xcode-26.6", autoIncrement: "buildNumber" },
       android: { buildType: "app-bundle", autoIncrement: "versionCode" },
     });
     expect(build.preview.distribution).toBe("internal");
@@ -22,6 +23,7 @@ describe("additive EAS build profiles", () => {
   it("testflight is a store build with auto-incrementing build numbers on its own channel", () => {
     expect(build.testflight).toMatchObject({ extends: "production", distribution: "store", channel: "testflight" });
     expect(build.testflight.ios.autoIncrement).toBe("buildNumber");
+    expect(build.testflight.ios.image).toBe("macos-tahoe-26.5-xcode-26.6");
   });
 
   it("preview-ios-simulator builds for the simulator from the preview profile", () => {
