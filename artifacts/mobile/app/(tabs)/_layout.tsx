@@ -20,7 +20,7 @@
  * detachInactiveScreens and freezeOnBlur: true are preserved for performance.
  */
 
-import { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Tabs, usePathname } from 'expo-router';
 import { RetainedScene } from '@/components/RetainedScene';
 import { TabScenePreloader } from '@/components/navigation/TabScenePreloader';
@@ -93,6 +93,43 @@ export default function TabLayout() {
     return () => clearTimeout(timer);
   }, [settled.value, settled.settleImmediately, reduceMotion, pathname]);
 
+  const preloadEnabled = !!isSignedIn || isSellerDevPreview();
+  const renderLayout = useCallback<NonNullable<React.ComponentProps<typeof Tabs>['layout']>>(
+    ({ children, state, navigation }) => (
+      <>
+        {children}
+        <TabScenePreloader
+          state={state}
+          navigation={navigation}
+          group="/(tabs)"
+          routes={PRELOADED_TABS}
+          enabled={preloadEnabled}
+        />
+      </>
+    ),
+    [preloadEnabled],
+  );
+  const renderScreenLayout = useCallback<NonNullable<React.ComponentProps<typeof Tabs>['screenLayout']>>(
+    ({ children, navigation }) => <RetainedScene navigation={navigation} opaque>{children}</RetainedScene>,
+    [],
+  );
+  const renderTabBar = useCallback(() => null, []);
+  const screenOptions = useMemo<React.ComponentProps<typeof Tabs>['screenOptions']>(() => ({
+    freezeOnBlur: true,
+    headerShown: false,
+    // Directional slide between tabs, same as the buyer side (see
+    // lib/tabSlideTransition.ts). `animation` is deliberately left
+    // unset — React Navigation's bottom-tabs enables per-frame
+    // animation whenever a transitionSpec is present, and leaving it
+    // out (rather than 'none') is what makes that so.
+    // Web already uses an instant cut. Don't run a JS-driven transition
+    // across retained tab scenes when its interpolation is never displayed.
+    animation: Platform.OS === 'web' ? 'none' : undefined,
+    transitionSpec: Platform.OS === 'web' ? undefined : reduceMotion ? REDUCED_MOTION_TRANSITION_SPEC : SLIDE_TRANSITION_SPEC,
+    sceneStyleInterpolator: Platform.OS === 'web' ? undefined : reduceMotion ? forReducedMotionCrossfade : forDirectionalSlide(width, settled.value),
+    sceneStyle: { backgroundColor: theme.background },
+  }), [reduceMotion, settled.value, theme.background, width]);
+
   return (
     <Tabs
       // A fresh navigator per signed-in account: an account switch mounts the
@@ -109,39 +146,14 @@ export default function TabLayout() {
       // See the buyer tab layout for why this is false: keeps every tab's
       // native view attached so switching is instant, never a remount.
       detachInactiveScreens={false}
-      layout={({ children, state, navigation }) => (
-        <>
-          {children}
-          <TabScenePreloader
-            state={state}
-            navigation={navigation}
-            group="/(tabs)"
-            routes={PRELOADED_TABS}
-            enabled={!!isSignedIn || isSellerDevPreview()}
-          />
-        </>
-      )}
-      screenLayout={({ children, navigation }) => <RetainedScene navigation={navigation} opaque>{children}</RetainedScene>}
-      tabBar={() => null}
+      layout={renderLayout}
+      screenLayout={renderScreenLayout}
+      tabBar={renderTabBar}
       // A render crash in one tab shows a friendly per-tab fallback instead
       // of taking down the whole app; the root layout's ErrorBoundary is
       // still the last-resort catch-all above this.
       unstable_screenErrorBoundary={TabScreenErrorFallback}
-      screenOptions={{
-        freezeOnBlur: true,
-        headerShown: false,
-        // Directional slide between tabs, same as the buyer side (see
-        // lib/tabSlideTransition.ts). `animation` is deliberately left
-        // unset — React Navigation's bottom-tabs enables per-frame
-        // animation whenever a transitionSpec is present, and leaving it
-        // out (rather than 'none') is what makes that so.
-        // Web already uses an instant cut. Don't run a JS-driven transition
-        // across retained tab scenes when its interpolation is never displayed.
-        animation: Platform.OS === 'web' ? 'none' : undefined,
-        transitionSpec: Platform.OS === 'web' ? undefined : reduceMotion ? REDUCED_MOTION_TRANSITION_SPEC : SLIDE_TRANSITION_SPEC,
-        sceneStyleInterpolator: Platform.OS === 'web' ? undefined : reduceMotion ? forReducedMotionCrossfade : forDirectionalSlide(width, settled.value),
-        sceneStyle: { backgroundColor: theme.background },
-      }}
+      screenOptions={screenOptions}
     >
       {/* Visible tabs — registered so routing resolves */}
       <Tabs.Screen name="index"    options={{ title: 'Dashboard' }} />

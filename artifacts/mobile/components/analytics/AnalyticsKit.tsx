@@ -14,6 +14,8 @@ import { ChipRow } from '@/components/ui/ChipRow';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Easing } from 'react-native';
 
 import { useEffect, useRef } from 'react';
+import { useFocusedAnimationLoop } from '@/lib/useFocusedAnimationLoop';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 
@@ -441,16 +443,19 @@ export function Sparkline({ points, color, height = 28 }: { points: Array<{ valu
 function Shimmer({ width, height, radius = RADIUS.sm, style }: { width: number | `${number}%`; height: number; radius?: number; style?: any }) {
   const colors = useColors();
   const pulse = useRef(new Animated.Value(0.4)).current;
+  const reduceMotion = useReduceMotion();
   useEffect(() => {
-    const loop = Animated.loop(
+    if (reduceMotion) pulse.setValue(0.7);
+  }, [pulse, reduceMotion]);
+  useFocusedAnimationLoop(() => {
+    if (reduceMotion) return null;
+    return Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.4, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true, isInteraction: false }),
+        Animated.timing(pulse, { toValue: 0.4, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true, isInteraction: false }),
       ]),
     );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
+  }, [pulse, reduceMotion]);
   return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: colors.elevated, opacity: pulse }, style]} />;
 }
 

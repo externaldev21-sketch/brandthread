@@ -16,6 +16,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import { useAppTheme } from '@/contexts/AppThemeContext';
+import { useFocusedAnimationLoop } from '@/lib/useFocusedAnimationLoop';
 import {
   createBackgroundPalette,
   hexToRgba,
@@ -237,21 +238,18 @@ function LightTrail({
   const { width } = useWindowDimensions();
   const progress = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(delay),
-        Animated.timing(progress, {
-          toValue: 1,
-          duration,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [delay, duration, progress]);
+  useFocusedAnimationLoop(() => Animated.loop(
+    Animated.sequence([
+      Animated.delay(delay),
+      Animated.timing(progress, {
+        toValue: 1,
+        duration,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+    ]),
+  ), [delay, duration, progress]);
 
   return (
     <Animated.View

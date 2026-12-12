@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useCallback } from 'react';
+import React, { createContext, useContext, useCallback, useMemo } from 'react';
 import { useRouter, Href } from 'expo-router';
 import { goBackOr } from '@/lib/navigation/goBackOr';
 
@@ -36,8 +36,10 @@ export function ThreadPullProvider({ children }: { children: React.ReactNode }) 
     else router.replace('/(buyer)/' as any);
   }, [router]);
 
+  const value = useMemo(() => ({ push, replace, back }), [push, replace, back]);
+
   return (
-    <ThreadPullContext.Provider value={{ push, replace, back }}>
+    <ThreadPullContext.Provider value={value}>
       {children}
     </ThreadPullContext.Provider>
   );

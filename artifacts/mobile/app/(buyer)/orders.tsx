@@ -243,10 +243,14 @@ const progressStyles = StyleSheet.create({
  */
 function OrderFilterTabs({ value, onChange, gutter }: { value: BuyerFilterKey; onChange: (key: BuyerFilterKey) => void; gutter: number }) {
   const { theme } = useAppTheme();
-  const [viewport, setViewport] = useState(0);
-  const [content, setContent] = useState(0);
-  const [offset, setOffset] = useState(0);
-  const moreToRight = content > 0 && offset + viewport < content - 2;
+  const viewportRef = useRef(0);
+  const contentRef = useRef(0);
+  const offsetRef = useRef(0);
+  const [moreToRight, setMoreToRight] = useState(false);
+  const updateMoreToRight = useCallback(() => {
+    const next = contentRef.current > 0 && offsetRef.current + viewportRef.current < contentRef.current - 2;
+    setMoreToRight((prev) => (prev === next ? prev : next));
+  }, []);
   return (
     <View style={[tabStyles.row, { borderBottomColor: theme.border }]} accessibilityRole="tablist">
       <ScrollView
@@ -255,9 +259,9 @@ function OrderFilterTabs({ value, onChange, gutter }: { value: BuyerFilterKey; o
         bounces={false}
         overScrollMode="never"
         scrollEventThrottle={32}
-        onLayout={e => setViewport(e.nativeEvent.layout.width)}
-        onContentSizeChange={w => setContent(w)}
-        onScroll={e => setOffset(e.nativeEvent.contentOffset.x)}
+        onLayout={e => { viewportRef.current = e.nativeEvent.layout.width; updateMoreToRight(); }}
+        onContentSizeChange={w => { contentRef.current = w; updateMoreToRight(); }}
+        onScroll={e => { offsetRef.current = e.nativeEvent.contentOffset.x; updateMoreToRight(); }}
         contentContainerStyle={{ paddingHorizontal: gutter, gap: 24 }}
       >
         {FILTER_CHIPS.map(item => {

@@ -12,10 +12,12 @@
  * the glow's own shadow opacity gently breathing, which `reduceMotion`
  * turns off entirely (a static glow).
  */
-import React, { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { FONT, FS } from '@/lib/theme';
 import { useLiveStreamForHost, useOpenLive } from '@/lib/live/useLiveDirectory';
+import { useFocusedAnimationLoop } from '@/lib/useFocusedAnimationLoop';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { crispPx } from '@/lib/crispPixel';
 
 // #D32F2F, not the brighter #FF3B30 this used to be: white text on that
@@ -53,21 +55,15 @@ export function LiveAvatarRing({
   // shadowOpacity is on the native driver's allowlist, so the endless
   // breathing loop runs on the UI thread (web has no native driver).
   const glowOpacity = useRef(new Animated.Value(0.8)).current;
+  const reduceMotion = useReduceMotion();
 
-  useEffect(() => {
-    if (!live) return undefined;
-    let loop: Animated.CompositeAnimation | null = null;
-    let cancelled = false;
-    AccessibilityInfo.isReduceMotionEnabled?.().then(reduce => {
-      if (cancelled || reduce) return;
-      loop = Animated.loop(Animated.sequence([
-        Animated.timing(glowOpacity, { toValue: 0.45, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }),
-        Animated.timing(glowOpacity, { toValue: 0.8, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }),
-      ]));
-      loop.start();
-    }).catch(() => {});
-    return () => { cancelled = true; loop?.stop(); };
-  }, [live, glowOpacity]);
+  useFocusedAnimationLoop(() => {
+    if (!live || reduceMotion) return null;
+    return Animated.loop(Animated.sequence([
+      Animated.timing(glowOpacity, { toValue: 0.45, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web', isInteraction: false }),
+      Animated.timing(glowOpacity, { toValue: 0.8, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web', isInteraction: false }),
+    ]));
+  }, [live, reduceMotion, glowOpacity]);
 
   if (!live) return <>{children}</>;
 

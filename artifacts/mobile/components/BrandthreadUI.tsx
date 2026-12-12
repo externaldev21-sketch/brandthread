@@ -99,8 +99,9 @@ export function UndoToastProvider({ children }: { children: React.ReactNode }) {
       setAction((current) => (current === action ? null : current));
     } finally { setUndoing(false); }
   }, [action, undoing]);
+  const undoContextValue = React.useMemo(() => ({ showUndo, dismissUndo }), [showUndo, dismissUndo]);
   return (
-    <UndoToastContext.Provider value={{ showUndo, dismissUndo }}>
+    <UndoToastContext.Provider value={undoContextValue}>
       {children}
       <UndoToastCard action={action} undoing={undoing} onUndo={undo} />
     </UndoToastContext.Provider>

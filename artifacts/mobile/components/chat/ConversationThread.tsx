@@ -24,6 +24,7 @@ import { radius as ControlRadius } from '@/constants/radii';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { errorMessageOr } from '@/lib/errorMessage';
 import { goBackOr } from '@/lib/navigation/goBackOr';
+import { LONG_LIST_TUNING } from '@/lib/listTuning';
 import {
   View, Text, FlatList, TextInput, Alert, Platform, StyleSheet, Dimensions,
   ListRenderItemInfo, Modal, ScrollView, ActivityIndicator, Animated, Keyboard, Linking, Pressable } from 'react-native';
@@ -2950,6 +2951,7 @@ export function ConversationThread({ variant = 'buyer' }: { variant?: Conversati
           nativeID below. */}
       <KeyboardGestureArea style={{ flex: 1 }} textInputNativeID={chatInputNativeId}>
       <FlatList
+        {...LONG_LIST_TUNING}
         ref={flatListRef}
         data={listData}
         ListFooterComponent={conv?.otherTyping ? <TypingBubble testID="conversation-typing-bubble" /> : null}

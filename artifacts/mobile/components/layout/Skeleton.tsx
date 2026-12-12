@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View, ViewStyle } from 'react-native';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useFocusedAnimationLoop } from '@/lib/useFocusedAnimationLoop';
 import { RADIUS, SP } from '@/lib/theme';
 
 /** A single shimmering placeholder block. Compose these to match a screen's real layout. */
@@ -25,15 +26,17 @@ export function SkeletonBlock({ width, height, radius = RADIUS.sm, style }: {
 
   useEffect(() => {
     // Reduce Motion: a still block (mid-pulse opacity) instead of the loop.
-    if (reduceMotion) { pulse.setValue(0.7); return undefined; }
-    const loop = Animated.loop(
+    if (reduceMotion) pulse.setValue(0.7);
+  }, [pulse, reduceMotion]);
+
+  useFocusedAnimationLoop(() => {
+    if (reduceMotion) return null;
+    return Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.4, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true, isInteraction: false }),
+        Animated.timing(pulse, { toValue: 0.4, duration: 700, useNativeDriver: true, isInteraction: false }),
       ]),
     );
-    loop.start();
-    return () => loop.stop();
   }, [pulse, reduceMotion]);
 
   return (

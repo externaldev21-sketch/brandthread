@@ -9,7 +9,7 @@ import type { DiscoverBrandCard as BrandCardData } from '@/lib/discoverFeed';
  * (DiscoverBrandTile); the default compact card stays for the rails and the
  * Trending brands page.
  */
-export function DiscoverBrandCard({ brand, variant = 'card' }: { brand: BrandCardData; variant?: 'card' | 'tile' }) {
+export const DiscoverBrandCard = React.memo(function DiscoverBrandCard({ brand, variant = 'card' }: { brand: BrandCardData; variant?: 'card' | 'tile' }) {
   const router = useRouter();
   if (variant === 'tile') return <DiscoverBrandTile brand={brand} />;
   return (
@@ -24,4 +24,4 @@ export function DiscoverBrandCard({ brand, variant = 'card' }: { brand: BrandCar
       followInitial={{ isFollowing: !!brand.isFollowing, isFollowedBy: false, isMutual: false }}
     />
   );
-}
+});

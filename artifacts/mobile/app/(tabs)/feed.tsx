@@ -3829,6 +3829,111 @@ function FeedScreenContent({
     </Animated.View>
   );
 
+  const feedKeyExtractor = useCallback((item: FeedItem) => item.id, []);
+  const handleOpenFeedEndBrand = useCallback(
+    (brand: { sellerId: string }) => router.push(`/seller-profile?id=${encodeURIComponent(brand.sellerId)}&src=feed` as never),
+    [router],
+  );
+  const handleOpenJustDropped = useCallback(
+    (drop: { id: string; name: string }) => {
+      router.push(`/buyer-drop-detail?dropId=${encodeURIComponent(drop.id)}&dropName=${encodeURIComponent(drop.name)}` as never);
+    },
+    [router],
+  );
+  const handleSeeAllJustDropped = useCallback(() => router.push('/(tabs)/following' as never), [router]);
+
+  const renderFeedItem = useCallback(({ item, index }: { item: FeedItem; index: number }) => {
+    // Buyer demand page — full-screen at index 0 in buyer mode
+    if (isDemandPageItem(item)) {
+      return <BuyerHighDemandPage pageWidth={pageWidth} pageHeight={pageHeight} bottomClearance={bottomClearance} topInset={buyerHeaderHeight} />;
+    }
+    if (isSponsoredFeedItem(item)) {
+      return (
+        <SponsoredAdCard
+          variant="page"
+          ad={item.ad}
+          pageWidth={pageWidth}
+          pageHeight={pageHeight}
+          bottomClearance={bottomClearance}
+          onViewable={feedAds.confirmImpression}
+          onPress={feedAds.openAd}
+        />
+      );
+    }
+    if (isFeedEndItem(item)) {
+      return (
+        <FeedEndRecommendationsPage
+          brands={item.brands}
+          pageWidth={pageWidth}
+          pageHeight={pageHeight}
+          onOpenBrand={handleOpenFeedEndBrand}
+        />
+      );
+    }
+    if (isJustDroppedItem(item)) {
+      return (
+        <JustDroppedRailPage
+          drops={item.drops}
+          pageWidth={pageWidth}
+          pageHeight={pageHeight}
+          bottomClearance={bottomClearance}
+          onOpenDrop={handleOpenJustDropped}
+          onSeeAll={handleSeeAllJustDropped}
+        />
+      );
+    }
+    const spotlight = item as SpotlightItem;
+    // Offset activeIndex comparison by buyerOffset so video playback is correct
+    // when the demand sentinel occupies index 0.
+    const contentIndex = index - buyerOffset;
+    const activeContentIndex = activeIndex - buyerOffset;
+    return (
+      <SpotlightPage
+        item={spotlight}
+        headerClearance={topBarHeight}
+        isActive={contentIndex === activeContentIndex && !showNotifs && !liveTabActive}
+        preload={screenFocused && !showNotifs && !liveTabActive && !userDataSaver && Math.abs(contentIndex - activeContentIndex) === 1}
+        isFirstItem={contentIndex === activeContentIndex}
+        pageWidth={pageWidth}
+        pageHeight={pageHeight}
+        bottomClearance={progressLine}
+        videoFrameInset={isBuyerSurface ? buyerBarTopInset : undefined}
+        immersive={isBuyerSurface}
+        hasTabBar={!isCreatorFeed}
+        onOpenCreator={handleOpenCreator}
+        engagement={engagements[spotlight.id] ?? initialEngagement(spotlight)}
+        onLike={handleLike}
+        onSave={handleSave}
+        onRepost={handleRepost}
+        onFollow={handleFollow}
+        onOpenComments={handleOpenComments}
+        onDoubleTapLike={handleDoubleTapLike}
+        onOpenShare={handleOpenShare}
+        onPausedChange={handlePausedChange}
+        onChromeHiddenChange={handleChromeHiddenChange}
+        onShopTag={handleShopTag}
+        onNotInterested={handleNotInterested}
+        onBlockCreator={spotlight.sellerId && spotlight.sellerId !== userId && !spotlight.sellerId.startsWith('preview-') ? handleBlockCreator : undefined}
+        onVideoWatched={handleVideoWatched}
+        // The mini product sheet keeps the video playing, muted (#139).
+        soundOn={soundOn}
+        onFirstFramePainted={contentIndex === activeContentIndex ? handleFirstCellPainted : undefined}
+        reduceMotion={!!reduceMotion}
+      />
+    );
+  }, [
+    pageWidth, pageHeight, bottomClearance, buyerHeaderHeight,
+    feedAds.confirmImpression, feedAds.openAd,
+    handleOpenFeedEndBrand, handleOpenJustDropped, handleSeeAllJustDropped,
+    buyerOffset, activeIndex, topBarHeight, showNotifs, liveTabActive,
+    screenFocused, userDataSaver, progressLine, isBuyerSurface, buyerBarTopInset,
+    isCreatorFeed, handleOpenCreator, engagements, handleLike, handleSave,
+    handleRepost, handleFollow, handleOpenComments, handleDoubleTapLike,
+    handleOpenShare, handlePausedChange, handleChromeHiddenChange, handleShopTag,
+    handleNotInterested, userId, handleBlockCreator, handleVideoWatched,
+    soundOn, handleFirstCellPainted, reduceMotion,
+  ]);
+
   return (
     <>
     <View
@@ -3918,7 +4023,7 @@ function FeedScreenContent({
         data={displayItems}
         // Creator player opens at the tapped video (uniform page height via getItemLayout).
         initialScrollIndex={isCreatorFeed && creatorStartIndex > 0 && creatorStartIndex < displayItems.length ? creatorStartIndex : undefined}
-        keyExtractor={item => item.id}
+        keyExtractor={feedKeyExtractor}
         // Snap-per-page + bounded virtualization + no overscroll bounce,
         // shared with the LIVE pager (app/live.tsx) — see lib/feedPager.ts
         // for why web renders every page up front, native keeps only ~the
@@ -4041,88 +4146,7 @@ function FeedScreenContent({
             </View>
           ) : null
         }
-        renderItem={({ item, index }) => {
-          // Buyer demand page — full-screen at index 0 in buyer mode
-          if (isDemandPageItem(item as FeedItem)) {
-            return <BuyerHighDemandPage pageWidth={pageWidth} pageHeight={pageHeight} bottomClearance={bottomClearance} topInset={buyerHeaderHeight} />;
-          }
-          if (isSponsoredFeedItem(item)) {
-            return (
-              <SponsoredAdCard
-                variant="page"
-                ad={item.ad}
-                pageWidth={pageWidth}
-                pageHeight={pageHeight}
-                bottomClearance={bottomClearance}
-                onViewable={feedAds.confirmImpression}
-                onPress={feedAds.openAd}
-              />
-            );
-          }
-          if (isFeedEndItem(item)) {
-            return (
-              <FeedEndRecommendationsPage
-                brands={item.brands}
-                pageWidth={pageWidth}
-                pageHeight={pageHeight}
-                onOpenBrand={(brand) => router.push(`/seller-profile?id=${encodeURIComponent(brand.sellerId)}&src=feed` as never)}
-              />
-            );
-          }
-          if (isJustDroppedItem(item)) {
-            return (
-              <JustDroppedRailPage
-                drops={item.drops}
-                pageWidth={pageWidth}
-                pageHeight={pageHeight}
-                bottomClearance={bottomClearance}
-                onOpenDrop={(drop) => {
-                  router.push(`/buyer-drop-detail?dropId=${encodeURIComponent(drop.id)}&dropName=${encodeURIComponent(drop.name)}` as never);
-                }}
-                onSeeAll={() => router.push('/(tabs)/following' as never)}
-              />
-            );
-          }
-          const spotlight = item as SpotlightItem;
-          // Offset activeIndex comparison by buyerOffset so video playback is correct
-          // when the demand sentinel occupies index 0.
-          const contentIndex = index - buyerOffset;
-          const activeContentIndex = activeIndex - buyerOffset;
-          return (
-            <SpotlightPage
-              item={spotlight}
-              headerClearance={topBarHeight}
-              isActive={contentIndex === activeContentIndex && !showNotifs && !liveTabActive}
-              preload={screenFocused && !showNotifs && !liveTabActive && !userDataSaver && Math.abs(contentIndex - activeContentIndex) === 1}
-              isFirstItem={contentIndex === activeContentIndex}
-                pageWidth={pageWidth}
-              pageHeight={pageHeight}
-              bottomClearance={progressLine}
-              videoFrameInset={isBuyerSurface ? buyerBarTopInset : undefined}
-              immersive={isBuyerSurface}
-              hasTabBar={!isCreatorFeed}
-              onOpenCreator={handleOpenCreator}
-              engagement={engagements[spotlight.id] ?? initialEngagement(spotlight)}
-              onLike={handleLike}
-              onSave={handleSave}
-              onRepost={handleRepost}
-              onFollow={handleFollow}
-              onOpenComments={handleOpenComments}
-              onDoubleTapLike={handleDoubleTapLike}
-              onOpenShare={handleOpenShare}
-              onPausedChange={handlePausedChange}
-              onChromeHiddenChange={handleChromeHiddenChange}
-              onShopTag={handleShopTag}
-              onNotInterested={handleNotInterested}
-              onBlockCreator={spotlight.sellerId && spotlight.sellerId !== userId && !spotlight.sellerId.startsWith('preview-') ? handleBlockCreator : undefined}
-              onVideoWatched={handleVideoWatched}
-              // The mini product sheet keeps the video playing, muted (#139).
-              soundOn={soundOn}
-              onFirstFramePainted={contentIndex === activeContentIndex ? handleFirstCellPainted : undefined}
-              reduceMotion={!!reduceMotion}
-            />
-          );
-        }}
+        renderItem={renderFeedItem}
       /></ParentScrollGestureScope>}
       </Animated.View>
       {threadRefreshIndicator}

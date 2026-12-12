@@ -11,7 +11,7 @@
  * the global tab bar without Clerk being signed in.
  */
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useMemo, useState } from 'react';
 
 export interface SellerShellState {
   /** True when the current session is an authenticated, onboarding-complete seller. */
@@ -27,9 +27,10 @@ const SellerShellContext = createContext<SellerShellState>({
 
 export function SellerShellProvider({ children }: { children: React.ReactNode }) {
   const [isActiveSeller, setActiveSeller] = useState(false);
+  const value = useMemo(() => ({ isActiveSeller, setActiveSeller }), [isActiveSeller]);
 
   return (
-    <SellerShellContext.Provider value={{ isActiveSeller, setActiveSeller }}>
+    <SellerShellContext.Provider value={value}>
       {children}
     </SellerShellContext.Provider>
   );

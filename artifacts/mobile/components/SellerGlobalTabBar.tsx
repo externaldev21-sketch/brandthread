@@ -47,9 +47,10 @@ import { getSellerOrderBadgeCount } from '@/lib/sellerOrderBadge';
 import { requestContextualPushPermission } from '@/lib/contextualPushPermission';
 import { countRealOrders, maybeRequestStoreReview } from '@/lib/storeReviewPrompt';
 import { BRANDTHREAD_AVATAR_SOURCE } from '@/constants/branding';
-import SellerStudioRadialMenu from '@/components/SellerStudioRadialMenu';
 import { radius } from '@/constants/radii';
 import { cancelStudioReturn, clearOpenedFromStudioMenu, wasOpenedFromStudioMenu } from '@/lib/navigation/studioReturn';
+
+const SellerStudioRadialMenu = React.lazy(() => import('@/components/SellerStudioRadialMenu'));
 
 // ─── Tab definitions ──────────────────────────────────────────────────────────
 
@@ -564,7 +565,11 @@ export function SellerNavigationShell({ children }: SellerNavigationShellProps) 
       <SellerGlobalTabBar
         onOpenStudio={() => setStudioOpenRequestKey((k) => k + 1)}
       />
-      <SellerStudioRadialMenu hideTrigger openRequestKey={studioOpenRequestKey} />
+      {studioOpenRequestKey > 0 && (
+        <React.Suspense fallback={null}>
+          <SellerStudioRadialMenu hideTrigger openRequestKey={studioOpenRequestKey} />
+        </React.Suspense>
+      )}
     </View>
   );
 }

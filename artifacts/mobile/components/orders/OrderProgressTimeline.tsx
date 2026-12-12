@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useAppTheme } from '@/contexts/AppThemeContext';
+import { useFocusedAnimationLoop } from '@/lib/useFocusedAnimationLoop';
 import { FONT, FS, ICON, RADIUS, SP } from '@/lib/theme';
 import { formatDate } from '@/lib/format';
 import type { OrderStatus, TrackingStatus } from '@/services/orderTypes';
@@ -123,15 +124,17 @@ export function OrderProgressTimeline({
   const isFullyDelivered = activeIndex === 4;
 
   useEffect(() => {
-    if (exceptionKey || isFullyDelivered || reduceMotion) { pulse.setValue(1); return; }
-    const loop = Animated.loop(
+    if (exceptionKey || isFullyDelivered || reduceMotion) pulse.setValue(1);
+  }, [exceptionKey, isFullyDelivered, pulse, reduceMotion]);
+
+  useFocusedAnimationLoop(() => {
+    if (exceptionKey || isFullyDelivered || reduceMotion) return null;
+    return Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.5, duration: 900, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true, isInteraction: false }),
+        Animated.timing(pulse, { toValue: 0.5, duration: 900, useNativeDriver: true, isInteraction: false }),
       ]),
     );
-    loop.start();
-    return () => loop.stop();
   }, [exceptionKey, isFullyDelivered, pulse, reduceMotion]);
 
   if (exceptionKey) {

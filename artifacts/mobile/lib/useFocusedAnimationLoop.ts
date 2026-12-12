@@ -9,7 +9,7 @@ import type { Animated } from 'react-native';
  * Outside a navigator (e.g. boot UI), run until unmount as usual.
  */
 export function useFocusedAnimationLoop(
-  createLoop: () => Animated.CompositeAnimation,
+  createLoop: () => Animated.CompositeAnimation | null | undefined,
   dependencies: DependencyList,
 ) {
   const navigation = useContext(NavigationContext);
@@ -18,7 +18,9 @@ export function useFocusedAnimationLoop(
     const stop = () => { loop?.stop(); loop = undefined; };
     const start = () => {
       if (loop) return;
-      loop = createLoop();
+      const next = createLoop();
+      if (!next) return;
+      loop = next;
       loop.start();
     };
     const removeFocus = navigation?.addListener('focus', start);

@@ -529,7 +529,7 @@ const galleryStyles = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 7, borderRadius: RADIUS.pill, backgroundColor: 'rgba(0,0,0,0.58)', // theme-exempt: same scrim as the zoom pill over the photo
   },
   dots: { position: 'absolute', bottom: 21, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
-  dot: { height: 6, borderRadius: 3, backgroundColor: ON_DARK },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: ON_DARK },
   resetZoom: {
     position: 'absolute', right: SP.md, bottom: 56, flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.sm, backgroundColor: 'rgba(0,0,0,0.65)',
@@ -606,7 +606,7 @@ export function ProductGallery({ imageUris, accentColor, video, focusUri, brand,
             ? <GalleryVideoSlide video={video!} active={index === activeIndex} width={galleryWidth} height={galleryHeight} />
             : <ZoomableGalleryImage uri={item.uri} brand={brand} name={name} onAspect={(aspect) => onPhotoAspect(item.uri, aspect)} onZoomChange={setZoomedPhoto} onOpen={() => setViewerIndex(images.indexOf(item.uri))} onLoupeChange={setLoupeActive} />}
           getItemLayout={(_, index) => ({ length: galleryWidth, offset: galleryWidth * index, index })}
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false })}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true })}
           onMomentumScrollEnd={(e) => {
             const next = Math.round(e.nativeEvent.contentOffset.x / galleryWidth);
             const clamped = Math.max(0, Math.min(slides.length - 1, next));
@@ -640,9 +640,9 @@ export function ProductGallery({ imageUris, accentColor, video, focusUri, brand,
         {slides.length > 1 && (
           <View style={galleryStyles.dots} pointerEvents="none">
             {slides.map((_, index) => {
-              const width = scrollX.interpolate({
+              const scaleX = scrollX.interpolate({
                 inputRange: [(index - 1) * galleryWidth, index * galleryWidth, (index + 1) * galleryWidth],
-                outputRange: [6, 16, 6],
+                outputRange: [1, 2.2, 1],
                 extrapolate: 'clamp',
               });
               const opacity = scrollX.interpolate({
@@ -650,7 +650,7 @@ export function ProductGallery({ imageUris, accentColor, video, focusUri, brand,
                 outputRange: [0.45, 1, 0.45],
                 extrapolate: 'clamp',
               });
-              return <Animated.View key={index} style={[galleryStyles.dot, { width, opacity }]} />;
+              return <Animated.View key={index} style={[galleryStyles.dot, { opacity, transform: [{ scaleX }] }]} />;
             })}
           </View>
         )}

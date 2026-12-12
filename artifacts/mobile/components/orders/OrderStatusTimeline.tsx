@@ -1,7 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useAppTheme } from '@/contexts/AppThemeContext';
+import { useFocusedAnimationLoop } from '@/lib/useFocusedAnimationLoop';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { FONT, FS, ICON, RADIUS, SP } from '@/lib/theme';
 import type { OrderStatus } from '@/services/orderTypes';
 import { crispPx } from '@/lib/crispPixel';
@@ -68,17 +70,16 @@ export function OrderStatusTimeline({
   const path = compact ? COMPACT_PATH : HAPPY_PATH;
   const activeIndex = compact ? compactStageIndex(status) : HAPPY_PATH.indexOf(status);
 
-  useEffect(() => {
-    if (isTerminalException) return;
-    const loop = Animated.loop(
+  const reduceMotion = useReduceMotion();
+  useFocusedAnimationLoop(() => {
+    if (isTerminalException || reduceMotion) return null;
+    return Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.5, duration: 900, useNativeDriver: true }),
-      ])
+        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true, isInteraction: false }),
+        Animated.timing(pulse, { toValue: 0.5, duration: 900, useNativeDriver: true, isInteraction: false }),
+      ]),
     );
-    loop.start();
-    return () => loop.stop();
-  }, [isTerminalException, pulse]);
+  }, [isTerminalException, pulse, reduceMotion]);
 
   if (isTerminalException) {
     const c = status === 'refunded' ? theme.accent : theme.error;

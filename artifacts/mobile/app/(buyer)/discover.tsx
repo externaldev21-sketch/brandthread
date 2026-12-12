@@ -43,6 +43,7 @@ import { DiscoverSearchHeader } from '@/components/discover/DiscoverSearchHeader
 import { DiscoverSearchOverlay, type BarRect } from '@/components/discover/search/DiscoverSearchOverlay';
 import { EmptyState } from '@/components/reframe';
 import { X_GUTTER, X_SPACE } from '@/constants/reframe';
+import { LONG_LIST_TUNING } from '@/lib/listTuning';
 import { useScrollReset } from '@/hooks/useScrollReset';
 import { useThreadRefresh } from '@/components/ui/ThreadRefresh';
 import { isPreviewCatalogEnabled, getPreviewCatalog, getPreviewCatalogByDemand } from '@/lib/previewCatalog';
@@ -401,6 +402,20 @@ export default function DiscoverScreen() {
     </>
   );
 
+  const dropCalendarItems = useMemo(() => buildDropCalendarItems(drops), [drops]);
+  const renderBrandItem = useCallback(({ item }: { item: (typeof brands)[number] }) => (
+    <DiscoverBrandCard brand={item} variant="tile" />
+  ), []);
+  const renderPersonItem = useCallback(({ item }: { item: (typeof people)[number] }) => (
+    <DiscoverPersonCard person={item} />
+  ), []);
+  const renderDropItem = useCallback(({ item }: { item: (typeof dropCalendarItems)[number] }) => (
+    <DiscoverDropCalendarItem item={item} />
+  ), []);
+  const brandKeyExtractor = useCallback((b: (typeof brands)[number]) => b.id, []);
+  const personKeyExtractor = useCallback((p: (typeof people)[number]) => p.userId, []);
+  const dropKeyExtractor = useCallback((d: (typeof dropCalendarItems)[number]) => d.key, []);
+
   return (
     <View ref={rootRef} style={{ flex: 1, backgroundColor: theme.background }}>
       {filter === 'forYou' && (
@@ -469,16 +484,17 @@ export default function DiscoverScreen() {
 
       {filter === 'brands' && (
         <FlatList
+          key={`brands-${cardColumns}`}
+          {...LONG_LIST_TUNING}
           ref={listRef as never}
           data={brands}
-          keyExtractor={(b) => b.id}
-          key={`brands-${cardColumns}`}
+          keyExtractor={brandKeyExtractor}
           numColumns={cardColumns}
           columnWrapperStyle={{ gap: X_SPACE[12], paddingHorizontal: X_GUTTER }}
           contentContainerStyle={{ gap: X_SPACE[12], paddingBottom: tabBarClearance }}
           ListHeaderComponent={brandsHeader}
           refreshControl={threadRefresh}
-          renderItem={({ item }) => <DiscoverBrandCard brand={item} variant="tile" />}
+          renderItem={renderBrandItem}
           ListEmptyComponent={brandsLoading ? (
             <ResponsiveContainer style={{ paddingHorizontal: SP.md, marginTop: SP.md }}>
               <ListSkeleton rows={3} />
@@ -491,16 +507,17 @@ export default function DiscoverScreen() {
 
       {filter === 'people' && (
         <FlatList
+          key={`people-${cardColumns}`}
+          {...LONG_LIST_TUNING}
           ref={listRef as never}
           data={people}
-          keyExtractor={(p) => p.userId}
-          key={`people-${cardColumns}`}
+          keyExtractor={personKeyExtractor}
           numColumns={cardColumns}
           columnWrapperStyle={{ gap: X_SPACE[12], paddingHorizontal: X_GUTTER }}
           contentContainerStyle={{ gap: X_SPACE[12], paddingBottom: tabBarClearance }}
           ListHeaderComponent={header}
           refreshControl={threadRefresh}
-          renderItem={({ item }) => <DiscoverPersonCard person={item} />}
+          renderItem={renderPersonItem}
           ListEmptyComponent={peopleLoading ? (
             <ResponsiveContainer style={{ paddingHorizontal: SP.md, marginTop: SP.md }}>
               <ListSkeleton rows={4} />
@@ -513,13 +530,14 @@ export default function DiscoverScreen() {
 
       {filter === 'drops' && (
         <FlatList
+          {...LONG_LIST_TUNING}
           ref={listRef as never}
-          data={buildDropCalendarItems(drops)}
-          keyExtractor={(d) => d.key}
+          data={dropCalendarItems}
+          keyExtractor={dropKeyExtractor}
           contentContainerStyle={{ paddingBottom: tabBarClearance }}
           ListHeaderComponent={header}
           refreshControl={threadRefresh}
-          renderItem={({ item }) => <DiscoverDropCalendarItem item={item} />}
+          renderItem={renderDropItem}
           ListEmptyComponent={dropsLoading ? (
             <ResponsiveContainer style={{ paddingHorizontal: SP.md }}>
               <ListSkeleton rows={4} />

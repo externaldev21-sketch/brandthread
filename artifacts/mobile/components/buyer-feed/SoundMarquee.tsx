@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { useFocusedAnimationLoop } from '@/lib/useFocusedAnimationLoop';
 
 const GAP = 28;
 const PX_PER_SECOND = 30;
@@ -28,9 +29,12 @@ export function SoundMarquee({
 
   useEffect(() => {
     offset.setValue(0);
-    if (!scrolling) return undefined;
+  }, [scrolling, textWidth, offset]);
+
+  useFocusedAnimationLoop(() => {
+    if (!scrolling) return null;
     const distance = textWidth + GAP;
-    const loop = Animated.loop(
+    return Animated.loop(
       Animated.sequence([
         Animated.delay(START_DELAY_MS),
         Animated.timing(offset, {
@@ -38,12 +42,11 @@ export function SoundMarquee({
           duration: (distance / PX_PER_SECOND) * 1000,
           easing: Easing.linear,
           useNativeDriver: true,
+          isInteraction: false,
         }),
-        Animated.timing(offset, { toValue: 0, duration: 0, useNativeDriver: true }),
+        Animated.timing(offset, { toValue: 0, duration: 0, useNativeDriver: true, isInteraction: false }),
       ]),
     );
-    loop.start();
-    return () => loop.stop();
   }, [scrolling, textWidth, offset]);
 
   return (

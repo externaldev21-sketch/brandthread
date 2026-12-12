@@ -79,8 +79,10 @@ export function FeedToastProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const toastValue = React.useMemo(() => ({ showToast }), [showToast]);
+
   return (
-    <FeedToastContext.Provider value={{ showToast }}>
+    <FeedToastContext.Provider value={toastValue}>
       {children}
       {toasts.map(t => (
         <FeedToastBanner key={t.id} entry={t} />

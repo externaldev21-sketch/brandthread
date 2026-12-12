@@ -12,7 +12,7 @@ import type { DropCalendarItem } from '@/lib/dropCalendar';
 import { DiscoverDropRow } from '@/components/discover/DiscoverDropRow';
 import { DropNotifyBell } from '@/components/drops/DropNotifyBell';
 
-export function DiscoverDropCalendarItem({ item }: { item: DropCalendarItem }) {
+export const DiscoverDropCalendarItem = React.memo(function DiscoverDropCalendarItem({ item }: { item: DropCalendarItem }) {
   const { theme } = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   if (item.kind === 'header') {
@@ -24,7 +24,7 @@ export function DiscoverDropCalendarItem({ item }: { item: DropCalendarItem }) {
       trailing={<DropNotifyBell dropId={item.drop.id} dropName={item.drop.name} />}
     />
   );
-}
+});
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>['theme']) => StyleSheet.create({
   heading: { ...TYPE_SCALE.headline, color: theme.text, paddingHorizontal: SP.md, paddingTop: SP.sm, paddingBottom: SP.sm },

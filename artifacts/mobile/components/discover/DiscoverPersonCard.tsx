@@ -22,7 +22,7 @@ import type { DiscoverPersonSuggestion } from '@/lib/discoverFeed';
 
 const AVATAR = 48;
 
-export function DiscoverPersonCard({ person }: { person: DiscoverPersonSuggestion }) {
+export const DiscoverPersonCard = React.memo(function DiscoverPersonCard({ person }: { person: DiscoverPersonSuggestion }) {
   const router = useRouter();
   const { theme } = useAppTheme();
   const mutuals = mutualsLine(person);
@@ -62,7 +62,7 @@ export function DiscoverPersonCard({ person }: { person: DiscoverPersonSuggestio
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SP.sm, paddingHorizontal: SP.md, paddingVertical: SP.sm },

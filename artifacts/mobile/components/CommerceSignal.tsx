@@ -31,6 +31,7 @@ import {
   FONT, FS, SP, RADIUS,
 } from '@/lib/theme';
 import { useAppTheme } from '@/contexts/AppThemeContext';
+import { useFocusedAnimationLoop } from '@/lib/useFocusedAnimationLoop';
 import { formatMoney } from '@/lib/format';
 
 // ─── Thresholds ───────────────────────────────────────────────────────────────
@@ -84,16 +85,14 @@ export function LivePulseDot({ color }: LivePulseDotProps) {
     AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (reducedMotion) return;
-    const loop = Animated.loop(
+  useFocusedAnimationLoop(() => {
+    if (reducedMotion) return null;
+    return Animated.loop(
       Animated.sequence([
-        Animated.timing(scale, { toValue: 1.7, duration: 750, useNativeDriver: true }),
-        Animated.timing(scale, { toValue: 1,   duration: 750, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1.7, duration: 750, useNativeDriver: true, isInteraction: false }),
+        Animated.timing(scale, { toValue: 1,   duration: 750, useNativeDriver: true, isInteraction: false }),
       ]),
     );
-    loop.start();
-    return () => loop.stop();
   }, [scale, reducedMotion]);
 
   return (
