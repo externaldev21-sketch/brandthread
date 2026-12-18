@@ -81,6 +81,7 @@ const styles = StyleSheet.create({
     minHeight: COMP.inputH,
     paddingHorizontal: SPACING.md,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     backgroundColor: FILL_ELEVATED,
   },

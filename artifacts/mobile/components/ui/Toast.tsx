@@ -92,6 +92,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
     borderRadius: RADII.card,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth * 2,
     borderColor: CREATE_CANVAS.silver,
     backgroundColor: CREATE_CANVAS.black,
