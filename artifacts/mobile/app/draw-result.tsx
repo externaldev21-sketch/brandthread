@@ -8,13 +8,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
 import { useApi } from '@/lib/api';
 import type { ProductDrawEntry } from '@/lib/api';
 import { useColors } from '@/hooks/useColors';
 import { formatCents } from '@/lib/money';
 import { FONT, FS, ICON, RADIUS, SP } from '@/lib/theme';
 import { goBackOr } from '@/lib/navigation/goBackOr';
+import { Icon } from '@/components/ui/Icon';
 
 export default function DrawResultScreen() {
   const { productId } = useLocalSearchParams<{ productId: string }>();
@@ -64,7 +64,7 @@ export default function DrawResultScreen() {
       <View style={[st.hero, { backgroundColor: colors.card }]}>
         {image ? <Image source={{ uri: image }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
         <Pressable onPress={() => goBackOr(router, '/(buyer)/orders')} style={[st.close, { top: insets.top + SP.sm }]} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
-          <Feather name="x" size={ICON.md} color="#FFFFFF" />
+          <Icon name="x" size={ICON.md} color="#FFFFFF" />
         </Pressable>
       </View>
       <View style={st.body}>

@@ -6,7 +6,6 @@
  */
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -17,6 +16,7 @@ import { TABULAR_NUMS } from '@/constants/typography';
 import { apiErrorMessage } from '@/lib/safety';
 import { AUCTION_DURATIONS, formatBid, minIncrementCents } from '@/lib/live/liveAuction';
 import { startLiveAuction } from '@/services/liveAuctionsService';
+import { Icon } from '@/components/ui/Icon';
 
 export function LiveAuctionHostSheet({ streamId, products, visible, onClose, onStarted }: {
   streamId: string;
@@ -69,7 +69,7 @@ export function LiveAuctionHostSheet({ streamId, products, visible, onClose, onS
             accessibilityState={{ selected: productId === p.productId }}
           >
             <Text style={styles.name} numberOfLines={1}>{p.productName}</Text>
-            <Feather name={productId === p.productId ? 'check-circle' : 'circle'} size={18} color={productId === p.productId ? theme.text : theme.muted} />
+            <Icon name={productId === p.productId ? 'check-circle' : 'circle'} size={18} color={productId === p.productId ? theme.text : theme.muted} />
           </Pressable>
         ))}
         {products.length === 0 ? <Text style={styles.empty}>Tag a product in this live first</Text> : null}
@@ -78,11 +78,11 @@ export function LiveAuctionHostSheet({ streamId, products, visible, onClose, onS
       <Text style={styles.label}>Starting bid</Text>
       <View style={styles.stepper}>
         <Pressable onPress={() => step(-1)} disabled={startCents <= 100} style={[styles.step, startCents <= 100 && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel="Lower starting bid">
-          <Feather name="minus" size={18} color={theme.text} />
+          <Icon name="minus" size={18} color={theme.text} />
         </Pressable>
         <Text style={[styles.amount, TABULAR_NUMS]}>{formatBid(startCents)}</Text>
         <Pressable onPress={() => step(1)} style={styles.step} accessibilityRole="button" accessibilityLabel="Raise starting bid">
-          <Feather name="plus" size={18} color={theme.text} />
+          <Icon name="plus" size={18} color={theme.text} />
         </Pressable>
       </View>
 

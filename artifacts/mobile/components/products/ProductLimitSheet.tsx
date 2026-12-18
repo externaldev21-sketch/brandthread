@@ -13,7 +13,6 @@
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +20,7 @@ import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
 import { TABULAR_NUMS } from '@/constants/typography';
 import { buildProductLimitUnlocks, parseProductLimitHit, type ProductLimitUnlocks } from '@/lib/productLimitUnlocks';
+import { Icon } from '@/components/ui/Icon';
 
 export function ProductLimitSheet({ unlocks, onClose }: { unlocks: ProductLimitUnlocks | null; onClose: () => void }) {
   const router = useRouter();
@@ -40,7 +40,7 @@ export function ProductLimitSheet({ unlocks, onClose }: { unlocks: ProductLimitU
           <View style={s.card}>
             {u.rows.map((row, i) => (
               <View key={row.label} style={[s.row, i < u.rows.length - 1 && s.rowDivider]}>
-                <Feather name="check" size={18} color={theme.text} style={s.check} />
+                <Icon name="check" size={18} color={theme.text} style={s.check} />
                 <Text style={s.rowLabel}>{row.label}</Text>
                 {row.now ? <Text style={[s.rowNow, TABULAR_NUMS]}>{row.now}</Text> : null}
               </View>

@@ -6,7 +6,6 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '@clerk/expo';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
@@ -18,6 +17,7 @@ import { useProfileMusicEnabled } from '@/hooks/useProfileMusic';
 import { goBackOr } from '@/lib/navigation/goBackOr';
 import { FONT, FS, SP, RADIUS } from '@/lib/theme';
 import { emitProfileSongChanged, type ProfileSong } from '@/lib/profileSong';
+import { Icon } from '@/components/ui/Icon';
 
 export default function ProfileMusicPicker() {
   const router = useRouter();
@@ -103,7 +103,7 @@ export default function ProfileMusicPicker() {
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <ScreenHeader title="Music" variant="push" onBack={leave} />
       <View style={[styles.search, { backgroundColor: theme.card, borderColor: theme.border }]}>
-        <Feather name="search" size={16} color={theme.muted} />
+        <Icon name="search" size={16} color={theme.muted} />
         <TextInput
           value={q}
           onChangeText={setQ}
@@ -154,7 +154,7 @@ export default function ProfileMusicPicker() {
                 accessibilityRole="button"
                 accessibilityLabel={previewing === item.id ? `Pause ${item.title}` : `Preview ${item.title}`}
               >
-                <Feather name={previewing === item.id ? 'pause' : 'play'} size={14} color={theme.text} />
+                <Icon name={previewing === item.id ? 'pause' : 'play'} size={14} color={theme.text} />
               </Pressable>
             )}
           </Pressable>

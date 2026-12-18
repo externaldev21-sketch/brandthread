@@ -375,7 +375,7 @@ export default function StoreBuilderScreen() {
                     <ActivityIndicator size="small" color={BG} />
                   ) : (
                     <Text style={s.threadThemeButtonText}>
-                      {hasStore ? 'Customize Thread Theme' : 'Start with Thread Theme'} →
+                      {hasStore ? 'Customize Thread Theme' : 'Start with Thread Theme'}
                     </Text>
                   )}
                 </TouchableOpacity>
@@ -480,7 +480,7 @@ export default function StoreBuilderScreen() {
                 </View>
               </View>
               <Button
-                label="Open suggestions →"
+                label="Open suggestions"
                 onPress={() => {
                   router.push('/store-ai-improve' as never);
                 }}

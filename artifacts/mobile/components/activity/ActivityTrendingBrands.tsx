@@ -16,7 +16,6 @@
  */
 import React, { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { Avatar } from '@/components/ui/Avatar';
@@ -24,6 +23,7 @@ import FollowButton from '@/components/social/FollowButton';
 import { FONT } from '@/lib/theme';
 import { DENSE_MAX_FONT_MULTIPLIER } from '@/lib/dynamicType';
 import type { TrendingBrandRow } from '@/lib/discoveryShelves';
+import { Icon } from '@/components/ui/Icon';
 
 const GUTTER = 16;
 const AVATAR = 40;
@@ -54,7 +54,7 @@ const TrendingBrandItem = React.memo(function TrendingBrandItem({ brand, first, 
               {brand.name}
             </Text>
             {brand.verified && (
-              <Feather name="check-circle" size={14} color={theme.text} accessibilityElementsHidden importantForAccessibility="no" />
+              <Icon name="check-circle" size={14} color={theme.text} accessible={false} />
             )}
           </View>
           <Text style={[styles.meta, { color: theme.muted }]} numberOfLines={1} maxFontSizeMultiplier={DENSE_MAX_FONT_MULTIPLIER}>

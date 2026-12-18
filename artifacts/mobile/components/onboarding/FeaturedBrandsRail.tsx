@@ -8,7 +8,6 @@
  */
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { Button } from '@/components/ui/Button';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -17,6 +16,7 @@ import { radius } from '@/constants/radii';
 import { SPACE } from './onboardingTokens';
 
 import { FONT, FS } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 const CARD_WIDTH = 188;
 
 export function FeaturedBrandsRail({
@@ -50,7 +50,7 @@ export function FeaturedBrandsRail({
             <View style={styles.body}>
               <View style={styles.nameRow}>
                 <Text numberOfLines={1} style={styles.name}>{brand.name}</Text>
-                {brand.verified && <Feather name="check-circle" size={12} color={theme.text} />}
+                {brand.verified && <Icon name="check-circle" size={12} color={theme.text} />}
               </View>
               <Text style={styles.count}>
                 {brand.productCount.toLocaleString()} {brand.productCount === 1 ? 'product' : 'products'}

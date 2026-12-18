@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
     position: 'absolute', right: 12, minWidth: 38, height: 24, paddingHorizontal: 9,
     borderRadius: RADII.pill, backgroundColor: `${MEDIA.black}8C`, alignItems: 'center', justifyContent: 'center',
   },
-  counterText: { color: MEDIA.white, fontFamily: FONT.semibold, fontSize: 12, letterSpacing: 0.3 },
+  counterText: { color: MEDIA.white, fontFamily: FONT.semibold, fontSize: 12 },
   dotsOverlay: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dotsBelow: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 10 },
   dot: { width: 6, height: 6, borderRadius: 3 },

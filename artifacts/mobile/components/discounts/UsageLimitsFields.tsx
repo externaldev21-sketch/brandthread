@@ -109,7 +109,7 @@ export function UsageLimitsFields({ value, onChange }: { value: UsageLimitsForm;
 }
 
 const createStyles = (theme: ReturnType<typeof useAppTheme>['theme']) => StyleSheet.create({
-  label: { fontSize: FS.xs, fontFamily: FONT.medium, color: theme.muted, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
+  label: { fontSize: FS.xs, fontFamily: FONT.medium, color: theme.muted, marginBottom: 6 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SP.md, marginTop: SP.sm },
   switchLabel: { flex: 1, fontSize: FS.sm, fontFamily: FONT.regular, color: theme.text },
   input: {

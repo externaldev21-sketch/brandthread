@@ -10,13 +10,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { PressableScale } from './OnboardingUI';
 import { SPACE, useOnboardingMotion } from './onboardingTokens';
 import { profileInitial, type ProfileCardData } from '@/lib/profileCard';
 
 import { FONT, FS } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 export type { ProfileCardData };
 
 type Theme = ReturnType<typeof useAppTheme>['theme'];
@@ -42,7 +42,7 @@ function CardFace({
       </View>
       {onPickPhoto ? (
         <View style={styles.editBadge}>
-          <Feather name={data.photoUri ? 'edit-2' : 'plus'} size={14} color={theme.background} />
+          <Icon name={data.photoUri ? 'edit-2' : 'plus'} size={14} color={theme.background} />
         </View>
       ) : null}
     </View>
@@ -147,7 +147,7 @@ export function FlippingProfileCard({ data, delayMs = 500, onFlipped }: { data: 
             <Text style={styles.backName} numberOfLines={1}>{data.name.trim()}</Text>
             {handle ? <Text style={styles.backHandle} numberOfLines={1}>@{handle}</Text> : null}
           </View>
-          <Feather name="check" size={20} color={theme.text} />
+          <Icon name="check" size={20} color={theme.text} />
         </View>
         <Text style={styles.ready}>Your profile{'\n'}is ready</Text>
       </Animated.View>

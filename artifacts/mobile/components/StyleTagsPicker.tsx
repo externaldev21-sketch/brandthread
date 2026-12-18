@@ -28,7 +28,7 @@ export interface StyleTag {
 export const STYLE_TAGS: StyleTag[] = [
   { key: 'streetwear',    label: 'Streetwear',    emoji: '🧢' },
   { key: 'vintage',       label: 'Vintage',       emoji: '🕰️' },
-  { key: 'y2k',           label: 'Y2K',           emoji: '✨' },
+  { key: 'y2k',           label: 'Y2K',           emoji: '💿' },
   { key: 'minimalist',    label: 'Minimalist',    emoji: '⚪' },
   { key: 'athleisure',    label: 'Athleisure',    emoji: '🏃' },
   { key: 'luxury',        label: 'Luxury',        emoji: '💎' },

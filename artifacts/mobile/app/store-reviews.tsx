@@ -9,7 +9,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { CachedImage } from '@/components/CachedImage';
@@ -26,6 +25,7 @@ import { DETAIL_RATING_ROWS, hasDetailRatings, type StoreDetailRatings } from '@
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { hapticSelection } from '@/lib/haptics';
 import { FONT, FS, SP, RADIUS } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export default function StoreReviewsScreen() {
   const { sellerId } = useLocalSearchParams<{ sellerId: string }>();
@@ -148,7 +148,7 @@ export default function StoreReviewsScreen() {
                   <StarRating rating={item.rating} size={13} />
                   {isVerifiedReview(item) ? (
                     <View style={s.verified}>
-                      <Feather name="check-circle" size={12} color={theme.muted} />
+                      <Icon name="check-circle" size={12} color={theme.muted} />
                       <Text style={s.verifiedText}>Verified buyer</Text>
                     </View>
                   ) : null}

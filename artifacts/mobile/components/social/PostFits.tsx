@@ -9,7 +9,6 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CachedImage } from '@/components/CachedImage';
 import { showActionSheet, type ActionSheetButton } from '@/components/ui/ActionSheet';
@@ -21,6 +20,7 @@ import { authorLabel, fitsErrorMessage, stitchHref } from '@/lib/fits';
 import { fitsService, type FitProduct, type RepostRequestStatus, type StitchInfo } from '@/services/fitsService';
 import { RADII } from '@/constants/radii';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export function usePostFits({ postId, isOwner }: {
   postId: string | undefined;
@@ -107,7 +107,7 @@ export function usePostFits({ postId, isOwner }: {
           accessibilityRole="button"
           testID="post-stitch-attribution"
         >
-          <Feather name="scissors" size={14} color={theme.text} />
+          <Icon name="scissors" size={14} color={theme.text} />
           <Text style={styles.stitchText} numberOfLines={1}>
             {source || stitch.sourceAuthor ? `Stitch with ${authorLabel(stitch.sourceAuthor)}` : 'Stitch'}
           </Text>
@@ -129,7 +129,7 @@ export function usePostFits({ postId, isOwner }: {
             <Text style={styles.productLabel}>Fit check</Text>
             <Text style={styles.productName} numberOfLines={1}>{product.name}</Text>
           </View>
-          <Feather name="chevron-right" size={18} color={theme.muted} />
+          <Icon name="chevron-right" size={18} color={theme.muted} />
         </Pressable>
       ) : null}
     </View>

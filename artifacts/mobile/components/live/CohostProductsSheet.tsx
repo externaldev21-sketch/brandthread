@@ -7,7 +7,6 @@ import { friendlyError } from '@/lib/friendlyError';
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { useApi } from '@/lib/api';
@@ -15,6 +14,7 @@ import { useAppTheme } from '@/contexts/AppThemeContext';
 import { formatCents } from '@/lib/money';
 import { FONT, FS, SP } from '@/lib/theme';
 import { fetchLiveBag, setCohostLiveProducts } from '@/services/liveShoppingService';
+import { Icon } from '@/components/ui/Icon';
 
 const MAX = 20;
 
@@ -99,7 +99,7 @@ export function CohostProductsSheet({ streamId, myId, visible, onClose }: {
                   <Text style={styles.price}>{formatCents(p.priceCents)}</Text>
                 </View>
                 <View style={[styles.check, on && { backgroundColor: theme.accent, borderColor: theme.accent }]}>
-                  {on ? <Feather name="check" size={13} color={theme.onAccent} /> : null}
+                  {on ? <Icon name="check" size={13} color={theme.onAccent} /> : null}
                 </View>
               </Pressable>
             );

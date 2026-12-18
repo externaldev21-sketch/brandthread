@@ -266,7 +266,7 @@ export default function StudioScreen() {
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Start creating</Text>
           <TouchableOpacity onPress={() => router.push('/design-project' as never)} activeOpacity={0.7}>
-            <Text style={s.sectionAction}>New project →</Text>
+            <Text style={s.sectionAction}>New project</Text>
           </TouchableOpacity>
         </View>
 
@@ -311,7 +311,7 @@ export default function StudioScreen() {
                 <Text style={s.toolTitle} numberOfLines={1}>{tool.title}</Text>
                 <Text style={s.toolDesc}>{tool.desc}</Text>
                 <Text style={[s.toolCta, { color: isLocked ? theme.muted : toolAccent }]}>
-                  {isLocked ? 'Growth plan →' : 'Open →'}
+                  {isLocked ? 'Growth plan' : 'Open'}
                 </Text>
               </TouchableOpacity>
             );
@@ -322,7 +322,7 @@ export default function StudioScreen() {
         <View style={[s.sectionHeader, s.sectionHeaderTop]}>
           <Text style={s.sectionTitle}>Recent projects</Text>
           <TouchableOpacity onPress={() => router.push('/design' as never)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="View all projects" hitSlop={14}>
-            <Text style={s.sectionAction}>View all →</Text>
+            <Text style={s.sectionAction}>View all</Text>
           </TouchableOpacity>
         </View>
 
@@ -380,7 +380,7 @@ export default function StudioScreen() {
                     <StatusBadge label={PROJECT_STATUS_LABELS[proj.status]} variant={variant} small />
                     <Text style={s.projType}>{PROJECT_TYPE_LABELS[proj.type]}</Text>
                   </View>
-                  <Text style={s.projCta}>Tap to open →</Text>
+                  <Text style={s.projCta}>Tap to open</Text>
                 </View>
                 <Icon name="chevron-right" size={16} color={theme.muted} />
               </TouchableOpacity>
@@ -403,7 +403,7 @@ export default function StudioScreen() {
         <View style={[s.sectionHeader, s.sectionHeaderTop]}>
           <Text style={s.sectionTitle}>Templates</Text>
           <TouchableOpacity onPress={() => router.push('/design-templates' as never)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Browse all templates" hitSlop={14}>
-            <Text style={s.sectionAction}>Browse all →</Text>
+            <Text style={s.sectionAction}>Browse all</Text>
           </TouchableOpacity>
         </View>
 

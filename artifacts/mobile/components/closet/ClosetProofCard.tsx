@@ -4,7 +4,6 @@
  */
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedImage } from '@/components/CachedImage';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +11,7 @@ import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { editionNumberLabel } from '@/lib/editions';
 import { FONT, FS, SP } from '@/lib/theme';
 import type { ClosetPiece } from '@/services/closetService';
+import { Icon } from '@/components/ui/Icon';
 
 const INK = '#000000';
 const PAPER = '#FFFFFF';
@@ -38,7 +38,7 @@ export function ClosetProofCard({ piece, onClose, onViewProduct }: {
         {piece && edition ? (
           <View style={styles.card} testID="closet-proof-card">
             <Pressable onPress={onClose} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel="Close" testID="closet-proof-close">
-              <Feather name="x" size={20} color={PAPER} />
+              <Icon name="x" size={20} color={PAPER} />
             </Pressable>
             {piece.imageUrl ? <CachedImage source={{ uri: piece.imageUrl }} style={styles.photo} accessibilityLabel={piece.name} /> : <View style={[styles.photo, styles.photoBlank]} />}
             <View style={styles.body}>
@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   photo: { width: '100%', aspectRatio: 4 / 5, maxHeight: 300 },
   photoBlank: { backgroundColor: '#111114' },
   body: { paddingHorizontal: SP.md + 4, paddingTop: SP.md, paddingBottom: SP.sm },
-  brand: { fontFamily: FONT.medium, fontSize: FS.meta, color: SILVER, letterSpacing: 0.4, textTransform: 'uppercase' },
+  brand: { fontFamily: FONT.medium, fontSize: FS.meta, color: SILVER },
   name: { fontFamily: FONT.semibold, fontSize: FS.md, color: PAPER, marginTop: 2 },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: HAIRLINE, marginVertical: SP.sm + 2 },
   number: { fontFamily: FONT.bold, fontSize: 44, color: PAPER, letterSpacing: -1, fontVariant: ['tabular-nums'] }, // type-exempt: share-card stat, display size

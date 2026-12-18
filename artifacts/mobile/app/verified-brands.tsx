@@ -6,11 +6,11 @@
  */
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export const VERIFIED_BRAND_RULES: { title: string; body: string }[] = [
   {
@@ -43,7 +43,7 @@ export default function VerifiedBrandsScreen() {
       <ScreenHeader title="Verified brands" />
       <ScrollView contentContainerStyle={[s.content, { paddingBottom: insets.bottom + SP.xl }]}>
         <View style={s.badgeRow}>
-          <Feather name="check-circle" size={28} color={theme.text} />
+          <Icon name="check-circle" size={28} color={theme.text} />
           <Text style={s.lead}>The check next to a brand’s name means Brandthread confirmed who runs it.</Text>
         </View>
 

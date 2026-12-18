@@ -19,13 +19,13 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { CachedImage } from '@/components/CachedImage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Feather } from '@expo/vector-icons';
 import { FONT, MEDIA, ON_DARK_MUTED, SP, FS } from '@/lib/theme';
 import { hapticSelection } from '@/lib/haptics';
 import { ProfileHeroMedia } from './ProfileHeroMedia';
 import type { ProfileStat } from './ProfileControls';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { BANNER_FADE_FRACTION, bannerFadeStops, bannerHeroMedia, type ProfileBanner } from './profileBannerRules';
+import { Icon } from '@/components/ui/Icon';
 
 /**
  * The banner's bottom edge easing into the page background (TikTok /
@@ -137,7 +137,7 @@ export function BannerPlaceholder({
           testID={`${testID}-add`}
         >
           <View style={styles.placeholderIcon}>
-            <Feather name="plus" size={16} color={MEDIA.foreground} />
+            <Icon name="plus" size={16} color={MEDIA.foreground} />
           </View>
           <Text style={styles.placeholderText}>Add banner</Text>
         </Pressable>

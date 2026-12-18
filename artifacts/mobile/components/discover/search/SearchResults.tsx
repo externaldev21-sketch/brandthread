@@ -9,7 +9,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useContentDimensions } from '@/components/web/DesktopShellContext';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { EmptyState } from '@/components/BrandthreadUI';
 import { ProductTile, GRID_CARD_ASPECT } from '@/components/search/ProductTile';
@@ -26,6 +25,7 @@ import { RADII } from '@/constants/radii';
 import { SEARCH_RESULT_TABS, interleave, isFitAuthor, type SearchResultTab } from '@/lib/discoverSearch';
 import { countActiveFilters, type SearchFacets, type SearchFilters } from '@/lib/searchFilters';
 import type { BrandResult, ProductResult, VideoResult } from './useLiveSearch';
+import { Icon } from '@/components/ui/Icon';
 
 const GAP = 8;
 // ProductTile draws name + brand under its 4:5 photo; budget for it when balancing columns.
@@ -154,7 +154,7 @@ export function SearchResults({
               accessibilityLabel={activeFilters > 0 ? `Filters, ${activeFilters} active` : 'Filters'}
               testID="buyer-search-filter-button"
             >
-              <Feather name="sliders" size={14} color={theme.text} />
+              <Icon name="sliders" size={14} color={theme.text} />
               <Text style={styles.filterLabel}>Filters</Text>
               {activeFilters > 0 && (
                 <View style={styles.filterBadge}>

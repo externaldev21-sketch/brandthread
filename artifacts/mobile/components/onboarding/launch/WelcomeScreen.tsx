@@ -9,12 +9,13 @@
 import React from 'react';
 import { MEDIA, FONT, FS } from '@/lib/theme';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GoogleGlyph from '@/components/branding/GoogleGlyph';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { FieldError, GUTTER, OutlineOption, ScalePressable } from './kit';
+import { Icon } from '@/components/ui/Icon';
 
 export type WelcomeMode = 'signup' | 'login';
 
@@ -61,7 +62,7 @@ export function WelcomeScreen({
         <View />
         {onClose ? (
           <ScalePressable testID="onboarding-welcome-close" onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
-            <Feather name="x" size={24} color={theme.text} />
+            <Icon name="x" size={24} color={theme.text} />
           </ScalePressable>
         ) : null}
       </View>
@@ -72,7 +73,7 @@ export function WelcomeScreen({
         </Text>
         {inviteApplied ? (
           <View testID="onboarding-invite-applied" style={[s.invite, !signup && s.inviteLogin, { borderColor: theme.border }]} accessible accessibilityLabel="Invite applied">
-            <Feather name="check" size={14} color={theme.text} />
+            <Icon name="check" size={14} color={theme.text} />
             <Text style={[s.inviteText, { color: theme.text }]}>Invite applied</Text>
           </View>
         ) : null}
@@ -90,7 +91,7 @@ export function WelcomeScreen({
           <OutlineOption
             testID="onboarding-use-email"
             label={signup ? 'Use email' : 'Use phone or email'}
-            icon={<Feather name="user" size={20} color={theme.text} />}
+            icon={<Icon name="user" size={20} color={theme.text} />}
             onPress={onEmail}
             disabled={!!busy}
           />

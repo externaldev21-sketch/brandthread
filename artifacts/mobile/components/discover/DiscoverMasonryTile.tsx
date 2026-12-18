@@ -9,7 +9,6 @@
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { SkeletonBlock } from '@/components/layout';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -19,6 +18,7 @@ import { TABULAR_NUMS } from '@/constants/typography';
 import { formatCents } from '@/lib/money';
 import { formatVideoDuration } from '@/lib/discoverFormat';
 import type { DiscoverPost } from '@/lib/discoverFeed';
+import { Icon } from '@/components/ui/Icon';
 
 export const MASONRY_AVATAR = 20;
 /** Image-to-caption spacing + caption line height — used by the column balancer. */
@@ -64,13 +64,13 @@ export function DiscoverMasonryTile({
         )}
         {post.media === 'video' && (
           <View style={[styles.topRight, styles.chip]} testID={`discover-tile-video-${post.id}`}>
-            <Feather name="play" size={11} color={ON_PHOTO} />
+            <Icon name="play" size={11} color={ON_PHOTO} />
             {!!duration && <Text style={[styles.chipText, TABULAR_NUMS]}>{duration}</Text>}
           </View>
         )}
         {post.media === 'slideshow' && (
           <View style={[styles.topRight, styles.chip]}>
-            <Feather name="copy" size={11} color={ON_PHOTO} />
+            <Icon name="copy" size={11} color={ON_PHOTO} />
           </View>
         )}
         {price != null && (

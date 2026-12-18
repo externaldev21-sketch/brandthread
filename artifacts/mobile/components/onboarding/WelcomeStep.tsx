@@ -63,8 +63,8 @@ export function WelcomeStep({
         <View style={styles.ctas}>
           <PillButton
             testID="onboarding-welcome-get-started"
-            accessibilityLabel="Get started"
-            label="Get started"
+            accessibilityLabel="Create account"
+            label="Create account"
             haptic={false}
             onPress={() => { hapticLight(); onGetStarted(); }}
           />

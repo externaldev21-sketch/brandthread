@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 0, left: 0, right: 0,
     flexDirection: 'row', alignItems: 'center', gap: SP.sm, paddingHorizontal: SP.md,
   },
-  brand: { flex: 1, minWidth: 0, color: ON_IMAGE, fontFamily: FONT.semibold, fontSize: FS.xs, letterSpacing: 1, textTransform: 'uppercase', textAlign: 'center' },
+  brand: { flex: 1, minWidth: 0, color: ON_IMAGE, fontFamily: FONT.semibold, fontSize: FS.xs, textAlign: 'center' },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   follow: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   followText: { fontFamily: FONT.semibold, fontSize: FS.xs },

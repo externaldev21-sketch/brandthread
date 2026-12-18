@@ -9,7 +9,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandthreadCard, BrandthreadScreen, EmptyState } from '@/components/BrandthreadUI';
@@ -20,6 +19,7 @@ import { useApi } from '@/hooks/useApi';
 import { goBackOr } from '@/lib/navigation/goBackOr';
 import { buildOrderTracking, trackingStatusText, type OrderTrackingView, type TrackingShipmentView } from '@/lib/orderTracking';
 import { FONT, FS, SP, RADIUS, ICON } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '';
@@ -149,7 +149,7 @@ export default function BuyerOrderTrackingScreen() {
                   <Text style={s.label}>Package {index + 1} of {view.shipments.length}</Text>
                 )}
                 <View style={s.row}>
-                  <Feather name="truck" size={ICON.sm} color={theme.text} />
+                  <Icon name="truck" size={ICON.sm} color={theme.text} />
                   <Text style={s.carrier}>{shipment.carrier}</Text>
                   <View style={s.statusPill}>
                     <Text style={s.statusText}>{shipment.statusLabel}</Text>
@@ -215,8 +215,8 @@ function makeStyles(theme: AppThemePreset) {
     carrier: { flex: 1, fontFamily: FONT.semibold, fontSize: FS.base, color: theme.text },
     statusPill: { borderRadius: RADIUS.pill, borderWidth: 1, borderColor: theme.border, paddingHorizontal: SP.sm, paddingVertical: 3 },
     statusText: { fontFamily: FONT.semibold, fontSize: FS.xs, color: theme.text },
-    label: { fontFamily: FONT.semibold, fontSize: FS.xs, letterSpacing: 0.8, textTransform: 'uppercase', color: theme.muted },
-    number: { fontFamily: FONT.semibold, fontSize: FS.md, color: theme.text, letterSpacing: 0.5 },
+    label: { fontFamily: FONT.semibold, fontSize: FS.xs, color: theme.muted },
+    number: { fontFamily: FONT.semibold, fontSize: FS.md, color: theme.text },
     actions: { flexDirection: 'row', gap: SP.sm, marginTop: SP.xs },
     eventRow: { flexDirection: 'row', gap: SP.sm, alignItems: 'flex-start', paddingVertical: SP.xs },
     dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: theme.border },

@@ -8,10 +8,10 @@
  */
 import React, { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { PressableScale } from '@/components/BrandthreadUI';
+import { Icon } from '@/components/ui/Icon';
 
 export interface PhotoGridItem {
   id: string;
@@ -66,7 +66,7 @@ export function ProductPhotoGrid({ items, max, onAdd, onPressItem, onLongPressIt
             <Image source={{ uri: m.uri }} style={styles.img} resizeMode="cover" />
           ) : (
             <View style={[styles.img, styles.center]}>
-              <Feather name="image" size={20} color={theme.muted} />
+              <Icon name="image" size={20} color={theme.muted} />
             </View>
           )}
 
@@ -93,7 +93,7 @@ export function ProductPhotoGrid({ items, max, onAdd, onPressItem, onLongPressIt
               accessibilityRole="button"
               accessibilityLabel={m.error === 'upload' ? 'Retry photo upload' : 'Retry background removal'}
             >
-              <Feather name="refresh-cw" size={16} color={theme.text} />
+              <Icon name="refresh-cw" size={16} color={theme.text} />
               <Text style={[styles.retryText, { color: theme.text }]}>{m.error === 'upload' ? 'Retry upload' : 'Retry cutout'}</Text>
             </Pressable>
           )}
@@ -105,7 +105,7 @@ export function ProductPhotoGrid({ items, max, onAdd, onPressItem, onLongPressIt
             accessibilityRole="button"
             accessibilityLabel="Remove photo"
           >
-            <Feather name="x" size={14} color={theme.text} />
+            <Icon name="x" size={14} color={theme.text} />
           </Pressable>
 
           {items.length > 1 && (
@@ -118,7 +118,7 @@ export function ProductPhotoGrid({ items, max, onAdd, onPressItem, onLongPressIt
                 noMinHeight
                 accessibilityLabel="Move photo earlier"
               >
-                <Feather name="chevron-left" size={14} color={theme.text} />
+                <Icon name="chevron-left" size={14} color={theme.text} />
               </PressableScale>
               <PressableScale
                 disabled={idx === items.length - 1}
@@ -128,7 +128,7 @@ export function ProductPhotoGrid({ items, max, onAdd, onPressItem, onLongPressIt
                 noMinHeight
                 accessibilityLabel="Move photo later"
               >
-                <Feather name="chevron-right" size={14} color={theme.text} />
+                <Icon name="chevron-right" size={14} color={theme.text} />
               </PressableScale>
             </View>
           )}
@@ -143,7 +143,7 @@ export function ProductPhotoGrid({ items, max, onAdd, onPressItem, onLongPressIt
           accessibilityLabel="Add photo"
           testID="add-product-add-photos"
         >
-          <Feather name="plus" size={20} color={theme.text} />
+          <Icon name="plus" size={20} color={theme.text} />
           <Text style={[styles.addText, { color: theme.text }]}>Add</Text>
         </PressableScale>
       )}

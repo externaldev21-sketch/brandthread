@@ -52,5 +52,5 @@ export function TrendingBrands({ onPress, max = 5 }: { onPress: (sellerId: strin
 }
 
 const styles = StyleSheet.create({
-  label: { ...TYPE_SCALE.caption, fontSize: 11, fontFamily: FONT.semibold, letterSpacing: 1.2, paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.md, paddingBottom: SPACING.xxs },
+  label: { ...TYPE_SCALE.caption, fontSize: 11, fontFamily: FONT.semibold, paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.md, paddingBottom: SPACING.xxs },
 });

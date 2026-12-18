@@ -6,10 +6,10 @@
  */
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { FONT, FS, SP, RADIUS } from '@/lib/theme';
 import { COMMISSION_MAX_PERCENT, COMMISSION_MIN_PERCENT, stepCommission } from '@/lib/commissionRange';
+import { Icon } from '@/components/ui/Icon';
 
 export function CommissionStepper({ label, value, onChange, disabled, testID }: {
   label: string;
@@ -50,7 +50,7 @@ export function CommissionStepper({ label, value, onChange, disabled, testID }: 
           hitSlop={6}
           testID={testID ? `${testID}-down` : undefined}
         >
-          <Feather name="minus" size={16} color={theme.text} />
+          <Icon name="minus" size={16} color={theme.text} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -61,7 +61,7 @@ export function CommissionStepper({ label, value, onChange, disabled, testID }: 
           hitSlop={6}
           testID={testID ? `${testID}-up` : undefined}
         >
-          <Feather name="plus" size={16} color={theme.text} />
+          <Icon name="plus" size={16} color={theme.text} />
         </Pressable>
       </View>
     </View>

@@ -6,11 +6,11 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Feather } from '@expo/vector-icons';
 import { FONT, FS, SP, RADIUS } from '@/lib/theme';
 import type { AppThemePreset } from '@/contexts/AppThemeContext';
 import type { CoppedCardData } from '@/lib/coppedCard';
 import { ShareCardFrame } from './ShareCardFrame';
+import { Icon } from '@/components/ui/Icon';
 
 export const CoppedShareCard = React.forwardRef<View, { theme: AppThemePreset; data: CoppedCardData }>(
   function CoppedShareCard({ theme, data }, ref) {
@@ -21,7 +21,7 @@ export const CoppedShareCard = React.forwardRef<View, { theme: AppThemePreset; d
           {data.imageUri ? (
             <Image source={{ uri: data.imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : (
-            <Feather name="shopping-bag" size={32} color={theme.muted} />
+            <Icon name="shopping-bag" size={32} color={theme.muted} />
           )}
         </View>
         <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>{data.productName}</Text>

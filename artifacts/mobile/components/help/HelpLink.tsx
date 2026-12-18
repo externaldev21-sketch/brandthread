@@ -8,12 +8,12 @@
  */
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { useColors } from '@/hooks/useColors';
 import { TYPE_SCALE } from '@/constants/typography';
 import { getSellerArticle, type SellerArticleId } from '@/content/help/sellerArticles';
 import { HelpArticleSheet } from './HelpArticleSheet';
+import { Icon } from '@/components/ui/Icon';
 
 export function HelpLink({ article, label, style }: {
   article: SellerArticleId;
@@ -37,7 +37,7 @@ export function HelpLink({ article, label, style }: {
         testID={`help-link-${article}`}
         style={styles.row}
       >
-        <Feather name="help-circle" size={13} color={palette.mutedForeground} />
+        <Icon name="help-circle" size={13} color={palette.mutedForeground} />
         <Text style={[TYPE_SCALE.footnote, { color: palette.mutedForeground }]}>{text}</Text>
       </PressableScale>
       <HelpArticleSheet article={open ? entry : null} onClose={() => setOpen(false)} />

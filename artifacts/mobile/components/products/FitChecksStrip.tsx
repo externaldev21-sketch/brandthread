@@ -7,13 +7,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { isUUID } from '@/lib/engagementUtils';
 import { authorLabel } from '@/lib/fits';
 import { fitsService, type ProductFitCheck } from '@/services/fitsService';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export function FitChecksStrip({ productId, productName }: { productId: string; productName: string }) {
   const { theme } = useAppTheme();
@@ -53,7 +53,7 @@ export function FitChecksStrip({ productId, productName }: { productId: string; 
               {fc.thumbnailUrl ? (
                 <CachedImage source={{ uri: fc.thumbnailUrl }} style={styles.thumb} contentFit="cover" />
               ) : (
-                <View style={[styles.thumb, styles.empty]}><Feather name="image" size={20} color={theme.muted} /></View>
+                <View style={[styles.thumb, styles.empty]}><Icon name="image" size={20} color={theme.muted} /></View>
               )}
               <Text style={styles.author} numberOfLines={1}>{who}</Text>
             </Pressable>
@@ -67,7 +67,7 @@ export function FitChecksStrip({ productId, productName }: { productId: string; 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>['theme']) => StyleSheet.create({
   root: { marginBottom: SP.lg },
   divider: { height: 1, marginVertical: SP.md, backgroundColor: theme.border },
-  header: { color: theme.muted, fontSize: FS.sm, fontFamily: FONT.semibold, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: SP.sm },
+  header: { color: theme.muted, fontSize: FS.sm, fontFamily: FONT.semibold, marginBottom: SP.sm },
   scroll: { marginHorizontal: -SP.md },
   row: { paddingHorizontal: SP.md, gap: SP.sm },
   card: { width: 104 },

@@ -4536,7 +4536,7 @@ const styles = StyleSheet.create({
   // TikTok scrub (Mobbin watch-7): large centered "00:06 / 00:10" above the bar.
   scrubBubble: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   scrubBubbleText: {
-    color: ON_DARK, fontFamily: FONT.semibold, fontSize: FS.xxl, letterSpacing: 1, ...TABULAR_NUMS,
+    color: ON_DARK, fontFamily: FONT.semibold, fontSize: FS.xxl, ...TABULAR_NUMS,
     textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
   },
   scrubThumb: {

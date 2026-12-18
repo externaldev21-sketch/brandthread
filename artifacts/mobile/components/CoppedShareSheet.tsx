@@ -8,7 +8,6 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { CoppedShareCard } from '@/components/share-cards/CoppedShareCard';
@@ -21,9 +20,10 @@ import {
 } from '@/lib/shareCard';
 import { CARD_PREVIEW_HEIGHT, CARD_PREVIEW_WIDTH } from '@/components/share-cards/ShareCardFrame';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 type Action = 'story' | 'copy' | 'save';
-type TileState = { action: Action; label: string; icon: React.ComponentProps<typeof Feather>['name'] } | null;
+type TileState = { action: Action; label: string; icon: IconName } | null;
 
 export function CoppedShareSheet({ visible, data, onClose }: {
   visible: boolean;
@@ -101,7 +101,7 @@ export function CoppedShareSheet({ visible, data, onClose }: {
 
   if (!visible) return null;
 
-  const tile = (action: Action, icon: React.ComponentProps<typeof Feather>['name'], label: string, onPress: () => void) => {
+  const tile = (action: Action, icon: IconName, label: string, onPress: () => void) => {
     const confirmed = done?.action === action ? done : null;
     return (
       <View style={styles.tileFlex} key={action}>
@@ -114,7 +114,7 @@ export function CoppedShareSheet({ visible, data, onClose }: {
           testID={`copped-share-${action}`}
         >
           <View style={[styles.tileCircle, { backgroundColor: theme.cardElevated, borderColor: theme.border }]}>
-            <Feather name={confirmed?.icon ?? icon} size={20} color={theme.text} />
+            <Icon name={confirmed?.icon ?? icon} size={20} color={theme.text} />
           </View>
           <Text style={[styles.tileLabel, { color: theme.text }]} numberOfLines={1}>{confirmed?.label ?? label}</Text>
         </PressableScale>
@@ -139,7 +139,7 @@ export function CoppedShareSheet({ visible, data, onClose }: {
             testID="copped-share-close"
             noMinHeight
           >
-            <Feather name="x" size={24} color={theme.text} />
+            <Icon name="x" size={24} color={theme.text} />
           </PressableScale>
         </View>
 

@@ -1,0 +1,35 @@
+# Design and copy rules from BRANDTHREAD_DESIGN.md and artifacts/mobile/docs/VOICE.md.
+# Both checks are plain Node scripts with no dependencies, so this runs in seconds
+# and needs no install step.
+name: Design lint
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+concurrency:
+  group: design-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  design-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: artifacts/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: No new Feather icons, all-caps labels or wide tracking
+        run: node scripts/lint/design-foundation.mjs
+      - name: Copy follows the voice guide
+        run: node scripts/lint/voice.mjs

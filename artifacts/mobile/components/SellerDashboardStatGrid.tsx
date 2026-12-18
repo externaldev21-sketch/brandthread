@@ -92,7 +92,6 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: FONT.semibold,
     fontSize: 11,
-    letterSpacing: 0.6,
   },
   value: {
     fontFamily: FONT.bold,

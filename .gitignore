@@ -53,6 +53,7 @@ artifacts/mobile/static-preview-build/
 # workflow scope. The mobile release accessibility gate is intentionally active and tracked.
 .github/workflows/*
 !.github/workflows/mobile-shipping-address-accessibility.yml
+!.github/workflows/design-lint.yml
 
 # Claude Code agent worktrees/scratch (not project content)
 .claude/

@@ -16,7 +16,6 @@ import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/expo';
-import { Feather } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SettingsSearchBar } from '@/components/settings/SettingsKit';
@@ -30,6 +29,7 @@ import { FONT, FS, SP } from '@/lib/theme';
 import {
   CURRENCIES, POPULAR_CURRENCY_CODES, applyAccountCurrency, filterCurrencies, setDisplayCurrency, useDisplayCurrency, type CurrencyOption,
 } from '@/lib/displayCurrency';
+import { Icon } from '@/components/ui/Icon';
 
 type Section = { title: string | null; data: CurrencyOption[] };
 
@@ -115,7 +115,7 @@ export default function CurrencyScreen() {
                 title={item.name}
                 subtitle={item.code}
                 onPress={() => choose(item.code)}
-                right={selected ? <Feather name="check" size={18} color={colors.foreground} /> : undefined}
+                right={selected ? <Icon name="check" size={18} color={colors.foreground} /> : undefined}
                 testID={`currency-${item.code}`}
               />
               {!last ? <View style={s.divider} /> : null}

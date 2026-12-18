@@ -10,7 +10,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -22,6 +21,7 @@ import { FONT } from '@/lib/theme';
 import {
   TEAM_ACTIVITY_FILTERS, activityResourceType, memberLastSeenLabel, relativeTime, type TeamActivityFilter,
 } from '@/lib/teamActivity';
+import { Icon } from '@/components/ui/Icon';
 
 const PAGE = 20;
 
@@ -152,7 +152,7 @@ export default function TeamActivityScreen() {
             <>
               {logs.map((log, i) => (
                 <View key={log.id ?? i} style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
-                  <Feather
+                  <Icon
                     name={log.resourceType === 'session' ? 'log-in' : log.resourceType === 'order' ? 'shopping-bag' : log.resourceType === 'product' ? 'tag' : 'activity'}
                     size={14}
                     color={colors.mutedForeground}
@@ -182,12 +182,12 @@ export default function TeamActivityScreen() {
           style={[styles.section, styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
           accessibilityRole="button"
         >
-          <Feather name="smartphone" size={16} color={colors.mutedForeground} />
+          <Icon name="smartphone" size={16} color={colors.mutedForeground} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.rowTitle, { color: colors.foreground }]}>Your devices</Text>
             <Text style={[styles.rowMeta, { color: colors.mutedForeground }]}>Where your own account is signed in</Text>
           </View>
-          <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
+          <Icon name="chevron-right" size={16} color={colors.mutedForeground} />
         </TouchableOpacity>
       </ScrollView>
     </View>

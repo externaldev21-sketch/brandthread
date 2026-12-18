@@ -355,7 +355,7 @@ export default function StorePublishScreen() {
             <Text style={[pub.publishStoreName, { color: `${theme.onAccent}CC` }]}>{store?.settings.storeName || 'Your Store'}</Text>
               {siteUrl ? <Text style={[pub.publishUrl, { color: `${theme.onAccent}B3` }]}>{displayUrl(siteUrl)}</Text> : null}
             <PrimaryButton
-              label={publishing ? 'Publishing...' : 'Publish Store →'}
+              label={publishing ? 'Publishing...' : 'Publish Store'}
               onPress={handlePublish}
               loading={publishing}
               disabled={publishing}

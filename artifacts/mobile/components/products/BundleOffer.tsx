@@ -18,7 +18,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import { haptic } from '@/lib/haptics';
 import { CachedImage } from '@/components/CachedImage';
 import { BottomSheet } from '@/components/ui';
@@ -30,6 +29,7 @@ import { formatCents } from '@/lib/money';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
 import { addToCart } from '@/services/cartService';
 import type { BuyerProduct, BuyerProductVariant } from '@/services/cartTypes';
+import { Icon } from '@/components/ui/Icon';
 
 interface OfferItem {
   productId: string;
@@ -199,7 +199,7 @@ export function BundleOffer({ productId, onAdded }: { productId: string; onAdded
       <View style={s.thumbRow}>
         {offer.items.map((item, index) => (
           <React.Fragment key={item.productId}>
-            {index > 0 ? <Feather name="plus" size={16} color={colors.mutedForeground} /> : null}
+            {index > 0 ? <Icon name="plus" size={16} color={colors.mutedForeground} /> : null}
             <TouchableOpacity
               activeOpacity={0.85}
               accessibilityRole="button"
@@ -211,7 +211,7 @@ export function BundleOffer({ productId, onAdded }: { productId: string; onAdded
               {item.image ? (
                 <CachedImage source={{ uri: item.image }} style={{ width: '100%', height: '100%' }} contentFit="cover" recyclingKey={item.image} />
               ) : (
-                <View style={s.thumbEmpty}><Feather name="image" size={20} color={colors.mutedForeground} /></View>
+                <View style={s.thumbEmpty}><Icon name="image" size={20} color={colors.mutedForeground} /></View>
               )}
             </TouchableOpacity>
           </React.Fragment>
@@ -236,7 +236,7 @@ export function BundleOffer({ productId, onAdded }: { productId: string; onAdded
           <ActivityIndicator color={colors.primaryForeground} />
         ) : (
           <View style={s.buttonInner}>
-            {added ? <Feather name="check" size={16} color={colors.primaryForeground} /> : null}
+            {added ? <Icon name="check" size={16} color={colors.primaryForeground} /> : null}
             <Text style={s.buttonText}>{added ? `Added all ${count} to Bag` : `Add all ${count} to Bag`}</Text>
           </View>
         )}
@@ -246,7 +246,7 @@ export function BundleOffer({ productId, onAdded }: { productId: string; onAdded
       <View style={{ marginTop: SP.sm }}>
         {offer.items.map((item) => (
           <View key={item.productId} style={s.itemRow}>
-            <Feather name="check-square" size={16} color={colors.foreground} />
+            <Icon name="check-square" size={16} color={colors.foreground} />
             <Text style={s.itemName} numberOfLines={2}>
               {item.productId === productId ? <Text style={s.thisItem}>This item: </Text> : null}
               {item.quantity > 1 ? `${item.quantity} × ` : ''}{item.name}
@@ -281,7 +281,7 @@ const THUMB = 88;
 
 const makeStyles = (c: ReturnType<typeof useColors>) => StyleSheet.create({
   divider: { height: 1, backgroundColor: c.border, marginVertical: SP.md },
-  header: { fontSize: FS.sm, fontFamily: FONT.semibold, color: c.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: SP.sm },
+  header: { fontSize: FS.sm, fontFamily: FONT.semibold, color: c.mutedForeground, marginBottom: SP.sm },
   thumbRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SP.sm },
   thumb: { width: THUMB, height: THUMB, backgroundColor: c.card, borderRadius: RADIUS.md, overflow: 'hidden' },
   thumbEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },

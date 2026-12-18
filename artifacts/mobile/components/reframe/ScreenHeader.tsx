@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { IconButton } from '@/components/ui/IconButton';
@@ -8,9 +7,10 @@ import { useHeaderTopInset } from '@/hooks/useHeaderTopInset';
 import { goBackOr } from '@/lib/navigation/goBackOr';
 import { DENSE_MAX_FONT_MULTIPLIER } from '@/lib/dynamicType';
 import { X_GUTTER, X_HAIRLINE, X_HEADER_HEIGHT, X_SPACE, X_TYPE, xColors } from '@/constants/reframe';
+import { type IconName } from '@/components/ui/Icon';
 
 export interface ReframeHeaderAction {
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   onPress: () => void;
   accessibilityLabel: string;
   testID?: string;

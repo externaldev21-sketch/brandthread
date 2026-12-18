@@ -6,7 +6,6 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -18,6 +17,7 @@ import { useApi } from '@/lib/api';
 import { apiErrorMessage } from '@/lib/safety';
 import { shortDate, standingDetail, type AccountStatus } from '@/lib/accountStatus';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export default function AccountStatusScreen() {
   const { theme } = useAppTheme();
@@ -56,7 +56,7 @@ export default function AccountStatusScreen() {
       ) : (
         <ScrollView contentContainerStyle={[s.content, { paddingBottom: insets.bottom + SP.xl }]}>
           <View style={s.hero} testID="account-status-hero">
-            <Feather name={good ? 'check-circle' : 'alert-circle'} size={28} color={theme.text} />
+            <Icon name={good ? 'check-circle' : 'alert-circle'} size={28} color={theme.text} />
             <View style={s.flex}>
               <Text style={s.headline}>{status.headline}</Text>
               <Text style={s.detail}>{standingDetail(status)}</Text>

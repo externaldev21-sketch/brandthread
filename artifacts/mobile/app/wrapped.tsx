@@ -11,7 +11,6 @@ import {
   ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions,
   type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CachedImage } from '@/components/CachedImage';
@@ -22,6 +21,7 @@ import { captureShareCard, shareStoryCardImage } from '@/lib/shareCard';
 import { FONT, FS, SP } from '@/lib/theme';
 import { monthName, piecesLine, wrappedCards, type WrappedCard } from '@/lib/wrapped';
 import { getWrapped, type Wrapped } from '@/services/wrappedService';
+import { Icon } from '@/components/ui/Icon';
 
 const INK = '#000000';
 const PAPER = '#FFFFFF';
@@ -209,7 +209,7 @@ export default function WrappedScreen() {
           {cards.map((c, i) => <View key={c} style={[styles.segment, { backgroundColor: i <= index ? PAPER : LINE }]} />)}
         </View>
         <Pressable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close" testID="wrapped-close" style={styles.close}>
-          <Feather name="x" size={24} color={PAPER} />
+          <Icon name="x" size={24} color={PAPER} />
         </Pressable>
       </View>
     </View>

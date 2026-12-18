@@ -10,13 +10,13 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { InertContext } from './motion';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { OtpCodeInput } from '@/components/auth/OtpCodeInput';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { formatDobInput } from '@/lib/ageGate';
 import { Field, FieldError, FieldHint, OnbHeader, OnbScreen, PillButton, ScalePressable, Sub, TextLink, Title } from './kit';
 
 import { FONT, FS } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 // ─── Birthday ────────────────────────────────────────────────────────────────
 
 export function BirthdayScreen({
@@ -265,7 +265,7 @@ export function DetailsScreen({
             onSubmitEditing={() => { if (passwordOk && nameOk && !busy) onContinue(); }}
             right={(
               <ScalePressable onPress={() => setShow((v) => !v)} hitSlop={10} accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'}>
-                <Feather name={show ? 'eye-off' : 'eye'} size={20} color={theme.muted} />
+                <Icon name={show ? 'eye-off' : 'eye'} size={20} color={theme.muted} />
               </ScalePressable>
             )}
           />

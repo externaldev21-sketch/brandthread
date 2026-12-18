@@ -15,7 +15,6 @@ import { SectionHeader } from '@/components/reframe';
 import { X_GUTTER, X_SPACE } from '@/constants/reframe';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import { useApi } from '@/hooks/useApi';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { FONT, SP } from '@/lib/theme';
@@ -27,6 +26,7 @@ import { isPreviewDemoMode } from '@/lib/devPreview';
 import { featuredThreadTiles, mergeFeaturedBrands, type FeaturedThreadTile } from '@/lib/discoverFeatured';
 import { DiscoverBrandCard } from './DiscoverBrandCard';
 import type { DiscoverBrandCard as BrandCardData } from '@/lib/discoverFeed';
+import { Icon } from '@/components/ui/Icon';
 
 const CARD_WIDTH = 130;
 const THREAD_IMAGE_HEIGHT = Math.round((CARD_WIDTH * 4) / 3);
@@ -107,7 +107,7 @@ export function DiscoverFeaturedRail({ brands, threads = [] }: { brands: BrandCa
                 <CachedImage source={{ uri: thread.imageUri }} style={styles.image} contentFit="cover" contentPosition="top center" />
               ) : (
                 <View style={[styles.image, styles.fallback, { backgroundColor: theme.card }]}>
-                  <Feather name="play" size={24} color={theme.muted} />
+                  <Icon name="play" size={24} color={theme.muted} />
                 </View>
               )}
               <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>{thread.label}</Text>

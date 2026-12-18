@@ -4,17 +4,17 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 
 import type { AppThemePreset } from '@/contexts/AppThemeContext';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { withOrigin } from '@/lib/navigation/flowOrigin';
 import { FONT, SP } from '@/lib/theme';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 export interface DashboardQuickAction {
   id: 'new-product' | 'new-post' | 'go-live' | 'share-store';
   label: string;
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   route: string;
 }
 
@@ -50,7 +50,7 @@ export function SellerDashboardQuickActions({
           testID={`seller-dashboard-quick-${action.id}`}
         >
           <View style={[styles.iconCircle, { borderColor: theme.border, backgroundColor: theme.card }]}>
-            <Feather name={action.icon} size={20} color={theme.text} />
+            <Icon name={action.icon} size={20} color={theme.text} />
           </View>
           <Text style={[styles.label, { color: theme.text }]} numberOfLines={1}>{action.label}</Text>
         </PressableScale>

@@ -214,7 +214,7 @@ const createStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create
   scroll:   { flex: 1, backgroundColor: 'transparent' },
   content:  { paddingHorizontal: SP.md },
   heroCard: { backgroundColor: colors.elevated, borderRadius: RADIUS.lg, padding: SP.lg, borderWidth: 1, borderColor: colors.border, marginBottom: SP.lg, alignItems: 'center', gap: 4 },
-  heroEst:  { fontSize: FS.xs, fontFamily: FONT.medium, color: colors.subtle, letterSpacing: 0.8, textTransform: 'uppercase' },
+  heroEst:  { fontSize: FS.xs, fontFamily: FONT.medium, color: colors.subtle },
   heroValue:{ fontSize: FS.h1, fontFamily: FONT.bold, color: colors.foreground },
   heroMargin:{ fontSize: FS.md, fontFamily: FONT.semibold },
   heroDisclaimer:{ fontSize: FS.xs, fontFamily: FONT.regular, color: colors.subtle, marginBottom: SP.sm },

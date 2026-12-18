@@ -15,7 +15,6 @@ import { View, Text, TextInput, StyleSheet, Alert, TouchableOpacity } from 'reac
 import { Icon as Icon } from '@/components/ui/Icon';
 
 import * as Haptics from 'expo-haptics';
-import { Feather } from '@expo/vector-icons';
 
 
 import { useColors } from '@/hooks/useColors';

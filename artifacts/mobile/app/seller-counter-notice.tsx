@@ -7,7 +7,6 @@
  */
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApi } from '@/lib/api';
@@ -20,6 +19,7 @@ import {
   JURISDICTION_COPY, PERJURY_COPY, counterNoticeError, defaultRemovedMaterial,
 } from '@/lib/counterNotice';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export default function SellerCounterNoticeScreen() {
   const params = useLocalSearchParams<{ reference?: string; listingName?: string; listingProductId?: string }>();
@@ -117,7 +117,7 @@ export default function SellerCounterNoticeScreen() {
       accessibilityState={{ checked }}
       testID={testID}
     >
-      <Feather name={checked ? 'check-square' : 'square'} size={20} color={c.foreground} />
+      <Icon name={checked ? 'check-square' : 'square'} size={20} color={c.foreground} />
       <Text style={[styles.checkText, { color: c.foreground }]}>{text}</Text>
     </Pressable>
   );

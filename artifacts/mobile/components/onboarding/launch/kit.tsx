@@ -28,11 +28,11 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView } from '@/components/KeyboardProviderCompat';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { InertContext, ProgressMemoryContext, SPRING_PAGE, useArrivalStyle, usePressMotion } from './motion';
+import { Icon } from '@/components/ui/Icon';
 
 type Theme = ReturnType<typeof useAppTheme>['theme'];
 
@@ -109,11 +109,11 @@ export function OnbHeader({
       <View style={s.headerSide}>
         {onBack ? (
           <ScalePressable testID="onboarding-back" onPress={onBack} hitSlop={HIT} accessibilityRole="button" accessibilityLabel="Back">
-            <Feather name="chevron-left" size={28} color={theme.text} />
+            <Icon name="chevron-left" size={28} color={theme.text} />
           </ScalePressable>
         ) : onClose ? (
           <ScalePressable testID="onboarding-close" onPress={onClose} hitSlop={HIT} accessibilityRole="button" accessibilityLabel="Close">
-            <Feather name="x" size={24} color={theme.text} />
+            <Icon name="x" size={24} color={theme.text} />
           </ScalePressable>
         ) : null}
       </View>
@@ -194,7 +194,7 @@ export function FieldError({ message, testID }: { message?: string; testID?: str
   if (!message) return null;
   return (
     <View style={s.errorRow} accessibilityLiveRegion="polite">
-      <Feather name="alert-triangle" size={13} color={theme.error} />
+      <Icon name="alert-triangle" size={13} color={theme.error} />
       <Text testID={testID} style={[s.errorText, { color: theme.error }]}>{message}</Text>
     </View>
   );
@@ -205,7 +205,7 @@ export function FieldHint({ message, ok }: { message?: string; ok?: boolean }) {
   if (!message) return null;
   return (
     <View style={s.errorRow} accessibilityLiveRegion="polite">
-      {ok ? <Feather name="check" size={13} color={theme.text} /> : null}
+      {ok ? <Icon name="check" size={13} color={theme.text} /> : null}
       <Text style={[s.errorText, { color: ok ? theme.text : theme.muted }]}>{message}</Text>
     </View>
   );
@@ -365,7 +365,7 @@ export function Chip({ label, selected, onPress, testID, index = 0 }: { label: s
         pressed && { opacity: 0.8 },
       ]}
     >
-      {selected ? <Feather name="check" size={14} color={theme.background} /> : null}
+      {selected ? <Icon name="check" size={14} color={theme.background} /> : null}
       <Text style={[s.chipText, { color: selected ? theme.background : theme.text }]}>{label}</Text>
     </Pressable>
     </Animated.View>
@@ -390,7 +390,7 @@ export function ListRow({ label, selected, onPress, testID, index = 0 }: { label
       style={({ pressed }) => [s.listRow, { borderBottomColor: theme.border }, pressed && { opacity: 0.7 }]}
     >
       <Text style={[s.listRowText, { color: theme.text }]}>{label}</Text>
-      {selected ? <Feather name="check" size={20} color={theme.text} /> : null}
+      {selected ? <Icon name="check" size={20} color={theme.text} /> : null}
     </Pressable>
     </Animated.View>
     </Arrive>

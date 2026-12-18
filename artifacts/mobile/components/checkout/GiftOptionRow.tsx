@@ -7,12 +7,12 @@
  */
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ListRow } from '@/components/ui/ListRow';
 import { hapticLight } from '@/lib/haptics';
 import { resetGiftOption, useGiftOption } from '@/lib/checkout/giftOptionStore';
 import { CheckoutSection, useCheckoutColors, type CheckoutColors } from './CheckoutPrimitives';
+import { Icon } from '@/components/ui/Icon';
 
 export function GiftOptionRow() {
   const router = useRouter();
@@ -38,7 +38,7 @@ export function GiftOptionRow() {
           testID="checkout-gift-checkbox"
           style={[styles.box, checked ? styles.boxChecked : null]}
         >
-          {checked ? <Feather name="check" size={14} color={ck.bg} /> : null}
+          {checked ? <Icon name="check" size={14} color={ck.bg} /> : null}
         </Pressable>
         <View style={styles.listRow}>
           <ListRow

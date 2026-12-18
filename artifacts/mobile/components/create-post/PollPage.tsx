@@ -7,13 +7,13 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { FONT } from '@/lib/theme';
 import { CP, PillButton, SubPage, tap } from '@/components/create-post/ui';
 import {
   cleanPollDraft, emptyPollDraft, formatPollLength, joinMinutes, splitMinutes,
   POLL_MAX_DAYS, POLL_MAX_OPTIONS, POLL_OPTION_MAX, type PollDraft,
 } from '@/lib/postPolls';
+import { Icon } from '@/components/ui/Icon';
 
 const ROW = 36;
 
@@ -70,12 +70,12 @@ export function PollPage({ value, onChange, onBack }: {
             </View>
             <View style={s.sideCol}>
               <Pressable onPress={() => { tap(); onChange(null); onBack(); }} style={s.remove} accessibilityRole="button" accessibilityLabel="Remove poll" testID="poll-remove" hitSlop={8}>
-                <Feather name="x" size={16} color={CP.black} />
+                <Icon name="x" size={16} color={CP.black} />
               </Pressable>
               <View style={{ flex: 1 }} />
               {draft.options.length < POLL_MAX_OPTIONS ? (
                 <Pressable onPress={() => { tap(); setDraft((d) => ({ ...d, options: [...d.options, ''] })); }} style={s.add} accessibilityRole="button" accessibilityLabel="Add a choice" testID="poll-add-choice" hitSlop={8}>
-                  <Feather name="plus" size={22} color={CP.white} />
+                  <Icon name="plus" size={22} color={CP.white} />
                 </Pressable>
               ) : null}
             </View>
@@ -83,7 +83,7 @@ export function PollPage({ value, onChange, onBack }: {
           <Pressable onPress={() => { tap(); setLengthOpen((v) => !v); }} style={s.lengthRow} accessibilityRole="button" accessibilityState={{ expanded: lengthOpen }} testID="poll-length">
             <Text style={s.lengthLabel}>Poll length</Text>
             <Text style={s.lengthValue}>{formatPollLength(draft.durationMinutes)}</Text>
-            <Feather name={lengthOpen ? 'chevron-up' : 'chevron-down'} size={20} color={CP.silver} />
+            <Icon name={lengthOpen ? 'chevron-up' : 'chevron-down'} size={20} color={CP.silver} />
           </Pressable>
           {lengthOpen ? (
             <View style={s.columns}>

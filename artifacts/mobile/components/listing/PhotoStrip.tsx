@@ -10,13 +10,13 @@
  */
 import React from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
 import { FONT, FS, SP } from '@/lib/theme';
 import { hapticLight } from '@/lib/haptics';
 import { Button } from '@/components/ui/Button';
 import { MAX_PHOTOS } from '@/lib/listing/taxonomy';
 import type { ListingForm } from '@/lib/listing/listingStore';
+import { Icon } from '@/components/ui/Icon';
 
 const GAP = SP.sm;
 
@@ -69,7 +69,7 @@ export function PhotoStrip({
                   <View style={s.overlay}><ActivityIndicator color={theme.text} /></View>
                 ) : p.status === 'error' ? (
                   <Pressable style={s.overlay} onPress={() => onRetry(p.id)} accessibilityRole="button" accessibilityLabel="Retry upload">
-                    <Feather name="rotate-cw" size={20} color={theme.text} />
+                    <Icon name="rotate-cw" size={20} color={theme.text} />
                   </Pressable>
                 ) : null}
                 <RemoveDot onPress={() => onRemove(p.id)} label={`Remove photo ${i + 1}`} s={s} theme={theme} />
@@ -77,7 +77,7 @@ export function PhotoStrip({
             ))}
             {form.video ? (
               <View style={[s.tile, s.videoTile, { width: tile, height: tile }]} testID="listing-video-tile">
-                <Feather name="play" size={22} color={theme.text} />
+                <Icon name="play" size={22} color={theme.text} />
                 <Text style={s.videoLabel}>Video</Text>
                 <RemoveDot onPress={onRemoveVideo} label="Remove video" s={s} theme={theme} />
               </View>
@@ -90,7 +90,7 @@ export function PhotoStrip({
                 accessibilityLabel="Add photos"
                 testID="listing-add-photo"
               >
-                <Feather name="plus" size={24} color={theme.text} />
+                <Icon name="plus" size={24} color={theme.text} />
               </Pressable>
             ) : null}
           </ScrollView>
@@ -114,7 +114,7 @@ function RemoveDot({ onPress, label, s, theme }: { onPress: () => void; label: s
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Feather name="x" size={12} color={theme.text} />
+      <Icon name="x" size={12} color={theme.text} />
     </Pressable>
   );
 }

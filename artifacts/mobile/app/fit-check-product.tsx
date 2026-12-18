@@ -10,7 +10,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SearchBar } from '@/components/BrandthreadUI';
@@ -21,6 +20,7 @@ import { fitsErrorMessage } from '@/lib/fits';
 import { fitsService, type FitProduct } from '@/services/fitsService';
 import { RADII } from '@/constants/radii';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export default function FitCheckProductScreen() {
   const { theme } = useAppTheme();
@@ -100,7 +100,7 @@ export default function FitCheckProductScreen() {
                 {item.brandName ? <Text style={styles.brand} numberOfLines={1}>{item.brandName}</Text> : null}
               </View>
               {busy === item.id ? <ActivityIndicator color={theme.text} />
-                : selected === item.id ? <Feather name="check" size={20} color={theme.text} /> : null}
+                : selected === item.id ? <Icon name="check" size={20} color={theme.text} /> : null}
             </Pressable>
           )}
         />

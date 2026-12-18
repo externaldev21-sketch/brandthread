@@ -2983,7 +2983,7 @@ export const makeStyles = (theme: ReturnType<typeof useAppTheme>['theme']) => {
   preOrderBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: CYAN_DIM, borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 4 },
   preOrderBadgeText: { fontSize: FS.xs, fontFamily: FONT.bold, color: CYAN },
   saleBadge: { backgroundColor: RED_DIM, borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 4 },
-  saleBadgeText: { fontSize: FS.xs, fontFamily: FONT.bold, color: RED, letterSpacing: 0.4 },
+  saleBadgeText: { fontSize: FS.xs, fontFamily: FONT.bold, color: RED },
   brandLink: { alignSelf: 'flex-start', marginBottom: 4 },
   brandText: { fontSize: 13, lineHeight: 18, fontFamily: FONT.regular },
   productName: { fontSize: 20, lineHeight: 24, fontFamily: FONT.semibold, color: FG, marginBottom: SP.xs },

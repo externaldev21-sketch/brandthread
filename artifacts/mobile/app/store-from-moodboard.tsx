@@ -436,7 +436,7 @@ export default function StoreFromMoodboardScreen() {
               <View style={mb.rowWrap}>
                 <StatusBadge label={result.suggestedThemeId} variant="purple" />
                 <TouchableOpacity onPress={() => router.push('/store-theme-picker' as never)}>
-                  <Text style={mb.previewLink}>Preview →</Text>
+                  <Text style={mb.previewLink}>Preview</Text>
                 </TouchableOpacity>
               </View>
             </BrandthreadCard>

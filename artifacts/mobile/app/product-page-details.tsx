@@ -16,7 +16,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@clerk/expo';
-import { Feather } from '@expo/vector-icons';
 import { Header } from '@/components/layout';
 import { CachedImage } from '@/components/CachedImage';
 import { useTabBarMetrics } from '@/components/buyer-nav/buyerTabBarMetrics';
@@ -26,6 +25,7 @@ import { useApi, type ProductPageDetailsEditor } from '@/lib/api';
 import { isPreviewDemoMode, isSellerDevPreview } from '@/lib/devPreview';
 import { hapticSelection } from '@/lib/haptics';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 const TEXT_MAX = 300;
 
@@ -221,7 +221,7 @@ export default function ProductPageDetailsScreen() {
                         >
                           <CachedImage source={{ uri }} style={s.thumbImage} contentFit="cover" />
                           {selected && (
-                            <View style={s.check}><Feather name="check" size={12} color={theme.background} /></View>
+                            <View style={s.check}><Icon name="check" size={12} color={theme.background} /></View>
                           )}
                         </Pressable>
                       );

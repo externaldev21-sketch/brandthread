@@ -17,7 +17,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -28,6 +27,7 @@ import { useAppTheme } from '@/contexts/AppThemeContext';
 import { FONT, MEDIA, SP } from '@/lib/theme';
 import { hapticSelection } from '@/lib/haptics';
 import { filmstripTimes, formatTrimClock, trimWindowLayout } from './profileBannerRules';
+import { Icon } from '@/components/ui/Icon';
 
 export type BannerTrim = { start: number; duration: number };
 
@@ -254,7 +254,7 @@ function TrimEditor({
             {formatTrimClock(clock)}<Text style={{ color: theme.muted }}>{` / ${formatTrimClock(total)}`}</Text>
           </Text>
           <Pressable onPress={togglePlay} hitSlop={12} accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'} style={styles.playButton} testID="banner-trim-play">
-            <Feather name={playing ? 'pause' : 'play'} size={22} color={theme.text} />
+            <Icon name={playing ? 'pause' : 'play'} size={22} color={theme.text} />
           </Pressable>
           <View style={styles.clockSpacer} />
         </View>

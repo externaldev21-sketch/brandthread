@@ -1217,6 +1217,9 @@
   "components/onboarding/SizesStep.tsx": {
     "feather": 1
   },
+  "components/onboarding/TasteQuizStep.tsx": {
+    "letterSpacing": 1
+  },
   "components/onboarding/onboardingTokens.ts": {
     "letterSpacing": 1
   },
@@ -1348,6 +1351,12 @@
   },
   "components/share-cards/BuyerShareCard.tsx": {
     "feather": 1
+  },
+  "components/share-cards/DropCountdownShareCard.tsx": {
+    "letterSpacing": 2
+  },
+  "components/share-cards/MilestoneStoryCard.tsx": {
+    "letterSpacing": 1
   },
   "components/share-cards/SellerShareCard.tsx": {
     "feather": 1

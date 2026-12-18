@@ -13,7 +13,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Pressable, Platform, useWindowDimensions } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
@@ -35,6 +34,7 @@ import {
 } from '@/lib/qrSticker';
 import { printSticker, saveStickerImage } from '@/lib/qrStickerOutput';
 import { getQrStickerLink, type QrStickerLink } from '@/services/sellerToolsService';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 type State =
   | { kind: 'loading' }
@@ -140,11 +140,11 @@ export default function StoreQrStickerScreen() {
   }), [theme]);
 
   const Action = ({ icon, label, onPress, loading, testID }: {
-    icon: keyof typeof Feather.glyphMap; label: string; onPress: () => void; loading?: boolean; testID: string;
+    icon: IconName; label: string; onPress: () => void; loading?: boolean; testID: string;
   }) => (
     <Pressable onPress={onPress} disabled={!!busy} style={s.action} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
       <View style={[s.actionCircle, !!busy && !loading && { opacity: 0.5 }]}>
-        {loading ? <ActivityIndicator color={theme.text} /> : <Feather name={icon} size={22} color={theme.text} />}
+        {loading ? <ActivityIndicator color={theme.text} /> : <Icon name={icon} size={22} color={theme.text} />}
       </View>
       <Text style={s.actionLabel}>{label}</Text>
     </Pressable>

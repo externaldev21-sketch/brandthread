@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -24,6 +23,7 @@ import {
   METAFIELD_TYPE_OPTIONS, metafieldTypeLabel, keyFromName, validateMetafieldDraft,
   type MetafieldDraft,
 } from '@/lib/metafields';
+import { Icon } from '@/components/ui/Icon';
 
 interface Definition {
   id: string;
@@ -146,7 +146,7 @@ export default function MetafieldDefinitionsScreen() {
         title={label ? `${label} fields` : 'Custom fields'}
         rightElement={
           <TouchableOpacity onPress={openNew} accessibilityRole="button" accessibilityLabel="Add field" hitSlop={8}>
-            <Feather name="plus" size={22} color={colors.foreground} />
+            <Icon name="plus" size={22} color={colors.foreground} />
           </TouchableOpacity>
         }
       />
@@ -157,7 +157,7 @@ export default function MetafieldDefinitionsScreen() {
           <SectionError message={error} onRetry={() => { setLoading(true); void load(); }} />
         ) : defs.length === 0 ? (
           <View style={s.center}>
-            <Feather name="list" size={24} color={colors.mutedForeground} />
+            <Icon name="list" size={24} color={colors.mutedForeground} />
             <Text style={[s.emptyTitle, { color: colors.foreground }]}>No custom fields yet</Text>
             <Text style={[s.emptyText, { color: colors.mutedForeground }]}>
               Add a field to store extra details, like fabric or care instructions.
@@ -182,9 +182,9 @@ export default function MetafieldDefinitionsScreen() {
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => togglePinned(def)} hitSlop={8} accessibilityLabel={def.pinned ? 'Unpin field' : 'Pin field'}>
-                  <Feather name="bookmark" size={16} color={def.pinned ? colors.foreground : colors.mutedForeground} />
+                  <Icon name="bookmark" size={16} color={def.pinned ? colors.foreground : colors.mutedForeground} />
                 </TouchableOpacity>
-                <Feather name="chevron-right" size={16} color={colors.mutedForeground} style={{ marginLeft: 10 }} />
+                <Icon name="chevron-right" size={16} color={colors.mutedForeground} style={{ marginLeft: 10 }} />
               </TouchableOpacity>
             ))}
           </View>
@@ -246,7 +246,7 @@ export default function MetafieldDefinitionsScreen() {
             <View style={s.sheetActions}>
               {editing && (
                 <TouchableOpacity onPress={() => confirmDelete(editing)} style={s.deleteBtn}>
-                  <Feather name="trash-2" size={14} color={colors.destructive} />
+                  <Icon name="trash-2" size={14} color={colors.destructive} />
                   <Text style={[s.deleteText, { color: colors.destructive }]}>Delete</Text>
                 </TouchableOpacity>
               )}

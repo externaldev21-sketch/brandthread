@@ -10,7 +10,6 @@
  */
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,6 +17,7 @@ import { SheetRise } from '@/components/motion/SheetRise';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { FONT, FS, MEDIA, SP } from '@/lib/theme';
 import { hapticSuccessAction } from '@/lib/haptics';
+import { Icon } from '@/components/ui/Icon';
 
 export const LIVE_BUYER_AGREEMENT_KEY = 'bt:live-buyer-agreement:v1';
 
@@ -62,7 +62,7 @@ export function LiveBuyerAgreementSheet({ visible, onAgree, onGoBack }: {
           {rows.map((row, i) => (
             <View key={i} style={styles.row}>
               <View style={[styles.check, { backgroundColor: theme.cardElevated, borderColor: theme.borderSubtle }]}>
-                <Feather name="check" size={18} color={theme.text} />
+                <Icon name="check" size={18} color={theme.text} />
               </View>
               <Text style={[styles.rowText, { color: theme.text }]}>{row}</Text>
             </View>

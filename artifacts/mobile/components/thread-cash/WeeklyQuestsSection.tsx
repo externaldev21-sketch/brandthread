@@ -14,7 +14,6 @@ import { friendlyError } from '@/lib/friendlyError';
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
 import { useApi } from '@/lib/api';
@@ -33,6 +32,7 @@ import {
   timeLeftLabel,
   type WeeklyQuestsStatus,
 } from '@/lib/weeklyQuests';
+import { Icon } from '@/components/ui/Icon';
 
 type Props = {
   /** Non-null in the signed-out/dev preview: never call the protected API. */
@@ -110,7 +110,7 @@ export function WeeklyQuestsSection({ previewMode, onClaimed }: Props) {
       <Text style={[styles.sectionTitle, { color: theme.text }]}>Weekly quests</Text>
       {status ? (
         <View style={styles.timeLeft} accessibilityLabel={`${timeLeftLabel(status.endsAt)} left`}>
-          <Feather name="clock" size={14} color={theme.muted} />
+          <Icon name="clock" size={14} color={theme.muted} />
           <Text style={[styles.timeLeftText, TABULAR_NUMS, { color: theme.muted }]}>{timeLeftLabel(status.endsAt)}</Text>
         </View>
       ) : null}
@@ -165,7 +165,7 @@ export function WeeklyQuestsSection({ previewMode, onClaimed }: Props) {
                     {Math.min(quest.progress, quest.target)} / {quest.target}
                   </Text>
                 </View>
-                <Feather
+                <Icon
                   name={questDone ? 'check-circle' : 'circle'}
                   size={ICON.md}
                   color={questDone ? theme.text : theme.subtle}
@@ -187,7 +187,7 @@ export function WeeklyQuestsSection({ previewMode, onClaimed }: Props) {
               <Text style={[styles.count, TABULAR_NUMS, { color: theme.muted }]}>{done} / {total}</Text>
             </View>
             <View style={[styles.rewardMarker, { borderColor: theme.border }]}>
-              {status.claimed ? <Feather name="check" size={14} color={theme.success} /> : null}
+              {status.claimed ? <Icon name="check" size={14} color={theme.success} /> : null}
               <Text style={[styles.rewardAmount, TABULAR_NUMS, { color: theme.success }]}>{amount}</Text>
             </View>
           </View>
@@ -209,7 +209,7 @@ export function WeeklyQuestsSection({ previewMode, onClaimed }: Props) {
       </BrandthreadCard>
 
       <View style={styles.streakRow} testID="weekly-quests-streak">
-        <Feather name="calendar" size={14} color={theme.muted} />
+        <Icon name="calendar" size={14} color={theme.muted} />
         <Text style={[styles.streakText, TABULAR_NUMS, { color: theme.muted }]}>
           Week streak <Text style={{ color: theme.text, fontFamily: FONT.semibold }}>{status.weekStreak}</Text>
         </Text>

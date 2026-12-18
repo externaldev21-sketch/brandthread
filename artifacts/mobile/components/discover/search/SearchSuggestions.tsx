@@ -8,7 +8,6 @@
  */
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { CachedImage } from '@/components/CachedImage';
 import { hapticSelection } from '@/lib/haptics';
@@ -17,6 +16,7 @@ import { TYPE_SCALE } from '@/constants/typography';
 import { SPACING, SCREEN_GUTTER } from '@/constants/spacing';
 import { RADII, radius } from '@/constants/radii';
 import { highlightParts } from '@/lib/discoverSearch';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 export interface SuggestionRow {
   key: string;
@@ -24,7 +24,7 @@ export interface SuggestionRow {
   subtitle?: string;
   imageUri?: string | null;
   initials?: string;
-  icon?: keyof typeof Feather.glyphMap;
+  icon?: IconName;
   /** Square photo (products) instead of a round avatar. */
   square?: boolean;
   onPress: () => void;
@@ -75,7 +75,7 @@ export function SearchSuggestions({
           </View>
         ) : (
           <View style={[styles.lead, styles.leadIcon, row.square && styles.leadSquare]}>
-            <Feather name={row.icon ?? 'search'} size={16} color={theme.muted} />
+            <Icon name={row.icon ?? 'search'} size={16} color={theme.muted} />
           </View>
         )}
         <View style={styles.text}>
@@ -91,7 +91,7 @@ export function SearchSuggestions({
           hitSlop={12}
           style={styles.fill}
         >
-          <Feather name="arrow-up-left" size={18} color={theme.muted} />
+          <Icon name="arrow-up-left" size={18} color={theme.muted} />
         </Pressable>
       )}
     </View>

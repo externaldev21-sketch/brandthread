@@ -6,12 +6,12 @@
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
 import { FONT, FS, SP } from '@/lib/theme';
 import { hapticLight } from '@/lib/haptics';
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 
 function useStyles() {
   const { theme } = useAppTheme();
@@ -63,7 +63,7 @@ export function FormRow({
       <View style={s.rowRight}>
         {value ? <Text style={s.rowValue} numberOfLines={1}>{value}</Text>
           : placeholder ? <Text style={[s.rowValue, { color: theme.subtle }]} numberOfLines={1}>{placeholder}</Text> : null}
-        <Feather name="chevron-right" size={20} color={theme.muted} />
+        <Icon name="chevron-right" size={20} color={theme.muted} />
       </View>
     </Pressable>
   );
@@ -137,7 +137,7 @@ export function CheckRow({
       <Text style={[s.choiceLabel, s.choiceText, disabled && { color: theme.subtle }]}>{label}</Text>
       {right}
       <View style={[s.checkbox, { borderColor: checked ? theme.text : theme.muted, backgroundColor: checked ? theme.text : 'transparent' }]}>
-        {checked ? <Feather name="check" size={14} color={theme.background} /> : null}
+        {checked ? <Icon name="check" size={14} color={theme.background} /> : null}
       </View>
     </Pressable>
   );
@@ -159,8 +159,8 @@ export function ListChoiceRow({
       testID={testID}
     >
       <Text style={s.rowLabel} numberOfLines={1}>{label}</Text>
-      {chevron ? <Feather name="chevron-right" size={20} color={theme.muted} />
-        : selected ? <Feather name="check" size={20} color={theme.text} /> : null}
+      {chevron ? <Icon name="chevron-right" size={20} color={theme.muted} />
+        : selected ? <Icon name="check" size={20} color={theme.text} /> : null}
     </Pressable>
   );
 }

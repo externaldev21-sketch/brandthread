@@ -21,16 +21,16 @@
  */
 import React, { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { Sheet } from '@/components/ui/BottomSheet';
 import { radius } from '@/constants/radii';
 import { FONT } from '@/lib/theme';
 import { hapticLight } from '@/lib/haptics';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 export interface MenuSheetItem {
   key: string;
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   label: string;
   onPress: () => void;
   destructive?: boolean;
@@ -135,7 +135,7 @@ export function MenuBlocks({ sections, onClose, testID = 'menu-sheet' }: {
                     item.disabled && styles.disabled,
                   ]}
                 >
-                  <Feather name={item.icon} size={22} color={color} />
+                  <Icon name={item.icon} size={22} color={color} />
                   <Text style={[styles.label, { color }]} numberOfLines={1}>{item.label}</Text>
                 </Pressable>
               </React.Fragment>

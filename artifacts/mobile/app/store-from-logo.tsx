@@ -395,7 +395,7 @@ export default function StoreFromLogoScreen() {
               <View style={fl.rowWrap}>
                 <StatusBadge label={result.suggestedThemeId} variant="purple" />
                 <TouchableOpacity onPress={() => router.push('/store-theme-picker' as never)}>
-                  <Text style={fl.previewLink}>Preview Theme →</Text>
+                  <Text style={fl.previewLink}>Preview Theme</Text>
                 </TouchableOpacity>
               </View>
             </BrandthreadCard>

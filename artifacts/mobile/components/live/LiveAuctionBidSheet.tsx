@@ -9,7 +9,6 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -22,6 +21,7 @@ import {
   nextBidAbove, prevBid, type EligibilityState, type LiveAuction,
 } from '@/lib/live/liveAuction';
 import { LIVE_RED } from './LiveAvatarRing';
+import { Icon } from '@/components/ui/Icon';
 
 export function LiveAuctionBidSheet({ auction, receivedAt, visible, onClose, onSubmit, eligibility, onRefreshEligibility }: {
   auction: LiveAuction; receivedAt: number; visible: boolean; onClose: () => void;
@@ -72,7 +72,7 @@ export function LiveAuctionBidSheet({ auction, receivedAt, visible, onClose, onS
           accessibilityLabel="Lower bid"
           testID="live-auction-bid-minus"
         >
-          <Feather name="minus" size={22} color={theme.text} />
+          <Icon name="minus" size={22} color={theme.text} />
         </Pressable>
         <Text style={[styles.amount, TABULAR_NUMS]} accessibilityLiveRegion="polite">{formatBid(amount)}</Text>
         <Pressable
@@ -82,7 +82,7 @@ export function LiveAuctionBidSheet({ auction, receivedAt, visible, onClose, onS
           accessibilityLabel="Raise bid"
           testID="live-auction-bid-plus"
         >
-          <Feather name="plus" size={22} color={theme.onAccent} />
+          <Icon name="plus" size={22} color={theme.onAccent} />
         </Pressable>
       </View>
       {eligibility.kind === 'checking' || eligibility.kind === 'idle' ? (
@@ -108,7 +108,7 @@ export function LiveAuctionBidSheet({ auction, receivedAt, visible, onClose, onS
           accessibilityState={{ checked: consented === amount }}
           testID="live-auction-bid-consent"
         >
-          <Feather name={consented === amount ? 'check-square' : 'square'} size={20} color={theme.text} />
+          <Icon name={consented === amount ? 'check-square' : 'square'} size={20} color={theme.text} />
           <Text style={styles.consentText}>{bidConsentText(amount)}</Text>
         </Pressable>
       )}

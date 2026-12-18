@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 
 import type { AppThemePreset } from '@/contexts/AppThemeContext';
@@ -135,7 +134,7 @@ export function SellerDashboardTrafficSources({
           </Text>
           {onShareStore ? (
             <PressableScale onPress={onShareStore} style={[styles.shareBtn, { borderColor: theme.text }]} accessibilityRole="button" accessibilityLabel="Share your store">
-              <Feather name="share" size={14} color={theme.text} />
+              <Icon name="share" size={14} color={theme.text} />
               <Text style={[styles.shareBtnText, { color: theme.text }]}>Share store</Text>
             </PressableScale>
           ) : null}
