@@ -1,12 +1,14 @@
 /**
- * OfflineBanner — a slim, solid strip shown ONLY while the device is actually
- * offline (hooks/useIsOffline). Absolutely positioned below the top safe-area
- * inset so it never shifts layout and never sits under the notch; it
- * auto-dismisses when the connection returns. "Retry" re-checks connectivity
+ * OfflineBanner — a small, solid pill shown ONLY while the device is actually
+ * offline (hooks/useIsOffline). It floats just above the tab bar, centred and
+ * only as wide as its text, so it never shifts layout and never covers a
+ * header, a title or a filter row (the old full-width strip under the header
+ * covered Discover's filter tabs). It auto-dismisses when the connection
+ * returns. "Retry" re-checks connectivity
  * and re-runs the currently failed reads (lib/networkNotice.ts retry
  * registry + any errored TanStack queries).
  *
- * The same strip says "Slow connection" (no Retry: the request is still
+ * The same pill says "Slow connection" (no Retry: the request is still
  * running) once an ordinary read has been in flight for 8s while online
  * (lib/requestResilience.ts), and goes away when that read settles.
  *
@@ -17,7 +19,7 @@ import React, { useCallback, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/ui/Icon';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { useHeaderTopInset } from '@/hooks/useHeaderTopInset';
+import { useBuyerTabBarInset } from '@/components/buyer-nav/buyerTabBarMetrics';
 import { recheckConnectivity, useIsOffline } from '@/hooks/useIsOffline';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { queryClient } from '@/lib/queryClient';
@@ -26,12 +28,13 @@ import { slowRequests } from '@/lib/requestResilience';
 import { FONT } from '@/lib/theme';
 import { TYPE_SCALE } from '@/constants/typography';
 import { SPACING } from '@/constants/spacing';
+import { radius } from '@/constants/radii';
 
 export default function OfflineBanner() {
   const offline = useIsOffline();
   const slow = useSyncExternalStore(slowRequests.subscribe, slowRequests.isSlow, slowRequests.isSlow);
   const { theme } = useAppTheme();
-  const top = useHeaderTopInset();
+  const bottom = useBuyerTabBarInset() + BAR_GAP;
   const [retrying, setRetrying] = useState(false);
 
   const onRetry = useCallback(async () => {
@@ -52,7 +55,7 @@ export default function OfflineBanner() {
 
   if (!offline && slow) {
     return (
-      <View pointerEvents="none" style={[styles.wrap, { top: top + HEADER_BLOCK }]}>
+      <View pointerEvents="none" style={[styles.wrap, { bottom }]}>
         <View
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
@@ -71,7 +74,7 @@ export default function OfflineBanner() {
   if (!offline) return null;
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { top: top + HEADER_BLOCK }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
       <View
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
@@ -101,21 +104,21 @@ export default function OfflineBanner() {
   );
 }
 
-// ScreenHeader occupies inset + 12 (top pad) + 44 (row) + 16 (bottom pad) + 1
-// (hairline). The strip starts right below it so it can never cover a header
-// title or back arrow; it floats over content only, and never shifts layout.
-const HEADER_BLOCK = 73;
+// Gap between the pill and the top of the tab bar's own clearance.
+const BAR_GAP = 8;
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'stretch', zIndex: 1000, elevation: 1000 },
+  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 1000, elevation: 1000 },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
     justifyContent: 'center',
-    height: 32,
-    paddingHorizontal: SPACING.sm,
-    borderBottomWidth: 1,
+    height: 36,
+    paddingHorizontal: SPACING.md,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
   },
   text: { fontFamily: FONT.medium },
   retry: { paddingHorizontal: SPACING.xs, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
