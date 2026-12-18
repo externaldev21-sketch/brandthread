@@ -1,29 +1,20 @@
 /**
- * OfflineBanner — a small, solid pill shown ONLY while the device is actually
- * offline (hooks/useIsOffline). It floats just above the tab bar, centred and
- * only as wide as its text, so it never shifts layout and never covers a
- * header, a title or a filter row (the old full-width strip under the header
- * covered Discover's filter tabs). It auto-dismisses when the connection
- * returns. "Retry" re-checks connectivity
- * and re-runs the currently failed reads (lib/networkNotice.ts retry
- * registry + any errored TanStack queries).
+ * OfflineBanner — shows no "You're offline" notice at all (Dev's rule: never
+ * an offline pop-up). When the device is offline, each screen's own inline
+ * "Couldn't load … Retry" state is the only thing the user sees.
  *
- * The same pill says "Slow connection" (no Retry: the request is still
- * running) once an ordinary read has been in flight for 8s while online
- * (lib/requestResilience.ts), and goes away when that read settles.
- *
- * Distinct from the intentionally-empty NetworkNoticeBanner: that one reacted
- * to page-read failures (incl. server 5xx); this never does.
+ * What remains is the small "Slow connection" pill: it appears once an
+ * ordinary read has been in flight for 8s while online
+ * (lib/requestResilience.ts) and goes away when that read settles. It floats
+ * just above the tab bar, centred and only as wide as its text, so it never
+ * shifts layout and never covers a header, a title or a filter row.
  */
-import React, { useCallback, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import React, { useSyncExternalStore } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/ui/Icon';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { useBuyerTabBarInset } from '@/components/buyer-nav/buyerTabBarMetrics';
-import { recheckConnectivity, useIsOffline } from '@/hooks/useIsOffline';
-import { PressableScale } from '@/components/BrandthreadUI';
-import { queryClient } from '@/lib/queryClient';
-import { retryNetworkNotice } from '@/lib/networkNotice';
+import { useIsOffline } from '@/hooks/useIsOffline';
 import { slowRequests } from '@/lib/requestResilience';
 import { FONT } from '@/lib/theme';
 import { TYPE_SCALE } from '@/constants/typography';
@@ -35,70 +26,21 @@ export default function OfflineBanner() {
   const slow = useSyncExternalStore(slowRequests.subscribe, slowRequests.isSlow, slowRequests.isSlow);
   const { theme } = useAppTheme();
   const bottom = useBuyerTabBarInset() + BAR_GAP;
-  const [retrying, setRetrying] = useState(false);
 
-  const onRetry = useCallback(async () => {
-    if (retrying) return;
-    setRetrying(true);
-    try {
-      const stillOffline = await recheckConnectivity();
-      if (!stillOffline) {
-        await Promise.allSettled([
-          retryNetworkNotice(),
-          queryClient.refetchQueries({ predicate: (q) => q.state.status === 'error' }),
-        ]);
-      }
-    } finally {
-      setRetrying(false);
-    }
-  }, [retrying]);
-
-  if (!offline && slow) {
-    return (
-      <View pointerEvents="none" style={[styles.wrap, { bottom }]}>
-        <View
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          testID="slow-connection-banner"
-          style={[styles.pill, { backgroundColor: theme.card, borderColor: theme.border }]}
-        >
-          <Icon name="wifi" size={14} color={theme.text} />
-          <Text style={[TYPE_SCALE.footnote, styles.text, { color: theme.text }]} numberOfLines={1}>
-            Slow connection
-          </Text>
-        </View>
-      </View>
-    );
-  }
-
-  if (!offline) return null;
+  if (offline || !slow) return null;
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
+    <View pointerEvents="none" style={[styles.wrap, { bottom }]}>
       <View
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
-        testID="offline-banner"
+        testID="slow-connection-banner"
         style={[styles.pill, { backgroundColor: theme.card, borderColor: theme.border }]}
       >
-        <Icon name="wifi-off" size={14} color={theme.text} />
+        <Icon name="wifi" size={14} color={theme.text} />
         <Text style={[TYPE_SCALE.footnote, styles.text, { color: theme.text }]} numberOfLines={1}>
-          You're offline
+          Slow connection
         </Text>
-        <PressableScale
-          onPress={onRetry}
-          accessibilityRole="button"
-          accessibilityLabel="Retry"
-          testID="offline-banner-retry"
-          noMinHeight
-          style={styles.retry}
-        >
-          {retrying ? (
-            <ActivityIndicator size="small" color={theme.muted} />
-          ) : (
-            <Text style={[TYPE_SCALE.footnote, styles.retryText, { color: theme.text }]}>Retry</Text>
-          )}
-        </PressableScale>
       </View>
     </View>
   );
@@ -121,6 +63,4 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   text: { fontFamily: FONT.medium },
-  retry: { paddingHorizontal: SPACING.xs, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-  retryText: { fontFamily: FONT.semibold },
 });

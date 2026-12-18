@@ -15,6 +15,7 @@ Read these before touching anything:
 - No all-caps labels and no tracked-out text. Hierarchy comes from size and weight.
 - Button labels are plain verbs with no trailing arrows, emoji or exclamation marks.
 - Check every changed screen at 390x844 (iPhone size), in both the empty and the demo-data state.
+- Never show a "You're offline" pop-up, banner or toast. When a screen can't load, it shows its own inline "Couldn't load" message with Retry.
 
 ## Motion
 
