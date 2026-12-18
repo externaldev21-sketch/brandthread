@@ -16,6 +16,17 @@ Read these before touching anything:
 - Button labels are plain verbs with no trailing arrows, emoji or exclamation marks.
 - Check every changed screen at 390x844 (iPhone size), in both the empty and the demo-data state.
 
+## Motion
+
+Use the `animate-expo` skill (`.claude/skills/`) for any animation, gesture, sheet or haptic. `apple-design` and `gestures` are web skills: take their principles, not their code. Where a skill and Dev's rules disagree (for example the seller tabs slide), Dev's rules win.
+
+The app already has these. Extend them; do not build a second version:
+
+- **Tile grows into the product page, Back shrinks it back:** `lib/sharedPhoto.ts`, `components/sharedPhoto/`. A tile opts in by wrapping its photo in `SharedPhotoFrame` and opening `/thread-product-detail` through `openWithSharedPhoto`.
+- **Start loading on press-in:** `lib/detailPrefetch.ts` (`prefetchProductOnPressIn` and friends). Call it from `onPressIn` so the next screen paints from a finished request.
+- **Corner radii:** `constants/radii.ts`. Shared rounded components set `borderCurve: 'continuous'`; keep that on any new one.
+- **Press feedback and springs:** `constants/motion.ts`.
+
 ## Before you call UI work done
 
 Run from `artifacts/mobile`:

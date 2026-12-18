@@ -109,6 +109,7 @@ export function Chip({
           styles.chip,
           {
             borderRadius: radius.sm,
+            borderCurve: 'continuous',
             backgroundColor: selected ? theme.accent : 'transparent',
             borderColor: selected ? theme.accent : palette.border,
             borderWidth: isQuickReply ? StyleSheet.hairlineWidth : 1,

@@ -432,6 +432,7 @@ const styles = StyleSheet.create({
   backdrop: { backgroundColor: `rgba(0,0,0,${SHEET_BACKDROP_OPACITY})` },
   sheet: {
     borderTopLeftRadius: SHEET_RADIUS,
+    borderCurve: 'continuous',
     borderTopRightRadius: SHEET_RADIUS,
     overflow: 'hidden',
     width: '100%',

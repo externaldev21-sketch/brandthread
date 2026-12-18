@@ -17,6 +17,9 @@ import { radius } from '@/constants/radii';
 import { TABULAR_NUMS } from '@/constants/typography';
 import { formatCents } from '@/lib/money';
 import { hapticLight } from '@/lib/haptics';
+import { prefetchProductOnPressIn } from '@/lib/detailPrefetch';
+import { openWithSharedPhoto } from '@/lib/sharedPhoto';
+import { SharedPhotoFrame } from '@/components/sharedPhoto/SharedPhotoFrame';
 import { DiscoverSectionHeader } from './DiscoverSectionHeader';
 import { trendingRowToTile } from './DiscoverShopRails';
 
@@ -45,21 +48,24 @@ export function DiscoverTrendingNowRail({ products, onSeeAll }: { products: any[
               key={item.id}
               onPress={() => {
                 hapticLight();
-                push(`/thread-product-detail?productId=${encodeURIComponent(item.productId)}&productName=${encodeURIComponent(item.name)}&src=feed` as never);
+                openWithSharedPhoto(item.productId, () => push(`/thread-product-detail?productId=${encodeURIComponent(item.productId)}&productName=${encodeURIComponent(item.name)}&src=feed` as never));
               }}
+              onPressIn={() => prefetchProductOnPressIn(item.productId, item.imageUri)}
               accessibilityRole="button"
               accessibilityLabel={`${item.name} by ${item.brand}${item.priceCents != null ? `, ${formatCents(item.priceCents)}` : ''}`}
               style={{ width: cardWidth }}
             >
-              <View style={[styles.image, { height: imageHeight, backgroundColor: theme.borderSubtle }]}>
-                {item.imageUri ? (
-                  <CachedImage source={{ uri: item.imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" />
-                ) : (
-                  <View style={[StyleSheet.absoluteFill, styles.fallback]}>
-                    <Text style={[styles.fallbackText, { color: theme.muted }]}>{item.initials}</Text>
-                  </View>
-                )}
-              </View>
+              <SharedPhotoFrame productId={item.productId} uri={item.imageUri} radius={radius.lg}>
+                <View style={[styles.image, { height: imageHeight, backgroundColor: theme.borderSubtle }]}>
+                  {item.imageUri ? (
+                    <CachedImage source={{ uri: item.imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" />
+                  ) : (
+                    <View style={[StyleSheet.absoluteFill, styles.fallback]}>
+                      <Text style={[styles.fallbackText, { color: theme.muted }]}>{item.initials}</Text>
+                    </View>
+                  )}
+                </View>
+              </SharedPhotoFrame>
               <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>{item.name}</Text>
               <View style={styles.metaRow}>
                 <Text style={[styles.brand, { color: theme.muted }]} numberOfLines={1}>{item.brand}</Text>
@@ -78,7 +84,7 @@ export function DiscoverTrendingNowRail({ products, onSeeAll }: { products: any[
 const styles = StyleSheet.create({
   section: { marginTop: SP.sm, marginBottom: SP.md },
   track: { gap: 12, paddingHorizontal: SP.md },
-  image: { width: '100%', borderRadius: radius.lg, overflow: 'hidden' },
+  image: { width: '100%', borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' },
   fallback: { alignItems: 'center', justifyContent: 'center' },
   fallbackText: { fontFamily: FONT.bold, fontSize: 28 },
   name: { fontFamily: FONT.semibold, fontSize: 15, lineHeight: 20, marginTop: 8 },

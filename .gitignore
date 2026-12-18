@@ -56,7 +56,8 @@ artifacts/mobile/static-preview-build/
 !.github/workflows/design-lint.yml
 
 # Claude Code agent worktrees/scratch (not project content)
-.claude/
+.claude/*
+!.claude/skills/
 
 # Local environment overrides
 .env

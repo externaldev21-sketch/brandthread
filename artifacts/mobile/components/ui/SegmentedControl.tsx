@@ -112,7 +112,7 @@ export function SegmentedControl({ options, selectedId, onChange, testID, varian
       accessibilityRole="tablist"
       style={[
         styles.root,
-        { height, borderRadius: radius.md },
+        { height, borderRadius: radius.md, borderCurve: 'continuous' },
         glass
           ? { overflow: 'hidden', borderWidth: 0 }
           : { backgroundColor: palette.card, borderColor: palette.border },

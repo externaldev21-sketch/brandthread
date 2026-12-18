@@ -181,7 +181,7 @@ export function Button({
       <Animated.View
         style={[
           styles.base,
-          { height, borderRadius: radius.md, transform: [{ scale }] },
+          { height, borderRadius: radius.md, borderCurve: 'continuous', transform: [{ scale }] },
           isFilled ? { backgroundColor: variantStyle.bg } : { backgroundColor: 'transparent' },
           size === 'slim' && styles.slim,
           variant === 'secondary' && { borderWidth: 1, borderColor: variantStyle.border },
@@ -190,7 +190,7 @@ export function Button({
           innerStyle,
         ]}
       >
-        <View style={[StyleSheet.absoluteFill, { borderRadius: radius.md, overflow: 'hidden' }]} pointerEvents="none">
+        <View style={[StyleSheet.absoluteFill, { borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }]} pointerEvents="none">
           <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: pressOverlayColor, opacity: overlayOpacity }]} />
         </View>
         {loading ? (
