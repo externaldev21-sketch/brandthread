@@ -210,8 +210,10 @@ describe('save heart wiring', () => {
   it('keeps the heart out of the card Pressable (sibling, not nested)', () => {
     for (const file of ['components/search/ProductTile.tsx', 'components/discover/EditorialTile.tsx']) {
       const src = read(file);
-      expect(src.indexOf('</Pressable>'), file).toBeGreaterThan(-1);
-      expect(src.indexOf('<SaveHeart'), file).toBeGreaterThan(src.indexOf('</Pressable>'));
+      // The card is a Pressable or the shared PressScale (a Pressable with press feedback).
+      const cardEnd = Math.max(src.indexOf('</Pressable>'), src.indexOf('</PressScale>'));
+      expect(cardEnd, file).toBeGreaterThan(-1);
+      expect(src.indexOf('<SaveHeart'), file).toBeGreaterThan(cardEnd);
     }
   });
 

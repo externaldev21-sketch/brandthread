@@ -8,7 +8,7 @@
  * Tap opens the post viewer; long-press the safety menu (unchanged).
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { CachedImage } from '@/components/CachedImage';
 import { SkeletonBlock } from '@/components/layout';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -19,6 +19,7 @@ import { formatCents } from '@/lib/money';
 import { formatVideoDuration } from '@/lib/discoverFormat';
 import type { DiscoverPost } from '@/lib/discoverFeed';
 import { Icon } from '@/components/ui/Icon';
+import { PressScale } from '@/components/motion/PressScale';
 
 export const MASONRY_AVATAR = 20;
 /** Image-to-caption spacing + caption line height — used by the column balancer. */
@@ -41,7 +42,7 @@ export function DiscoverMasonryTile({
   const price = post.productTags?.[0]?.priceCents;
   const duration = post.media === 'video' ? formatVideoDuration(post.durationSec) : null;
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="button"
@@ -89,7 +90,7 @@ export function DiscoverMasonryTile({
         )}
         <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>{post.authorName}</Text>
       </View> : null}
-    </Pressable>
+    </PressScale>
   );
 }
 

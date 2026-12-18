@@ -7,7 +7,7 @@
  * — no text over the photo.
  */
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useContentDimensions } from '@/components/web/DesktopShellContext';
 import { CachedImage } from '@/components/CachedImage';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -22,6 +22,7 @@ import { openWithSharedPhoto } from '@/lib/sharedPhoto';
 import { SharedPhotoFrame } from '@/components/sharedPhoto/SharedPhotoFrame';
 import { DiscoverSectionHeader } from './DiscoverSectionHeader';
 import { trendingRowToTile } from './DiscoverShopRails';
+import { PressScale } from '@/components/motion/PressScale';
 
 export function DiscoverTrendingNowRail({ products, onSeeAll }: { products: any[]; onSeeAll?: () => void }) {
   const { theme } = useAppTheme();
@@ -44,7 +45,7 @@ export function DiscoverTrendingNowRail({ products, onSeeAll }: { products: any[
         {products.slice(0, 10).map((row, i) => {
           const item = trendingRowToTile(row, i);
           return (
-            <Pressable
+            <PressScale
               key={item.id}
               onPress={() => {
                 hapticLight();
@@ -73,7 +74,7 @@ export function DiscoverTrendingNowRail({ products, onSeeAll }: { products: any[
                   <Text style={[styles.price, TABULAR_NUMS, { color: theme.text }]}>{formatCents(item.priceCents)}</Text>
                 )}
               </View>
-            </Pressable>
+            </PressScale>
           );
         })}
       </ScrollView>

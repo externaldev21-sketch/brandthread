@@ -15,12 +15,13 @@
  * Memoized so appending a page never re-renders tiles already on screen.
  */
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { FONT, FS } from '@/lib/theme';
 import { formatCompactCount } from '@/lib/compactFormat';
 import type { DiscoverPost } from '@/lib/discoverFeed';
+import { PressScale } from '@/components/motion/PressScale';
 
 /** Backoff before each automatic reload of a tile image that failed. */
 export const TILE_RETRY_DELAYS_MS = [1_000, 3_000, 8_000];
@@ -61,7 +62,7 @@ function DiscoverTileViewImpl({
   const stat = tileStat(post);
 
   return (
-    <Pressable
+    <PressScale
       onPress={() => onPress(post)}
       onLongPress={() => onLongPress(post)}
       accessibilityRole="button"
@@ -112,7 +113,7 @@ function DiscoverTileViewImpl({
           <Text style={styles.statText} numberOfLines={1}>{stat.label}</Text>
         </View>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 
