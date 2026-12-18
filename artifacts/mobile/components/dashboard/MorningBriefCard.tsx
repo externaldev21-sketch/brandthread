@@ -8,7 +8,6 @@
  */
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 
 import { PressableScale } from '@/components/BrandthreadUI';
 import { showActionSheet } from '@/components/ui/ActionSheet';
@@ -16,6 +15,7 @@ import type { AppThemePreset } from '@/contexts/AppThemeContext';
 import { formatCents } from '@/lib/money';
 import { primaryActionLabel, summarySentence, type MorningBrief } from '@/lib/morningBrief';
 import { FONT, FS, SP, RADIUS } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export default function MorningBriefCard({
   brief,
@@ -45,10 +45,10 @@ export default function MorningBriefCard({
       <View style={s.titleRow}>
         <Text style={s.title} accessibilityRole="header">Morning brief</Text>
         <PressableScale onPress={openMenu} accessibilityLabel="Morning brief options" hitSlop={8} noMinHeight style={s.roundButton} testID="morning-brief-options">
-          <Feather name="more-horizontal" size={15} color={theme.muted} />
+          <Icon name="more-horizontal" size={15} color={theme.muted} />
         </PressableScale>
         <PressableScale onPress={onDismiss} accessibilityLabel="Hide for today" hitSlop={8} noMinHeight style={s.roundButton} testID="morning-brief-dismiss">
-          <Feather name="x" size={15} color={theme.muted} />
+          <Icon name="x" size={15} color={theme.muted} />
         </PressableScale>
       </View>
 

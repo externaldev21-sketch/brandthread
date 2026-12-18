@@ -16,7 +16,6 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { useApi } from '@/hooks/useApi';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -27,6 +26,7 @@ import {
   type PayLaterStatus,
 } from '@/lib/payLater';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export function PayLaterLine({ sellerId, priceCents }: { sellerId: string | null | undefined; priceCents: number }) {
   const { theme } = useAppTheme();
@@ -65,7 +65,7 @@ export function PayLaterLine({ sellerId, priceCents }: { sellerId: string | null
         <Text style={[styles.line, { color: theme.muted }]}>
           {line}
         </Text>
-        <Feather name="info" size={13} color={theme.muted} />
+        <Icon name="info" size={13} color={theme.muted} />
       </TouchableOpacity>
       <BottomSheet visible={open} onClose={() => setOpen(false)} testID="pay-later-sheet">
         <View style={styles.sheet}>

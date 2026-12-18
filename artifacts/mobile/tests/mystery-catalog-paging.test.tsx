@@ -14,6 +14,7 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/components/ui/Icon", () => ({ Icon: "Icon" }));
 vi.mock("@/components/CachedImage", () => ({ CachedImage: "CachedImage" }));
 vi.mock("@/components/BrandthreadUI", () => ({ PrimaryButton: "PrimaryButton" }));
 vi.mock("@/components/layout", () => ({

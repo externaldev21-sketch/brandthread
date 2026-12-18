@@ -7,7 +7,6 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { BG, CARD, CARD_ELEVATED, BORDER, BORDER_SUBTLE, FG, MUTED, SUBTLE, FONT, FS, SP, RADIUS, ICON } from '@/lib/theme';
 import {
   ADJ_CATEGORIES, ADJ_TOOL_LABELS, EFFECT_SLIDERS, GRADIENT_MAP_PRESETS,
@@ -15,6 +14,7 @@ import {
   type AdjCategory, type AdjTool, type SliderSpec,
 } from '@/lib/adjustmentsCatalog';
 import type { EffectsAdjustment } from '@/lib/adjustmentsModel';
+import { Icon } from '@/components/ui/Icon';
 
 // ─── Level 1: category grid ────────────────────────────────────────────────────
 
@@ -30,7 +30,7 @@ export function AdjCategoryGrid({ onPick }: { onPick: (c: AdjCategory) => void }
           accessibilityRole="button"
           accessibilityLabel={c.label}
         >
-          <Feather name={c.icon as any} size={ICON.md} color={FG} />
+          <Icon name={c.icon as any} size={ICON.md} color={FG} />
           <Text style={s.cellLabel} numberOfLines={2}>{c.label}</Text>
         </TouchableOpacity>
       ))}
@@ -53,7 +53,7 @@ export function AdjToolList({ category, onPick }: { category: AdjCategory; onPic
           accessibilityRole="button"
         >
           <Text style={s.rowLabel}>{ADJ_TOOL_LABELS[t]}</Text>
-          <Feather name="chevron-right" size={ICON.sm} color={SUBTLE} />
+          <Icon name="chevron-right" size={ICON.sm} color={SUBTLE} />
         </TouchableOpacity>
       ))}
     </View>
@@ -72,11 +72,11 @@ export function AdjSliderRow({
     <View style={s.sliderRow}>
       <Text style={s.sliderLabel} numberOfLines={1}>{spec.label}</Text>
       <TouchableOpacity style={s.stepBtn} onPress={dec} testID={`${testIDBase}-dec`} accessibilityLabel={`Decrease ${spec.label}`}>
-        <Feather name="minus" size={14} color={MUTED} />
+        <Icon name="minus" size={14} color={MUTED} />
       </TouchableOpacity>
       <View style={s.track}><View style={[s.fill, { width: `${Math.max(0, Math.min(100, pct))}%` }]} /></View>
       <TouchableOpacity style={s.stepBtn} onPress={inc} testID={`${testIDBase}-inc`} accessibilityLabel={`Increase ${spec.label}`}>
-        <Feather name="plus" size={14} color={MUTED} />
+        <Icon name="plus" size={14} color={MUTED} />
       </TouchableOpacity>
       <Text style={s.sliderValue} testID={`${testIDBase}-value`}>{spec.format(value)}</Text>
     </View>
@@ -131,7 +131,7 @@ export function AdjEffectPanel({
         />
       ))}
       <TouchableOpacity style={s.resetBtn} onPress={onReset} testID={`adj-${tool}-reset`}>
-        <Feather name="refresh-cw" size={12} color={MUTED} />
+        <Icon name="refresh-cw" size={12} color={MUTED} />
         <Text style={s.resetLabel}>Reset</Text>
       </TouchableOpacity>
     </View>

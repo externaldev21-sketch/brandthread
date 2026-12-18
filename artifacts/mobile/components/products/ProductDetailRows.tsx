@@ -12,12 +12,12 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, StyleSheet, Text, UIManager, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { useApi } from '@/lib/api';
 import { detailRows, formatModelLine, type ProductPageDetails } from '@/lib/productPageDetails';
 import { isPreviewProductId } from '@/lib/previewProducts';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
 
@@ -57,7 +57,7 @@ export function ProductDetailRows({ details }: { details: ProductPageDetails | n
               testID={`product-detail-row-${row.key}`}
             >
               <Text style={[styles.rowTitle, { color: theme.text }]}>{row.title}</Text>
-              <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.muted} />
+              <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.muted} />
             </Pressable>
             {expanded && <Text style={[styles.rowBody, { color: theme.muted }]}>{row.body}</Text>}
           </View>
@@ -83,7 +83,7 @@ export function InBagCount({ productId }: { productId: string }) {
   if (count == null) return null;
   return (
     <View style={styles.inBag} testID="product-in-bag-count">
-      <Feather name="shopping-bag" size={14} color={theme.muted} />
+      <Icon name="shopping-bag" size={14} color={theme.muted} />
       <Text style={[styles.inBagText, { color: theme.muted }]}>
         {count.toLocaleString()} people have this in their bag
       </Text>

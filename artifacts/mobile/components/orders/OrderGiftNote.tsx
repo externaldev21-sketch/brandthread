@@ -6,11 +6,11 @@
  */
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { BrandthreadCard } from '@/components/BrandthreadUI';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { FONT, FS, ICON, SP } from '@/lib/theme';
 import type { Order } from '@/services/orderTypes';
+import { Icon } from '@/components/ui/Icon';
 
 type Theme = ReturnType<typeof useAppTheme>['theme'];
 
@@ -22,7 +22,7 @@ export function OrderGiftNote({ gift }: { gift: Order['gift'] }) {
     <View testID="order-gift-note">
       <BrandthreadCard>
         <View style={s.header}>
-          <Feather name="gift" size={ICON.sm} color={theme.text} />
+          <Icon name="gift" size={ICON.sm} color={theme.text} />
           <Text style={s.title}>Gift</Text>
         </View>
         {gift.to ? (

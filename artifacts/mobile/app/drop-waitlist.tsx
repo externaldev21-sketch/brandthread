@@ -20,7 +20,6 @@ import {
   ActivityIndicator, Platform, ScrollView, Share, StyleSheet, Text, View,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,6 +40,7 @@ import {
   displayUrl, dropCountdownLabel, dropLaunchLabel, peopleLabel, smsBlastBlockReason,
 } from '@/lib/dropWaitlist';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 type Theme = ReturnType<typeof useAppTheme>['theme'];
 
@@ -261,7 +261,7 @@ export default function DropWaitlistScreen() {
             <View style={styles.toRow}>
               <Text style={styles.fieldLabel}>To</Text>
               <View style={styles.chip}>
-                <Feather name="message-square" size={13} color={theme.text} />
+                <Icon name="message-square" size={13} color={theme.text} />
                 <Text style={styles.chipText}>Waitlist · {preview.waitlistCount.toLocaleString('en-US')}</Text>
               </View>
             </View>
@@ -272,7 +272,7 @@ export default function DropWaitlistScreen() {
 
             {preview.blast ? (
               <View style={styles.sentRow}>
-                <Feather name="check-circle" size={16} color={theme.text} />
+                <Icon name="check-circle" size={16} color={theme.text} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sentTitle}>{preview.blast.status === 'deferred' ? 'Texts queued' : `Sent to ${peopleLabel(preview.blast.sentCount)}`}</Text>
                   <Text style={styles.muted}>
@@ -355,7 +355,7 @@ export default function DropWaitlistScreen() {
 function Tile({ styles, theme, icon, label, onPress, disabled }: {
   styles: ReturnType<typeof makeStyles>;
   theme: Theme;
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -363,7 +363,7 @@ function Tile({ styles, theme, icon, label, onPress, disabled }: {
   return (
     <View style={{ flex: 1 }}>
       <PressableScale style={[styles.tile, disabled && { opacity: 0.5 }]} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}>
-        <Feather name={icon} size={20} color={theme.text} />
+        <Icon name={icon} size={20} color={theme.text} />
         <Text style={styles.tileLabel}>{label}</Text>
       </PressableScale>
     </View>
@@ -376,7 +376,7 @@ const makeStyles = (theme: Theme) => StyleSheet.create({
   content: { paddingHorizontal: SP.md, paddingTop: SP.sm },
   sectionLabel: {
     fontSize: FS.xs, fontFamily: FONT.semibold, color: theme.muted,
-    textTransform: 'uppercase', letterSpacing: 0.8, marginTop: SP.lg, marginBottom: SP.sm,
+    marginTop: SP.lg, marginBottom: SP.sm,
   },
   card: { backgroundColor: theme.card, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: theme.border, padding: SP.md },
   url: { fontSize: FS.base, fontFamily: FONT.semibold, color: theme.text, marginBottom: SP.md },

@@ -13,7 +13,6 @@
  */
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { CachedImage } from '@/components/CachedImage';
 import FollowButton from '@/components/social/FollowButton';
@@ -26,6 +25,7 @@ import { SPACING, SCREEN_GUTTER } from '@/constants/spacing';
 import { RADII, radius } from '@/constants/radii';
 import { toColumnsRowMajor } from '@/lib/discoverSearch';
 import type { TrendingBrandItem, TrendingProductItem, TrendingQuery } from './useSearchTrending';
+import { Icon } from '@/components/ui/Icon';
 
 const RECENT_COLLAPSED = 5;
 
@@ -82,7 +82,7 @@ export function SearchEmptyState({
                 accessibilityRole="button"
                 accessibilityLabel={`Search ${term}`}
               >
-                <Feather name="clock" size={18} color={theme.muted} />
+                <Icon name="clock" size={18} color={theme.muted} />
                 <Text style={styles.recentText} numberOfLines={1}>{term}</Text>
               </Pressable>
               <Pressable
@@ -92,7 +92,7 @@ export function SearchEmptyState({
                 hitSlop={12}
                 style={styles.recentRemove}
               >
-                <Feather name="x" size={18} color={theme.muted} />
+                <Icon name="x" size={18} color={theme.muted} />
               </Pressable>
             </View>
           ))}
@@ -104,7 +104,7 @@ export function SearchEmptyState({
               testID="discover-search-see-more"
             >
               <Text style={styles.seeMoreText}>See more</Text>
-              <Feather name="chevron-down" size={16} color={theme.muted} />
+              <Icon name="chevron-down" size={16} color={theme.muted} />
             </Pressable>
           )}
         </View>
@@ -163,7 +163,7 @@ export function SearchEmptyState({
                 <View style={styles.entityText}>
                   <View style={styles.nameRow}>
                     <Text style={styles.entityName} numberOfLines={1}>{b.name}</Text>
-                    {b.verified && <Feather name="check-circle" size={13} color={theme.text} />}
+                    {b.verified && <Icon name="check-circle" size={13} color={theme.text} />}
                   </View>
                   {b.subline ? <Text style={styles.entitySub} numberOfLines={1}>{b.subline}</Text> : null}
                 </View>
@@ -198,7 +198,7 @@ export function SearchEmptyState({
                 <CachedImage source={{ uri: p.imageUri }} style={styles.productImage} contentFit="cover" />
               ) : (
                 <View style={[styles.productImage, styles.avatarFallback]}>
-                  <Feather name="image" size={18} color={theme.muted} />
+                  <Icon name="image" size={18} color={theme.muted} />
                 </View>
               )}
               <View style={styles.entityText}>
@@ -207,7 +207,7 @@ export function SearchEmptyState({
                   {[p.brand, p.priceCents != null ? formatCents(p.priceCents) : null].filter(Boolean).join(' · ')}
                 </Text>
               </View>
-              <Feather name="chevron-right" size={18} color={theme.muted} />
+              <Icon name="chevron-right" size={18} color={theme.muted} />
             </Pressable>
           ))}
         </View>

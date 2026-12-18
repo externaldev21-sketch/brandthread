@@ -5,7 +5,6 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -15,6 +14,7 @@ import { useApi } from '@/lib/api';
 import { apiErrorMessage } from '@/lib/safety';
 import { hapticLight } from '@/lib/haptics';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 /** "fake, ugly ,  dm me" → ["fake", "ugly", "dm me"] */
 export function splitWords(raw: string): string[] {
@@ -106,7 +106,7 @@ export default function HiddenWordsCustomScreen() {
               accessibilityLabel={`Remove ${item}`}
               style={({ pressed }) => [s.remove, pressed && { opacity: 0.6 }]}
             >
-              <Feather name="x" size={18} color={theme.muted} />
+              <Icon name="x" size={18} color={theme.muted} />
             </Pressable>
           </View>
         )}

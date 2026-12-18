@@ -8,12 +8,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 import { useAuth } from '@clerk/expo';
-import { Feather } from '@expo/vector-icons';
 import { useApi } from '@/hooks/useApi';
 import { useSignInGate } from '@/hooks/useSignInGate';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { PressableScale, useUndoToast } from '@/components/BrandthreadUI';
 import { hapticSelection } from '@/lib/haptics';
+import { Icon } from '@/components/ui/Icon';
 
 // Keeps a row's state when the list virtualises it away and back. Keyed by
 // account + drop: a subscription belongs to one buyer, so another account
@@ -80,7 +80,7 @@ export function DropNotifyBell({ dropId, dropName }: { dropId: string; dropName:
       style={[styles.bell, on ? styles.bellOn : styles.bellOff]}
       testID={`drop-bell-${dropId}`}
     >
-      <Feather name="bell" size={18} color={on ? theme.background : theme.text} />
+      <Icon name="bell" size={18} color={on ? theme.background : theme.text} />
     </PressableScale>
   );
 }

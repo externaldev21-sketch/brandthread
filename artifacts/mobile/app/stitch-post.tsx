@@ -15,7 +15,6 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, T
 import { KeyboardAvoidingView } from '@/components/KeyboardProviderCompat';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -35,6 +34,7 @@ import { STITCH_CLIP_MS, authorLabel, clipWindowAt, fitsErrorMessage, formatClip
 import { fitsService, type FitsPostSummary } from '@/services/fitsService';
 import { RADII } from '@/constants/radii';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 type Step = 'clip' | 'yours' | 'post';
 const CAPTION_MAX = 2200;
@@ -289,7 +289,7 @@ export default function StitchPostScreen() {
               accessibilityLabel="Upload"
               testID="stitch-upload"
             >
-              <View style={styles.uploadIcon}><Feather name="image" size={20} color={theme.text} /></View>
+              <View style={styles.uploadIcon}><Icon name="image" size={20} color={theme.text} /></View>
               <Text style={styles.sideLabel}>Upload</Text>
             </Pressable>
           </View>

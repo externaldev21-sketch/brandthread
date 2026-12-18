@@ -8,12 +8,12 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { useColors } from '@/hooks/useColors';
 import { useApi, type MysteryBoxRevealItem } from '@/lib/api';
 import { isPreviewDemoMode } from '@/lib/devPreview';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -53,7 +53,7 @@ export function MysteryReveal({ orderId }: { orderId?: string | null }) {
             <View style={[styles.thumb, { backgroundColor: colors.card }]}>
               {r.image
                 ? <CachedImage source={{ uri: r.image }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-                : <Feather name="gift" size={16} color={colors.mutedForeground} />}
+                : <Icon name="gift" size={16} color={colors.mutedForeground} />}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.label, { color: colors.mutedForeground }]} numberOfLines={1}>In your {r.boxName}</Text>

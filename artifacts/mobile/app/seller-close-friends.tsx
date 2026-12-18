@@ -15,7 +15,6 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -31,6 +30,7 @@ import {
   loadSellerCloseFriends, saveSellerCloseFriends,
   type CloseFriendPerson, type SellerCloseFriendsData,
 } from '@/services/closeFriendsService';
+import { Icon } from '@/components/ui/Icon';
 
 type SectionKey = 'list' | 'topBuyers' | 'followers';
 type Section = { key: SectionKey; title: string; data: CloseFriendPerson[] };
@@ -165,7 +165,7 @@ export default function SellerCloseFriends() {
                     hitSlop={8}
                   >
                     <View style={[s.radio, on && s.radioActive]}>
-                      {on && <Feather name="star" size={14} color={theme.onAccent} />}
+                      {on && <Icon name="star" size={14} color={theme.onAccent} />}
                     </View>
                   </Pressable>
                 )}

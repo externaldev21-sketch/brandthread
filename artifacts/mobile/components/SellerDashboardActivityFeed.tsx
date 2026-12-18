@@ -5,15 +5,15 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 
 import type { AppThemePreset } from '@/contexts/AppThemeContext';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { SellerDashboardSectionTitle } from '@/components/SellerDashboardSectionTitle';
 import { shortRelativeTime, type ActivityKind, type DashboardActivityItem } from '@/lib/sellerDashboardHome';
 import { FONT, SP } from '@/lib/theme';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
-const ICON: Record<ActivityKind, React.ComponentProps<typeof Feather>['name']> = {
+const ICON: Record<ActivityKind, IconName> = {
   order: 'shopping-bag',
   follower: 'user-plus',
   review: 'star',
@@ -40,7 +40,7 @@ export function SellerDashboardActivityFeed({
         const content = (
           <>
             <View style={[styles.iconCircle, { backgroundColor: theme.card, borderColor: theme.borderSubtle }]}>
-              <Feather name={ICON[item.kind]} size={16} color={theme.text} />
+              <Icon name={ICON[item.kind]} size={16} color={theme.text} />
             </View>
             <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
             <Text style={[styles.time, { color: theme.muted }]} numberOfLines={1}>{shortRelativeTime(item.at, now)}</Text>

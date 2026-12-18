@@ -19,7 +19,6 @@
  */
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Extrapolation,
@@ -35,6 +34,7 @@ import Animated, {
 
 import { hapticLight } from '@/lib/haptics';
 import { CREATE_CANVAS, ON_DARK, FONT } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 /** Full width of the expanded LIVE button. */
 export const LIVE_EDGE_WIDTH = 84;
@@ -224,7 +224,7 @@ export function LiveEdgeTab({
           <Animated.View style={[styles.morph, morphStyle]} pointerEvents="none">
             <Animated.View style={[styles.outContent, outContentStyle]}>
               <View style={styles.dot} />
-              <Feather name="tv" size={15} color={ON_DARK} />
+              <Icon name="tv" size={15} color={ON_DARK} />
                     <Text style={styles.label} maxFontSizeMultiplier={1.2}>Live</Text>
             </Animated.View>
           </Animated.View>
@@ -321,7 +321,6 @@ const styles = StyleSheet.create({
     fontSize: 9.5, // type-exempt: the narrow LIVE edge tab's pinned label (tests/live-edge-tab-label.test.ts)
     lineHeight: 14,
     fontWeight: '800', // type-exempt: the narrow LIVE edge tab's pinned label (tests/live-edge-tab-label.test.ts)
-    letterSpacing: 0.8,
     flexShrink: 0,
     overflow: 'visible',
   },
@@ -333,5 +332,5 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: '#FF3B30' },
-  label: { color: ON_DARK, fontSize: 12, fontFamily: FONT.bold, letterSpacing: 0.6 },
+  label: { color: ON_DARK, fontSize: 12, fontFamily: FONT.bold },
 });

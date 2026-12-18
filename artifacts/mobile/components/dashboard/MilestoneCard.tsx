@@ -8,7 +8,6 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 
 import { PressableScale } from '@/components/BrandthreadUI';
 import { MilestoneStoryCard } from '@/components/share-cards/MilestoneStoryCard';
@@ -17,6 +16,7 @@ import { hapticSuccess } from '@/lib/haptics';
 import { formatReachedDate, type SellerMilestone } from '@/lib/milestones';
 import { captureShareCard, shareCardToInstagramStories, triggerWebImageDownload } from '@/lib/shareCard';
 import { FONT, FS, SP, RADIUS } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export default function MilestoneCard({
   milestone,
@@ -68,7 +68,7 @@ export default function MilestoneCard({
           </Text>
         </View>
         <PressableScale onPress={onDone} accessibilityLabel="Close" hitSlop={8} noMinHeight style={s.close} testID="milestone-dismiss">
-          <Feather name="x" size={15} color={theme.muted} />
+          <Icon name="x" size={15} color={theme.muted} />
         </PressableScale>
       </View>
 

@@ -5,13 +5,13 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { CheckRow, GroupNote, ListingBottomBar } from '@/components/listing/ListingRows';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { useHideTabBar } from '@/lib/tabBarVisibility';
 import { updateListing, useListing } from '@/lib/listing/listingStore';
 import { COLORS, MAX_COLORS } from '@/lib/listing/taxonomy';
+import { Icon } from '@/components/ui/Icon';
 
 export default function ListingColorsScreen() {
   useHideTabBar();
@@ -42,7 +42,7 @@ export default function ListingColorsScreen() {
               onPress={() => toggle(c.name)}
               leading={(
                 <View style={[styles.swatch, { borderColor: theme.border, backgroundColor: c.hex || theme.surface }]}>
-                  {!c.hex ? <Feather name="grid" size={12} color={theme.muted} /> : null}
+                  {!c.hex ? <Icon name="grid" size={12} color={theme.muted} /> : null}
                 </View>
               )}
               testID={`listing-color-${c.name}`}

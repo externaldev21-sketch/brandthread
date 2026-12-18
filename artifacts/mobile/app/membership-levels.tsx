@@ -135,7 +135,7 @@ const s = StyleSheet.create({
   root: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   body: { padding: SP.md, gap: SP.md },
-  label: { fontFamily: FONT.bold, fontSize: FS.xs, letterSpacing: 1, marginTop: SP.sm },
+  label: { fontFamily: FONT.bold, fontSize: FS.xs, marginTop: SP.sm },
   group: { borderWidth: 1, borderRadius: RADIUS.md, overflow: 'hidden' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SP.md, borderBottomWidth: StyleSheet.hairlineWidth },
   rowLabel: { fontFamily: FONT.semibold, fontSize: FS.base, flexShrink: 0 },

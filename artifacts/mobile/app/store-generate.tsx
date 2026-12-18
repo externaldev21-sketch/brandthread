@@ -871,7 +871,7 @@ export default function StoreGenerateScreen() {
             </TouchableOpacity>
           </View>
         </BrandthreadCard>
-        {/* "Generate →" in the bottom nav is the one generate control. */}
+        {/* "Generate" in the bottom nav is the one generate control. */}
       </View>
     );
   };
@@ -997,7 +997,7 @@ export default function StoreGenerateScreen() {
                 end={{ x: 1, y: 0 }}
                 style={st.navContinueGrad}
               >
-                <Text style={[st.navContinueText, getOnAccentTextStyle(theme)]}>Generate →</Text>
+                <Text style={[st.navContinueText, getOnAccentTextStyle(theme)]}>Generate</Text>
               </LinearGradient>
             </TouchableOpacity>
           )}

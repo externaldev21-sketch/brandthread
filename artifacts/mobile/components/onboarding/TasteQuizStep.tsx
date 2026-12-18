@@ -26,7 +26,6 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { useApi } from '@/lib/api';
 import { hapticLight } from '@/lib/haptics';
@@ -35,6 +34,7 @@ import { PillButton, PressableScale } from './OnboardingUI';
 import { SPACE, useOnboardingMotion } from './onboardingTokens';
 
 import { FONT, FS } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 export interface TasteQuizResult {
   swipes: QuizSwipe[];
   identity: StyleIdentity | null;
@@ -264,7 +264,7 @@ export function TasteQuizStep({ onDone }: Props) {
           style={styles.roundBtn}
           onPress={() => commit(false)}
         >
-          <Feather name="x" size={28} color={theme.text} />
+          <Icon name="x" size={28} color={theme.text} />
         </PressableScale>
         <PressableScale
           testID="taste-quiz-like"
@@ -273,7 +273,7 @@ export function TasteQuizStep({ onDone }: Props) {
           style={[styles.roundBtn, styles.roundBtnSolid]}
           onPress={() => commit(true)}
         >
-          <Feather name="heart" size={26} color={theme.background} />
+          <Icon name="heart" size={26} color={theme.background} />
         </PressableScale>
       </View>
     </View>
@@ -329,7 +329,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>['theme']) => StyleSh
     borderRadius: 20, padding: SPACE.lg, backgroundColor: theme.card,
     borderWidth: 1, borderColor: theme.border,
   },
-  identityLabel: { fontSize: 13, fontFamily: FONT.semibold, color: theme.muted, textTransform: 'uppercase', letterSpacing: 1.2 },
+  identityLabel: { fontSize: 13, fontFamily: FONT.semibold, color: theme.muted },
   identityTitle: { fontSize: FS.h1, lineHeight: 41, fontFamily: FONT.bold, color: theme.text, marginTop: SPACE.xs, letterSpacing: -1 },
   thumbRow: { flexDirection: 'row', gap: SPACE.xs, marginTop: SPACE.lg },
   thumb: { flex: 1, aspectRatio: 0.8, borderRadius: 10, backgroundColor: theme.surface },

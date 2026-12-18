@@ -23,11 +23,11 @@ import Animated, {
   runOnJS, useAnimatedStyle, useSharedValue, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { CREATE_CANVAS } from '@/lib/theme';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { backdropOpacityFor, dragRadiusFor, dragScaleFor, shouldDismiss } from '@/lib/mediaDismiss';
+import { Icon } from '@/components/ui/Icon';
 
 const MAX_SCALE = 4;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -115,7 +115,7 @@ export function PhotoViewer({ visible, images, initialIndex = 0, onClose }: Phot
             testID="photo-viewer-close"
             style={styles.closeHit}
           >
-            <Feather name="x" size={26} color={theme.text} />
+            <Icon name="x" size={26} color={theme.text} />
           </Pressable>
         </Animated.View>
 

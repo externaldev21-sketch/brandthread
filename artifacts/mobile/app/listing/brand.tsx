@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { ListChoiceRow } from '@/components/listing/ListingRows';
@@ -15,6 +14,7 @@ import { useApi } from '@/lib/api';
 import { FONT, FS, SP } from '@/lib/theme';
 import { useHideTabBar } from '@/lib/tabBarVisibility';
 import { updateListing, useListing } from '@/lib/listing/listingStore';
+import { Icon } from '@/components/ui/Icon';
 
 const POPULAR_BRANDS = [
   'Unbranded', 'Vintage', 'Adidas', 'Arc’teryx', 'Carhartt', 'Champion', 'Converse', 'Dickies', 'Gap', 'H&M',
@@ -51,7 +51,7 @@ export default function ListingBrandScreen() {
       <ScreenHeader title="Brand" />
       <View style={styles.searchWrap}>
         <View style={[styles.search, { backgroundColor: theme.borderSubtle }]}>
-          <Feather name="search" size={18} color={theme.muted} />
+          <Icon name="search" size={18} color={theme.muted} />
           <TextInput
             value={query}
             onChangeText={setQuery}

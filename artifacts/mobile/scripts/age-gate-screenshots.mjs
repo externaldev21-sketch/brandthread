@@ -65,7 +65,7 @@ async function run() {
     for (let i = 0; i < 4; i++) { await page.mouse.click(28, 109); await page.waitForTimeout(600); }
     await page.evaluate(() => { window.history.pushState({}, '', '/onboarding?bt_preview=buyer'); window.dispatchEvent(new PopStateEvent('popstate')); });
     await page.waitForTimeout(3000);
-    await page.getByText('Get started', { exact: true }).first().click();
+    await page.getByText('Create account', { exact: true }).first().click();
     await page.waitForTimeout(2000);
     await page.getByText(ROLE === 'seller' ? "I'm building a brand" : "I'm here to shop", { exact: true }).first().click();
     await page.getByText('Continue', { exact: true }).first().click();

@@ -6,10 +6,10 @@
 import React, { useEffect, useState } from 'react';
 import { Image as NativeImage, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { CREATE_CANVAS as MEDIA } from '@/lib/theme';
 import { containRect, resolveSlideAspect } from '@/components/buyer-feed/photoSlideGeometry';
+import { Icon } from '@/components/ui/Icon';
 
 export type PhotoSlideProps = {
   uri: string; index: number; count: number; pageWidth: number; pageHeight: number;
@@ -67,7 +67,7 @@ export function PhotoSlide({ uri, index, count, pageWidth, pageHeight, authoredA
         </>
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.placeholder]}>
-          <Feather name="image" size={42} color={MEDIA.silverDim} />
+          <Icon name="image" size={42} color={MEDIA.silverDim} />
         </View>
       )}
     </View>

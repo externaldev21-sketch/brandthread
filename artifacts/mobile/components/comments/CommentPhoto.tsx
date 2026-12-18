@@ -15,7 +15,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { CachedImage } from '@/components/CachedImage';
@@ -27,6 +26,7 @@ import { FS, RADIUS, SP } from '@/lib/theme';
 import type { CommentMedia } from '@/lib/safetyTypes';
 import { uploadCommentPhoto } from '@/services/commentMediaService';
 import { commentPhotoSize, uploadMimeType } from '@/lib/commentPhoto';
+import { Icon } from '@/components/ui/Icon';
 
 export { commentPhotoSize, uploadMimeType };
 
@@ -129,7 +129,7 @@ export function CommentPhotoButton({ onPress, disabled, color, style }: {
       accessibilityState={{ disabled: !!disabled }}
       testID="comment-photo-button"
     >
-      <Feather name="image" size={18} color={color} />
+      <Icon name="image" size={18} color={color} />
     </PressableScale>
   );
 }
@@ -166,7 +166,7 @@ export function CommentPhotoDraft({ draft, onRemove, onRetry }: {
             noMinHeight
           >
             <View style={s.draftSpinner}>
-              <Feather name="rotate-cw" size={14} color={theme.text} />
+              <Icon name="rotate-cw" size={14} color={theme.text} />
             </View>
           </PressableScale>
         ) : null}
@@ -179,7 +179,7 @@ export function CommentPhotoDraft({ draft, onRemove, onRetry }: {
           testID="comment-photo-remove"
           noMinHeight
         >
-          <Feather name="x" size={13} color={theme.background} />
+          <Icon name="x" size={13} color={theme.background} />
         </PressableScale>
       </View>
       {draft.status === 'error' ? (

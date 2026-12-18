@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   dropName: { fontFamily: FONT.semibold, fontSize: FS.md },
   release: { fontFamily: FONT.regular, fontSize: FS.sm, marginTop: 4 },
   hero: { marginTop: SP.lg, marginBottom: SP.md },
-  heroLabel: { fontFamily: FONT.semibold, fontSize: FS.sm, textTransform: 'uppercase', letterSpacing: 0.6 },
+  heroLabel: { fontFamily: FONT.semibold, fontSize: FS.sm },
   heroValue: { fontFamily: FONT.bold, fontSize: FS.h1, letterSpacing: -1.2, marginTop: 2, fontVariant: ['tabular-nums'] },
   heroDelta: { fontFamily: FONT.medium, fontSize: FS.sm, marginTop: 4 },
   split: { marginTop: SP.xl },

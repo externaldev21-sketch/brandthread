@@ -13,7 +13,6 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, Text
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { CP, PillButton, tap } from '@/components/create-post/ui';
@@ -33,6 +32,7 @@ import {
 } from '@/lib/officialUpload';
 import { isOfficialSeedPreview, setOfficialSeedPreview } from '@/services/officialSeedService';
 import { previewBulkItems } from '@/lib/previewOfficialAccount';
+import { Icon } from '@/components/ui/Icon';
 
 type Status = { phase: 'ready' } | { phase: 'uploading'; fraction: number } | { phase: 'done'; scheduled: boolean } | { phase: 'error'; message: string };
 
@@ -254,13 +254,13 @@ export default function AdminOfficialUploadScreen() {
               <StatusPill status={item.status} />
               {!running && item.status.phase !== 'done' ? (
                 <Pressable onPress={() => setItems((l) => l.filter((x) => x.id !== item.id))} hitSlop={10} accessibilityLabel="Remove" testID={`bulk-remove-${index}`}>
-                  <Feather name="x" size={18} color={CP.silver} />
+                  <Icon name="x" size={18} color={CP.silver} />
                 </Pressable>
               ) : null}
             </View>
 
             {item.kind === 'video' ? (
-              <View style={s.videoThumb}><Feather name="video" size={22} color={CP.silver} /><Text style={s.muted}>{`${Math.round(item.assets[0].duration)}s`}</Text></View>
+              <View style={s.videoThumb}><Icon name="video" size={22} color={CP.silver} /><Text style={s.muted}>{`${Math.round(item.assets[0].duration)}s`}</Text></View>
             ) : (
               <>
                 <ReorderStrip
@@ -361,7 +361,7 @@ export default function AdminOfficialUploadScreen() {
           accessibilityState={{ checked: seedPreview }}
           testID="bulk-seed-preview"
         >
-          <Feather name={seedPreview ? 'check-square' : 'square'} size={20} color={CP.white} />
+          <Icon name={seedPreview ? 'check-square' : 'square'} size={20} color={CP.white} />
           <View style={{ flex: 1 }}>
             <Text style={s.previewTitle}>Preview the new-user Threads feed</Text>
             <Text style={s.muted}>Your Threads tab shows the official posts the way a brand-new account sees them (pull to refresh). Only on this device, nothing is recorded.</Text>

@@ -11,13 +11,13 @@
  */
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { useApi } from '@/hooks/useApi';
 import { API_BASE_URL } from '@/lib/api';
 import { hapticError, hapticLight } from '@/lib/haptics';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { FONT, FS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 const WALLET_FOREGROUND = '#FFFFFF'; // theme-exempt: Apple Wallet brandmark foreground on its prescribed black badge
 
 
@@ -71,7 +71,7 @@ export function AddToWalletButton({ orderId }: { orderId: string }) {
           <ActivityIndicator color={WALLET_FOREGROUND} />
         ) : (
           <>
-            <Feather name="credit-card" size={20} color={WALLET_FOREGROUND} />
+            <Icon name="credit-card" size={20} color={WALLET_FOREGROUND} />
             <Text style={styles.label}>Add to Apple Wallet</Text>
           </>
         )}

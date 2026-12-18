@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   bigRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SP.xl },
   bigCol: { flex: 1, alignItems: 'center' },
   bigNum: { color: MEDIA.fg, fontFamily: FONT.bold, fontSize: 34 },
-  bigLabel: { color: MEDIA.fgMuted, fontFamily: FONT.medium, fontSize: FS.meta, letterSpacing: 0.4, marginTop: 2 },
+  bigLabel: { color: MEDIA.fgMuted, fontFamily: FONT.medium, fontSize: FS.meta, marginTop: 2 },
   avatar: {
     width: 56, height: 56, borderRadius: 28, overflow: 'hidden', backgroundColor: MEDIA.chip,
     alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: MEDIA.hairline,

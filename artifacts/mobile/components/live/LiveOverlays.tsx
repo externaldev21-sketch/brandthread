@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   followText: { color: MEDIA.onFg, fontFamily: FONT.bold, fontSize: FS.meta },
   followTextOn: { color: MEDIA.fg },
   liveTag: { backgroundColor: LIVE_RED, borderRadius: 4, paddingHorizontal: 6, height: 20, justifyContent: 'center' },
-  liveTagText: { color: MEDIA.fg, fontFamily: FONT.bold, fontSize: FS.xs, letterSpacing: 0.6 },
+  liveTagText: { color: MEDIA.fg, fontFamily: FONT.bold, fontSize: FS.xs },
 
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   viewerPill: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 11, borderRadius: 16, backgroundColor: MEDIA.chip },

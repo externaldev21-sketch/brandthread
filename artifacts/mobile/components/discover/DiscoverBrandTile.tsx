@@ -12,7 +12,6 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { CachedImage } from '@/components/CachedImage';
@@ -23,6 +22,7 @@ import { RADII } from '@/constants/radii';
 import { TABULAR_NUMS } from '@/constants/typography';
 import { initialsOf } from '@/lib/discoveryShelves';
 import type { DiscoverBrandCard as BrandCardData } from '@/lib/discoverFeed';
+import { Icon } from '@/components/ui/Icon';
 
 const BANNER_HEIGHT = 64;
 const AVATAR = 48;
@@ -51,7 +51,7 @@ export function DiscoverBrandTile({ brand }: { brand: BrandCardData }) {
         </View>
         <View style={styles.nameRow}>
           <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>{brand.name}</Text>
-          {brand.verified && <Feather name="check-circle" size={13} color={theme.text} />}
+          {brand.verified && <Icon name="check-circle" size={13} color={theme.text} />}
         </View>
         {/* Reserve the line so every tile in a row stays the same height. */}
         <Text style={[styles.followers, TABULAR_NUMS, { color: theme.muted }]} numberOfLines={1}>{followers ?? ' '}</Text>

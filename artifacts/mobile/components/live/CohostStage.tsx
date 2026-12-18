@@ -162,7 +162,7 @@ export function CohostStage({ streamId, creds, onDone }: Props) {
       takeOffStage('You’re off stage', 'You can’t rejoin this live.');
     } else if (event.type === 'ended') {
       // The host ended the live (routes/live.ts → lib/liveEnd.ts emits 'ended').
-      takeOffStage('The live ended', 'The host ended this live. Thanks for co-hosting!');
+      takeOffStage('The live ended', 'The host ended this live. Thanks for co-hosting.');
     }
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

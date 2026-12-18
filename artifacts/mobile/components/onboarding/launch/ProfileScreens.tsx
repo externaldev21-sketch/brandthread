@@ -38,7 +38,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -63,6 +62,7 @@ import {
   Sub,
   Title,
 } from './kit';
+import { Icon } from '@/components/ui/Icon';
 
 type HeaderProps = { progress?: number; onBack?: () => void };
 
@@ -273,7 +273,7 @@ export function PhotoScreen({
         <View style={[s.sheet, { backgroundColor: theme.background, borderColor: theme.border, paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={[s.grabber, { backgroundColor: theme.border }]} />
           <ScalePressable onPress={() => setSheet(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close" style={s.sheetClose}>
-            <Feather name="x" size={24} color={theme.text} />
+            <Icon name="x" size={24} color={theme.text} />
           </ScalePressable>
           <Text style={[s.sheetTitle, { color: theme.text }]}>Add picture</Text>
           <View style={[s.sheetGroup, { borderColor: theme.border }]}>
@@ -375,7 +375,7 @@ export function BrandsScreen({
       <Title>Choose brands to follow</Title>
       <Sub>Follow brands and see their pieces first.</Sub>
       <View style={[s.search, { backgroundColor: searchBg }]}>
-        <Feather name="search" size={18} color={theme.muted} />
+        <Icon name="search" size={18} color={theme.muted} />
         <TextInput
           testID="onboarding-brands-search"
           value={query}
@@ -499,9 +499,9 @@ export function SizesScreen({
               <Text style={[s.sizeValue, { color: value ? theme.text : theme.subtle }]}>{value ?? 'Select'}</Text>
               {value ? (
                 <ScalePressable testID={`onboarding-size-${c.key}-clear`} onPress={() => set(c.key, null)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Clear ${c.label} size`}>
-                  <Feather name="x" size={22} color={theme.text} />
+                  <Icon name="x" size={22} color={theme.text} />
                 </ScalePressable>
-              ) : <Feather name="chevron-right" size={20} color={theme.muted} />}
+              ) : <Icon name="chevron-right" size={20} color={theme.muted} />}
             </ScalePressable>
             <Text style={[s.sizeExample, { color: theme.subtle }]}>{SIZE_EXAMPLES[c.key] ?? ''}</Text>
           </View>
@@ -557,7 +557,7 @@ export function NotificationsScreen({
       )}
     >
       <View style={[s.bell, { backgroundColor: theme.text }]}>
-        <Feather name="bell" size={26} color={theme.background} />
+        <Icon name="bell" size={26} color={theme.background} />
       </View>
       <Title style={s.bellTitle}>{web ? 'Get alerts in the app' : 'Turn on notifications'}</Title>
       <Sub>

@@ -16,7 +16,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { PrimaryButton } from '@/components/BrandthreadUI';
 import { Header } from '@/components/layout';
@@ -26,6 +25,7 @@ import { useApi, type MysteryBoxPool, type MysteryRevealTiming } from '@/lib/api
 import { isPreviewDemoMode, isSellerDevPreview } from '@/lib/devPreview';
 import { formatCents } from '@/lib/money';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 const MAX_ITEMS = 50;
 
@@ -193,7 +193,7 @@ export default function MysteryBoxEditScreen() {
           rightElement={<PrimaryButton label="Done" onPress={applyPicker} small style={{ minWidth: 72, paddingHorizontal: 16 }} />}
         />
         <View style={s.searchWrap}>
-          <Feather name="search" size={16} color={colors.mutedForeground} />
+          <Icon name="search" size={16} color={colors.mutedForeground} />
           <TextInput
             value={query}
             onChangeText={value => { setQuery(value); setPickerOffset(0); }}
@@ -231,7 +231,7 @@ export default function MysteryBoxEditScreen() {
                   <Text style={s.meta}>{[label, `${c.stock} in stock`].filter(Boolean).join(' · ')}</Text>
                 </View>
                 <View style={[s.checkbox, checked && s.checkboxOn]}>
-                  {checked ? <Feather name="check" size={14} color={colors.primaryForeground} /> : null}
+                  {checked ? <Icon name="check" size={14} color={colors.primaryForeground} /> : null}
                 </View>
               </TouchableOpacity>
             );
@@ -287,7 +287,7 @@ export default function MysteryBoxEditScreen() {
                   <Text style={s.meta}>{[label, formatCents(r.priceCents), r.stock > 0 ? `${r.stock} in stock` : 'Out of stock'].filter(Boolean).join(' · ')}</Text>
                 </View>
                 <TouchableOpacity style={s.iconBtn} onPress={() => { setSelected((ids) => ids.filter((id) => id !== r.variantId)); setDirty(true); }} accessibilityRole="button" accessibilityLabel={`Remove ${r.name}`}>
-                  <Feather name="x" size={18} color={colors.foreground} />
+                  <Icon name="x" size={18} color={colors.foreground} />
                 </TouchableOpacity>
               </View>
             );
@@ -299,9 +299,9 @@ export default function MysteryBoxEditScreen() {
             accessibilityRole="button"
             accessibilityLabel="Add items"
           >
-            <View style={[s.thumb, s.addThumb]}><Feather name="plus" size={20} color={colors.foreground} /></View>
+            <View style={[s.thumb, s.addThumb]}><Icon name="plus" size={20} color={colors.foreground} /></View>
             <Text style={[s.name, { flex: 1 }]}>Add items</Text>
-            <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
+            <Icon name="chevron-right" size={16} color={colors.mutedForeground} />
           </TouchableOpacity>
 
           <View style={s.sectionRow}><Text style={s.sectionTitle}>Reveal</Text></View>
@@ -339,7 +339,7 @@ export default function MysteryBoxEditScreen() {
 function Thumb({ uri, s, colors }: { uri: string | null; s: ReturnType<typeof makeStyles>; colors: ReturnType<typeof useColors> }) {
   return (
     <View style={s.thumb}>
-      {uri ? <CachedImage source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Feather name="image" size={18} color={colors.mutedForeground} />}
+      {uri ? <CachedImage source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Icon name="image" size={18} color={colors.mutedForeground} />}
     </View>
   );
 }

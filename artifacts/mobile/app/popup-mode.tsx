@@ -15,7 +15,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScreenExplainer } from '@/components/first-run-tips/ScreenExplainer';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,6 +32,7 @@ import {
   POPUP_DEMO_PRODUCTS, addToCart, cartItemCount, cartTotalCents, paymentBody, setQuantity,
   type PopupCartLine, type PopupProduct, type PopupStatus,
 } from '@/lib/popupMode';
+import { Icon } from '@/components/ui/Icon';
 
 type Theme = ReturnType<typeof useAppTheme>['theme'];
 
@@ -235,7 +235,7 @@ export default function PopupModeScreen() {
   } else if (load.kind === 'off') {
     body = centered(
       <>
-        <Feather name="smartphone" size={36} color={theme.muted} />
+        <Icon name="smartphone" size={36} color={theme.muted} />
         <Text style={styles.stateTitle}>Pop-up mode isn't available for your store yet</Text>
       </>,
     );
@@ -250,7 +250,7 @@ export default function PopupModeScreen() {
     body = centered(
       <>
         <Text style={styles.bigAmount}>{formatCents(totalCents)}</Text>
-        <Feather name="wifi" size={40} color={theme.text} style={styles.contactless} />
+        <Icon name="wifi" size={40} color={theme.text} style={styles.contactless} />
         <Text style={styles.stateTitle}>Hold card near top of iPhone</Text>
         <View style={styles.stateButton}><SecondaryButton label="Cancel" onPress={cancelTap} /></View>
       </>,
@@ -276,7 +276,7 @@ export default function PopupModeScreen() {
   } else if (phase.kind === 'unavailable') {
     body = centered(
       <>
-        <Feather name="smartphone" size={36} color={theme.muted} />
+        <Icon name="smartphone" size={36} color={theme.muted} />
         <Text style={styles.stateTitle}>{unavailableTitle}</Text>
         <View style={styles.stateButton}><SecondaryButton label="Back to sale" onPress={() => setPhase({ kind: 'cart' })} /></View>
       </>,
@@ -284,7 +284,7 @@ export default function PopupModeScreen() {
   } else if (phase.kind === 'location') {
     body = centered(
       <>
-        <Feather name="map-pin" size={36} color={theme.muted} />
+        <Icon name="map-pin" size={36} color={theme.muted} />
         <Text style={styles.stateTitle}>Add your pop-up address</Text>
         <View style={styles.stateButton}><PrimaryButton label="Add location" onPress={() => { setPhase({ kind: 'cart' }); router.push('/locations' as never); }} /></View>
         <View style={styles.stateButtonSecondary}><SecondaryButton label="Back to sale" onPress={() => setPhase({ kind: 'cart' })} /></View>
@@ -293,7 +293,7 @@ export default function PopupModeScreen() {
   } else if (phase.kind === 'failed') {
     body = centered(
       <>
-        <Feather name="alert-circle" size={36} color={theme.muted} />
+        <Icon name="alert-circle" size={36} color={theme.muted} />
         <Text style={styles.stateTitle}>{phase.message}</Text>
         <View style={styles.stateButton}><PrimaryButton label="Try again" onPress={charge} /></View>
         <View style={styles.stateButtonSecondary}><SecondaryButton label="Back to sale" onPress={() => setPhase({ kind: 'cart' })} /></View>
@@ -302,7 +302,7 @@ export default function PopupModeScreen() {
   } else if (load.kind === 'ready' && !load.status.paymentsReady) {
     body = centered(
       <>
-        <Feather name="credit-card" size={36} color={theme.muted} />
+        <Icon name="credit-card" size={36} color={theme.muted} />
         <Text style={styles.stateTitle}>Set up payouts to use Pop-up mode</Text>
         <Text style={styles.stateBody}>Connect payouts to take card payments in person.</Text>
         <View style={styles.stateButton}><PrimaryButton label="Set up payouts" onPress={() => router.push('/payouts' as never)} /></View>
@@ -311,7 +311,7 @@ export default function PopupModeScreen() {
   } else if (load.kind === 'ready' && load.products.length === 0 && cart.length === 0) {
     body = centered(
       <>
-        <Feather name="package" size={36} color={theme.muted} />
+        <Icon name="package" size={36} color={theme.muted} />
         <Text style={styles.stateTitle}>No in-stock products</Text>
         <View style={styles.stateButton}><PrimaryButton label="Add product" onPress={() => router.push('/add-product' as never)} /></View>
       </>,
@@ -329,7 +329,7 @@ export default function PopupModeScreen() {
               accessibilityLabel="Add products"
               testID="popup-add-products"
             >
-              <Feather name="plus" size={16} color={theme.onAccent} />
+              <Icon name="plus" size={16} color={theme.onAccent} />
               <Text style={styles.addButtonText}>Add products</Text>
             </PressableScale>
 
@@ -347,7 +347,7 @@ export default function PopupModeScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${line.name}`}
                   >
-                    <Feather name="x" size={18} color={theme.muted} />
+                    <Icon name="x" size={18} color={theme.muted} />
                   </PressableScale>
                 </View>
                 <View style={styles.lineBottom}>
@@ -424,7 +424,7 @@ export default function PopupModeScreen() {
                     accessibilityState={{ selected: !!inCart, disabled: full }}
                   >
                     <View style={[styles.checkbox, inCart && styles.checkboxOn]}>
-                      {inCart ? <Feather name="check" size={13} color={theme.onAccent} /> : null}
+                      {inCart ? <Icon name="check" size={13} color={theme.onAccent} /> : null}
                     </View>
                     <View style={styles.pickVariantInfo}>
                       <Text style={styles.pickVariantLabel} numberOfLines={1}>{variant.label || 'Default'}</Text>
@@ -452,7 +452,7 @@ function Thumb({ uri, styles, theme }: { uri: string | null; styles: ReturnType<
   if (uri) return <Image source={{ uri }} style={styles.thumb} contentFit="cover" />;
   return (
     <View style={[styles.thumb, styles.thumbEmpty]}>
-      <Feather name="image" size={16} color={theme.subtle} />
+      <Icon name="image" size={16} color={theme.subtle} />
     </View>
   );
 }

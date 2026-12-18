@@ -6,13 +6,13 @@
  */
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { formatCents } from '@/lib/money';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
 import { TABULAR_NUMS } from '@/constants/typography';
 import { radius } from '@/constants/radii';
+import { Icon } from '@/components/ui/Icon';
 
 export interface ReplayProduct {
   productId: string;
@@ -43,7 +43,7 @@ export function ReplayProductsRow({ products, onBuy }: { products: ReplayProduct
             <View style={styles.thumb}>
               {p.imageUri
                 ? <CachedImage source={{ uri: p.imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-                : <Feather name="shopping-bag" size={18} color={theme.muted} />}
+                : <Icon name="shopping-bag" size={18} color={theme.muted} />}
             </View>
             <View style={styles.info}>
               <Text style={styles.name} numberOfLines={1}>{p.name}</Text>

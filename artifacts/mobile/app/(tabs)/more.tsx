@@ -49,7 +49,7 @@ import { minHitSlop } from '@/lib/hitSlop';
 
 import { formatMoney } from '@/lib/format';
 
-// 'Continue setup →' is a 22pt-tall text link; section headers are 36pt tall.
+// 'Continue setup' is a 22pt-tall text link; section headers are 36pt tall.
 const CONTINUE_SETUP_HIT_SLOP = { ...minHitSlop({ height: 22 }), left: 8, right: 8 };
 const SECTION_HEADER_HIT_SLOP = minHitSlop({ height: 36 });
 
@@ -277,7 +277,7 @@ export default function MoreScreen() {
             hitSlop={CONTINUE_SETUP_HIT_SLOP}
             accessibilityRole="button"
           >
-            <Text style={styles.continueSetup}>Continue setup →</Text>
+            <Text style={styles.continueSetup}>Continue setup</Text>
           </TouchableOpacity>
         </BrandthreadCard>
 

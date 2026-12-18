@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
   photo: { width: PHOTO_W, height: PHOTO_W * 1.25, backgroundColor: '#111114' },
   photoBlank: { borderWidth: StyleSheet.hairlineWidth, borderColor: '#2C2C30' },
   content: { alignItems: 'center', gap: 4 },
-  label: { fontFamily: FONT.medium, fontSize: FS.meta, color: SILVER, letterSpacing: 0.6, textTransform: 'uppercase' },
+  label: { fontFamily: FONT.medium, fontSize: FS.meta, color: SILVER },
   name: { fontFamily: FONT.bold, fontSize: FS.xl, color: PAPER, textAlign: 'center' },
   meta: { fontFamily: FONT.regular, fontSize: FS.sm, color: SILVER },
   actions: { alignSelf: 'stretch', gap: SP.xs, marginTop: SP.lg },

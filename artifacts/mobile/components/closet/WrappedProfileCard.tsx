@@ -5,7 +5,6 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { CachedImage } from '@/components/CachedImage';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -15,6 +14,7 @@ import { safeGetItem, safeSetItem } from '@/lib/safeAsyncStorage';
 import { FONT, FS, SP } from '@/lib/theme';
 import { dismissKey, monthName, offeredMonth, piecesLine } from '@/lib/wrapped';
 import { getWrapped, type Wrapped } from '@/services/wrappedService';
+import { Icon } from '@/components/ui/Icon';
 
 export function WrappedProfileCard({ userId, now = new Date() }: { userId: string | null | undefined; now?: Date }) {
   const enabled = useFeatureFlag('monthlyWrapped');
@@ -63,10 +63,10 @@ export function WrappedProfileCard({ userId, now = new Date() }: { userId: strin
           <Text style={[styles.title, { color: theme.text }]}>Your {monthName(month)}</Text>
           <Text style={[styles.meta, { color: theme.muted }]} numberOfLines={1}>{piecesLine(wrapped)}</Text>
         </View>
-        <Feather name="chevron-right" size={18} color={theme.muted} />
+        <Icon name="chevron-right" size={18} color={theme.muted} />
       </Pressable>
       <Pressable onPress={dismiss} hitSlop={10} style={styles.dismiss} accessibilityRole="button" accessibilityLabel="Dismiss" testID="wrapped-profile-card-dismiss">
-        <Feather name="x" size={16} color={theme.muted} />
+        <Icon name="x" size={16} color={theme.muted} />
       </Pressable>
     </View>
   );

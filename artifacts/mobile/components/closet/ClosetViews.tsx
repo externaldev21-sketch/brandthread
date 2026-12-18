@@ -6,13 +6,13 @@
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { boardLayout, pieceCaption } from '@/lib/closet';
 import { FONT, FS, SP } from '@/lib/theme';
 import type { ClosetPiece } from '@/services/closetService';
 import { editionLabel, type PieceEdition } from '@/lib/editions';
+import { Icon } from '@/components/ui/Icon';
 
 /** Every product photo in the app is 4:5. */
 export const PIECE_PHOTO_ASPECT = 5 / 4;
@@ -166,7 +166,7 @@ export function ClosetSubBar({
       </View>
       {onNewOutfit ? (
         <Pressable onPress={onNewOutfit} hitSlop={8} accessibilityRole="button" style={styles.newOutfit} testID="closet-new-outfit">
-          <Feather name="plus" size={16} color={theme.text} />
+          <Icon name="plus" size={16} color={theme.text} />
           <Text style={[styles.segText, { color: theme.text }]}>New outfit</Text>
         </Pressable>
       ) : null}

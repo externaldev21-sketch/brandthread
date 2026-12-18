@@ -10,7 +10,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
 import { useApi } from '@/lib/api';
 import type { ProductDrawEntry } from '@/lib/api';
 import { useColors } from '@/hooks/useColors';
@@ -22,6 +21,7 @@ import { HapticSwitch } from '@/components/BrandthreadUI';
 import { CardEntry, PaymentController, StripePaymentProvider, stripePaymentAvailable } from '@/components/checkout/StripePayment';
 import type { PaymentControllerApi } from '@/components/checkout/stripePaymentTypes';
 import { closesLabel } from '@/lib/drawPhase';
+import { Icon } from '@/components/ui/Icon';
 
 type Variant = { id: string; label: string; stock: number; priceCents: number };
 type Address = { id: string; recipientName: string; street: string; line2?: string | null; city: string; state: string; postalCode: string; country: string; phone?: string | null; isDefault?: boolean };
@@ -186,7 +186,7 @@ export default function DrawEntryScreen() {
             hitSlop={12}
             testID="draw-entry-close"
           >
-            <Feather name="x" size={ICON.md} color="#FFFFFF" />
+            <Icon name="x" size={ICON.md} color="#FFFFFF" />
           </Pressable>
         </View>
 
@@ -234,7 +234,7 @@ export default function DrawEntryScreen() {
           {open === 'ship' && !entry ? addresses.map((a) => (
             <Pressable key={a.id} onPress={() => { setAddressId(a.id); setOpen(null); }} style={s.option} accessibilityRole="button" accessibilityState={{ selected: a.id === addressId }}>
               <Text style={s.optionText} numberOfLines={1}>{a.recipientName}, {a.street}, {a.city}</Text>
-              {a.id === addressId ? <Feather name="check" size={ICON.sm} color={colors.foreground} /> : null}
+              {a.id === addressId ? <Icon name="check" size={ICON.sm} color={colors.foreground} /> : null}
             </Pressable>
           )) : null}
 
@@ -251,12 +251,12 @@ export default function DrawEntryScreen() {
               {cards.map((c) => (
                 <Pressable key={c.id} onPress={() => { setCardId(c.id); setOpen(null); }} style={s.option} accessibilityRole="button" accessibilityState={{ selected: c.id === cardId }}>
                   <Text style={s.optionText}>{cap(c.brand)} •••• {c.last4}</Text>
-                  {c.id === cardId ? <Feather name="check" size={ICON.sm} color={colors.foreground} /> : null}
+                  {c.id === cardId ? <Icon name="check" size={ICON.sm} color={colors.foreground} /> : null}
                 </Pressable>
               ))}
               <Pressable onPress={() => setCardId(NEW_CARD)} style={s.option} accessibilityRole="button" accessibilityState={{ selected: cardId === NEW_CARD }}>
                 <Text style={s.optionText}>New card</Text>
-                {cardId === NEW_CARD ? <Feather name="check" size={ICON.sm} color={colors.foreground} /> : null}
+                {cardId === NEW_CARD ? <Icon name="check" size={ICON.sm} color={colors.foreground} /> : null}
               </Pressable>
             </>
           ) : null}
@@ -323,7 +323,7 @@ function SheetRow({ label, value, expanded, onPress, s, testID }: {
       <Text style={s.rowLabel}>{label}</Text>
       <View style={s.rowRight}>
         <Text style={s.rowValue} numberOfLines={1}>{value}</Text>
-        {onPress ? <Feather name={expanded ? 'minus' : 'plus'} size={ICON.sm} color={s.icon.color} /> : null}
+        {onPress ? <Icon name={expanded ? 'minus' : 'plus'} size={ICON.sm} color={s.icon.color} /> : null}
       </View>
     </Pressable>
   );

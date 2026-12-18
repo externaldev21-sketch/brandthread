@@ -11,13 +11,13 @@
  */
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
 import { FONT } from '@/lib/theme';
 import { useSignInGate } from '@/hooks/useSignInGate';
 import { formatTimeLeft, formatVotes } from '@/lib/postPolls';
 import { usePostPoll, voteInPoll, type PostPoll } from '@/services/postPollService';
+import { Icon } from '@/components/ui/Icon';
 
 type Variant = 'overlay' | 'surface';
 
@@ -63,7 +63,7 @@ export function PollCardView({ poll, variant = 'surface', style, now }: {
             <View style={[s.fill, strong ? s.fillStrong : s.fillWeak, { width: `${Math.max(o.percent ?? 0, 1.5)}%` }]} />
             <View style={s.resultLabelWrap}>
               <Text style={[s.resultLabel, strong && s.bold]} numberOfLines={1}>{o.text}</Text>
-              {mine ? <Feather name="check-circle" size={14} color={s.fg.color} style={s.shadow} /> : null}
+              {mine ? <Icon name="check-circle" size={14} color={s.fg.color} style={s.shadow} /> : null}
             </View>
             <Text style={[s.percent, strong && s.bold]}>{o.percent ?? 0}%</Text>
           </View>

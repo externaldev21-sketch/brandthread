@@ -65,7 +65,7 @@ const PREVIEW_HISTORY: ThreadCashEntry[] = [
   { id: 'p2', buyerId: 'preview', amountCents: 500, source: 'send_received', referenceId: null, note: 'For the drop', createdAt: new Date(Date.now() - 864e5).toISOString() },
   { id: 'p3', buyerId: 'preview', amountCents: -800, source: 'checkout_spend', referenceId: null, note: null, createdAt: new Date(Date.now() - 2 * 864e5).toISOString() },
   { id: 'p4', buyerId: 'preview', amountCents: 100, source: 'streak_bonus', referenceId: null, note: null, createdAt: new Date(Date.now() - 3 * 864e5).toISOString() },
-  { id: 'p5', buyerId: 'preview', amountCents: -300, source: 'send_sent', referenceId: null, note: 'Congrats!', createdAt: new Date(Date.now() - 4 * 864e5).toISOString() },
+  { id: 'p5', buyerId: 'preview', amountCents: -300, source: 'send_sent', referenceId: null, note: 'Congrats', createdAt: new Date(Date.now() - 4 * 864e5).toISOString() },
   { id: 'p6', buyerId: 'preview', amountCents: 10, source: 'daily_checkin', referenceId: null, note: null, createdAt: new Date(Date.now() - 5 * 864e5).toISOString() },
 ];
 

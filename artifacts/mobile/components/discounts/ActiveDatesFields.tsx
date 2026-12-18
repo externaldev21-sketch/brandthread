@@ -7,7 +7,6 @@
  */
 import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LaunchTimePicker } from '@/components/products/LaunchTimePicker';
 import { HapticSwitch, PressableScale } from '@/components/BrandthreadUI';
@@ -18,6 +17,7 @@ import { hapticSelection } from '@/lib/haptics';
 import { WEB_INPUT_RESET } from '@/lib/inputReset';
 import { formatFields, instantFromFields, zoneAbbreviation, type ScheduleForm } from '@/lib/scheduleWindow';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export function ActiveDatesFields({ value, onChange }: {
   value: ScheduleForm;
@@ -75,9 +75,9 @@ export function ActiveDatesFields({ value, onChange }: {
         onPress={() => setZoneOpen(true)}
         accessibilityLabel={`Time zone ${value.zone}`}
       >
-        <Feather name="globe" size={14} color={theme.muted} />
+        <Icon name="globe" size={14} color={theme.muted} />
         <Text style={s.zoneText} numberOfLines={1}>{value.zone.replace(/_/g, ' ')}</Text>
-        <Feather name="chevron-down" size={14} color={theme.muted} />
+        <Icon name="chevron-down" size={14} color={theme.muted} />
       </PressableScale>
 
       <TimeZoneSheet
@@ -128,7 +128,7 @@ function TimeZoneSheet({ visible, selected, onClose, onSelect }: {
             >
               <Text style={s.zoneRowText} numberOfLines={1}>{item.replace(/_/g, ' ')}</Text>
               <Text style={s.zoneAbbr}>{zoneAbbreviation(item)}</Text>
-              {item === selected && <Feather name="check" size={16} color={theme.text} />}
+              {item === selected && <Icon name="check" size={16} color={theme.text} />}
             </PressableScale>
           )}
         />
@@ -138,7 +138,7 @@ function TimeZoneSheet({ visible, selected, onClose, onSelect }: {
 }
 
 const createStyles = (theme: ReturnType<typeof useAppTheme>['theme']) => StyleSheet.create({
-  label: { fontSize: FS.xs, fontFamily: FONT.medium, color: theme.muted, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
+  label: { fontSize: FS.xs, fontFamily: FONT.medium, color: theme.muted, marginBottom: 6 },
   fieldHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SP.sm, marginBottom: SP.sm },
   subLabel: { fontSize: FS.xs, fontFamily: FONT.medium, color: theme.muted, flexShrink: 1 },
   picked: { fontSize: FS.xs, fontFamily: FONT.semibold, color: theme.text },

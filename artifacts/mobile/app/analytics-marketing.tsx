@@ -175,7 +175,7 @@ export default function AnalyticsMarketingScreen() {
         <>
           {/* Revenue hero */}
           <View style={s.heroCard}>
-            <Text style={s.heroLabel}>Marketing Revenue</Text>
+            <Text style={s.heroLabel}>Marketing revenue</Text>
             <Text style={s.heroValue}>{data.marketingRevenue.formatted}</Text>
             {typeof data.marketingRevenue.changePct === 'number' && (() => {
               const change = Math.round((data.marketingRevenue.changePct as number) * 10) / 10;
@@ -276,7 +276,7 @@ const createStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create
   loadWrap: { flex: 1, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', gap: SP.md },
   content:  { paddingHorizontal: SP.md },
   heroCard: { backgroundColor: colors.elevated, borderRadius: RADIUS.lg, padding: SP.lg, borderWidth: 1, borderColor: colors.border, marginBottom: SP.lg, alignItems: 'center' },
-  heroLabel:{ fontSize: FS.xs, fontFamily: FONT.medium, color: colors.mutedForeground, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: SP.sm },
+  heroLabel:{ fontSize: FS.xs, fontFamily: FONT.medium, color: colors.mutedForeground, marginBottom: SP.sm },
   heroValue:{ fontSize: FS.h1, fontFamily: FONT.bold, color: colors.foreground },
   heroChange:{ fontSize: FS.xs, fontFamily: FONT.medium, color: colors.success },
   recoveredRow:{ flexDirection: 'row', alignItems: 'center', gap: SP.xs, marginTop: SP.xs },

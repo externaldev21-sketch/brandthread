@@ -6,7 +6,6 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import type { AppThemePreset } from '@/contexts/AppThemeContext';
@@ -14,6 +13,7 @@ import { useApi } from '@/lib/api';
 import { CANCEL_WINDOW_OPTIONS, type CancelWindowHours } from '@/lib/cancelWindow';
 import { hapticError, hapticSelection } from '@/lib/haptics';
 import { FONT, FS, ICON, RADIUS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 export function CancelWindowSetting() {
   const { theme } = useAppTheme();
@@ -75,7 +75,7 @@ export function CancelWindowSetting() {
               testID={`cancel-window-${option.hours ?? 'shipped'}`}
             >
               <Text style={[s.label, selected && s.labelSelected]}>{option.label}</Text>
-              {selected ? <Feather name="check" size={ICON.sm} color={theme.text} /> : null}
+              {selected ? <Icon name="check" size={ICON.sm} color={theme.text} /> : null}
             </PressableScale>
           );
         })}
@@ -87,7 +87,7 @@ export function CancelWindowSetting() {
 }
 
 const makeStyles = (theme: AppThemePreset) => StyleSheet.create({
-  title: { fontFamily: FONT.semibold, fontSize: FS.sm, letterSpacing: 0.4, textTransform: 'uppercase', color: theme.muted, marginBottom: SP.sm },
+  title: { fontFamily: FONT.semibold, fontSize: FS.sm, color: theme.muted, marginBottom: SP.sm },
   card: { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' },
   row: { minHeight: 52, paddingHorizontal: SP.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },

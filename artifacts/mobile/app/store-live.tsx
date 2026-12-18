@@ -10,7 +10,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
@@ -24,6 +23,7 @@ import { shareLinkWithFallback } from '@/lib/shareProfile';
 import { goBackOr } from '@/lib/navigation/goBackOr';
 
 import { FONT } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 type Profile = { username: string | null; brandName: string | null; displayName: string | null; profileImageUrl: string | null; logoUrl: string | null };
 type ProductRow = { id: string; name: string; status?: string; images?: string[]; media?: Array<{ uri?: string }> };
 
@@ -109,12 +109,9 @@ export default function StoreLiveScreen() {
   return (
     <View style={s.root} testID="store-live-screen">
       <View style={[s.topBar, { paddingTop: topInset + 8 }]}>
-        <Feather
-          name="x" size={24} color={theme.text}
-          onPress={close}
-          accessibilityRole="button" accessibilityLabel="Close"
-          suppressHighlighting
-        />
+        <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+          <Icon name="x" size={24} color={theme.text} />
+        </Pressable>
       </View>
       <ScrollView contentContainerStyle={[s.body, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         <Text style={s.title} accessibilityRole="header">Your store is live</Text>
@@ -150,11 +147,9 @@ export default function StoreLiveScreen() {
         {storeUrl ? (
           <View style={s.linkField}>
             <Text style={s.linkText} numberOfLines={1} selectable>{storeUrl.replace(/^https?:\/\//, '')}</Text>
-            <Feather
-              name={copied ? 'check' : 'copy'} size={20} color={theme.text}
-              onPress={copy} accessibilityRole="button" accessibilityLabel={copied ? 'Copied' : 'Copy store link'}
-              suppressHighlighting testID="store-live-copy"
-            />
+            <Pressable onPress={copy} hitSlop={12} accessibilityRole="button" accessibilityLabel={copied ? 'Copied' : 'Copy store link'} testID="store-live-copy">
+              <Icon name={copied ? 'check' : 'copy'} size={20} color={theme.text} />
+            </Pressable>
           </View>
         ) : null}
 

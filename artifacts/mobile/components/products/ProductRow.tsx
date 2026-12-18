@@ -5,7 +5,6 @@
  */
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { FONT, FS, ICON, RADIUS, SP } from '@/lib/theme';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { PressableScale } from '@/components/BrandthreadUI';
@@ -14,6 +13,7 @@ import { formatCents } from '@/lib/money';
 import { deriveProductListStatus, PRODUCT_LIST_STATUS_LABEL, totalStockAcrossVariants } from '@/lib/productListStatus';
 import type { Product } from '@/services/productTypes';
 import { ProductStatusChip } from './ProductStatusChip';
+import { Icon } from '@/components/ui/Icon';
 
 export const PRODUCT_ROW_THUMB = 56;
 
@@ -53,7 +53,7 @@ export const ProductRow = React.memo(function ProductRow({ product, onPress, onP
           {coverUri ? (
             <CachedImage source={{ uri: coverUri }} style={styles.thumbImg} contentFit="cover" recyclingKey={product.id} />
           ) : (
-            <Feather name="image" size={ICON.sm} color={theme.muted} />
+            <Icon name="image" size={ICON.sm} color={theme.muted} />
           )}
         </View>
         <View style={styles.text}>
@@ -82,7 +82,7 @@ export const ProductRow = React.memo(function ProductRow({ product, onPress, onP
         onPress={() => onMore(product)}
         accessibilityLabel={`More actions for ${product.name}`}
       >
-        <Feather name="more-horizontal" size={ICON.md} color={theme.muted} />
+        <Icon name="more-horizontal" size={ICON.md} color={theme.muted} />
       </PressableScale>
     </View>
   );

@@ -9,7 +9,6 @@
  */
 import React from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View, type Insets } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 
 import { useColors } from '@/hooks/useColors';

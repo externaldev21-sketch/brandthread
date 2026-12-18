@@ -21,7 +21,6 @@ import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Tex
 import { useContentDimensions } from '@/components/web/DesktopShellContext';
 import Animated, { interpolate, runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/expo';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -46,6 +45,7 @@ import { SearchSuggestions, type SuggestionSection } from './SearchSuggestions';
 import { SearchResults } from './SearchResults';
 import { useSearchTrending } from './useSearchTrending';
 import { useLiveSearch, type BrandResult, type ProductResult, type VideoResult } from './useLiveSearch';
+import { Icon } from '@/components/ui/Icon';
 
 export interface BarRect { x: number; y: number; width: number; height: number }
 
@@ -351,7 +351,7 @@ export function DiscoverSearchOverlay({
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }, backdropStyle]} />
 
         <Animated.View style={[styles.bar, barStyle]}>
-          <Feather name="search" size={16} color={theme.muted} />
+          <Icon name="search" size={16} color={theme.muted} />
           <TextInput
             ref={inputRef}
             value={query}
@@ -376,7 +376,7 @@ export function DiscoverSearchOverlay({
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
               testID="buyer-search-clear"
             >
-              <Feather name="x-circle" size={16} color={theme.muted} />
+              <Icon name="x-circle" size={16} color={theme.muted} />
             </Pressable>
           )}
         </Animated.View>

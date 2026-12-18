@@ -13,7 +13,6 @@ import {
   ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@clerk/expo';
@@ -25,6 +24,7 @@ import { formatCents } from '@/lib/money';
 import type { ImportCommitResult, ImportProviders, QuickImportItem } from '@/lib/productImportTypes';
 
 import { FONT, FS } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 type Source = 'shopify-url' | 'instagram';
 type Phase =
   | { kind: 'start' }
@@ -237,7 +237,7 @@ export default function QuickImportScreen() {
 function Check({ on, mixed, theme }: { on: boolean; mixed?: boolean; theme: ReturnType<typeof useAppTheme>['theme'] }) {
   return (
     <View style={[checkStyles.box, { borderColor: on || mixed ? theme.text : theme.border, backgroundColor: on || mixed ? theme.text : 'transparent' }]}>
-      {on ? <Feather name="check" size={14} color={theme.background} /> : mixed ? <View style={[checkStyles.dash, { backgroundColor: theme.background }]} /> : null}
+      {on ? <Icon name="check" size={14} color={theme.background} /> : mixed ? <View style={[checkStyles.dash, { backgroundColor: theme.background }]} /> : null}
     </View>
   );
 }

@@ -12,7 +12,6 @@
  */
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { CachedImage } from '@/components/CachedImage';
 import { FONT, FS, RADIUS } from '@/lib/theme';
 import { TABULAR_NUMS } from '@/constants/typography';
@@ -22,6 +21,7 @@ import {
   auctionRemainingMs, auctionStatusLine, formatAuctionClock, formatBid, formatPayBy, winnerState, type LiveAuction,
 } from '@/lib/live/liveAuction';
 import { LIVE_RED } from './LiveAvatarRing';
+import { Icon } from '@/components/ui/Icon';
 
 export function LiveAuctionCard({
   auction, receivedAt, busy = false, onBid, onCustom, onPay, onCancel,
@@ -64,7 +64,7 @@ export function LiveAuctionCard({
         <View style={styles.thumb}>
           {auction.imageUri
             ? <CachedImage source={{ uri: auction.imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-            : <Feather name="tag" size={18} color="#8E8E93" />}
+            : <Icon name="tag" size={18} color="#8E8E93" />}
         </View>
         <View style={styles.info}>
           <Text style={styles.name} numberOfLines={2}>{auction.productName}</Text>
@@ -74,7 +74,7 @@ export function LiveAuctionCard({
           <Text style={[styles.price, TABULAR_NUMS]}>{formatBid(price)}</Text>
           {open ? (
             <View style={styles.clock} accessibilityLabel={`${Math.ceil(left / 1000)} seconds left`}>
-              <Feather name="clock" size={11} color={LIVE_RED} />
+              <Icon name="clock" size={11} color={LIVE_RED} />
               <Text style={[styles.clockText, TABULAR_NUMS]} testID="live-auction-clock">{formatAuctionClock(left)}</Text>
             </View>
           ) : (
@@ -98,7 +98,7 @@ export function LiveAuctionCard({
             testID="live-auction-bid"
           >
             <Text style={styles.bidText}>{`Bid: ${formatBid(auction.nextMinBidCents)}`}</Text>
-            <Feather name="chevrons-right" size={18} color="#000" />
+            <Icon name="chevrons-right" size={18} color="#000" />
           </Pressable>
         </View>
       ) : null}

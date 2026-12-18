@@ -11,7 +11,6 @@
  */
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +18,7 @@ import { useAppTheme, type AppThemePreset } from '@/contexts/AppThemeContext';
 import { FONT, FS, SP } from '@/lib/theme';
 import { radius } from '@/constants/radii';
 import { hapticLight } from '@/lib/haptics';
+import { Icon } from '@/components/ui/Icon';
 
 export const FOUNDING_SELLER_LIMIT = 100;
 
@@ -52,9 +52,9 @@ export function FoundingSellerBadge({ number, testID = 'founding-seller-badge' }
         noMinHeight
         testID={testID}
       >
-        <Feather name="award" size={11} color={theme.text} />
+        <Icon name="award" size={11} color={theme.text} />
         <Text style={styles.chipText} numberOfLines={1}>{title}</Text>
-        <Feather name="info" size={11} color={theme.muted} />
+        <Icon name="info" size={11} color={theme.muted} />
       </PressableScale>
       <BottomSheet visible={open} onClose={() => setOpen(false)} testID={`${testID}-sheet`}>
         <View style={styles.sheet}>
@@ -65,7 +65,7 @@ export function FoundingSellerBadge({ number, testID = 'founding-seller-badge' }
             hitSlop={12}
             style={styles.close}
           >
-            <Feather name="x" size={22} color={theme.text} />
+            <Icon name="x" size={22} color={theme.text} />
           </PressableScale>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.body}>{FOUNDING_SELLER_BODY}</Text>

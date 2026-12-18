@@ -1272,8 +1272,6 @@ const styles = StyleSheet.create({
   heroLabel: {
     fontFamily: FONT.semibold,
     fontSize: FS.sm,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
   },
   heroValue: {
     fontFamily: FONT.bold,

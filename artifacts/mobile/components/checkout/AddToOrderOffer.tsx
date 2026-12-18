@@ -12,7 +12,6 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { Button } from '@/components/ui';
@@ -32,6 +31,7 @@ import { previewAddOnOffer } from '@/lib/orderAddOnPreview';
 import { FONT, FS, SP } from '@/lib/theme';
 import { RADII } from '@/constants/radii';
 import { TABULAR_NUMS } from '@/constants/typography';
+import { Icon } from '@/components/ui/Icon';
 
 function newClientKey(): string {
   return `addon_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
@@ -94,7 +94,7 @@ export function AddToOrderOffer({ orderId, sellerId, fallback }: {
                 {product.imageUrl ? (
                   <CachedImage source={{ uri: product.imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
                 ) : (
-                  <Feather name="image" size={18} color={theme.subtle} />
+                  <Icon name="image" size={18} color={theme.subtle} />
                 )}
               </View>
               <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>{product.name}</Text>
@@ -112,7 +112,7 @@ export function AddToOrderOffer({ orderId, sellerId, fallback }: {
                 rippleEnabled={false}
                 testID={`order-add-on-add-${product.productId}`}
               >
-                {isAdded ? <Feather name="check" size={13} color={theme.text} /> : null}
+                {isAdded ? <Icon name="check" size={13} color={theme.text} /> : null}
                 <Text style={[styles.addLabel, { color: isAdded ? theme.text : theme.background }]}>{isAdded ? 'Added' : 'Add'}</Text>
               </PressableScale>
             </View>
@@ -235,7 +235,7 @@ function AddSheet({ offer, product, demo, onClose, onAdded }: {
 const styles = StyleSheet.create({
   section: { marginTop: SP.xs, marginBottom: SP.md },
   headRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 2 },
-  heading: { fontFamily: FONT.semibold, fontSize: FS.xs, letterSpacing: 0.9, textTransform: 'uppercase' },
+  heading: { fontFamily: FONT.semibold, fontSize: FS.xs },
   timeLeft: { fontFamily: FONT.semibold, fontSize: FS.sm },
   sub: { fontFamily: FONT.regular, fontSize: FS.sm, marginBottom: SP.sm + 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.sm + 4 },

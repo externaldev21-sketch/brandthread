@@ -9,7 +9,6 @@
  */
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { ResponsiveContainer, StickyFooter } from '@/components/layout';
 import { Avatar, Button } from '@/components/ui';
@@ -25,6 +24,7 @@ import {
   adaptApiProductToBuyerProduct,
   makeStyles as makeBuyerProductStyles,
 } from '@/app/buyer-product-detail';
+import { Icon } from '@/components/ui/Icon';
 
 /** The buyer page's own adapter, so the preview matches the published page. */
 export function buyerProductFromDraftRow(row: DraftPreviewRow): BuyerProduct {
@@ -57,7 +57,7 @@ export function BuyerProductPreview({ product, testID }: {
         <View style={s.badgeRow}>
           {product.isPreOrder && (
             <View style={s.preOrderBadge}>
-              <Feather name="clock" size={12} color={theme.secondary} />
+              <Icon name="clock" size={12} color={theme.secondary} />
               <Text style={s.preOrderBadgeText}>Pre-order</Text>
             </View>
           )}
@@ -78,7 +78,7 @@ export function BuyerProductPreview({ product, testID }: {
         {product.isPreOrder && (
           <View style={s.preOrderCard}>
             <View style={s.preOrderRow}>
-              <Feather name="clock" size={16} color={theme.secondary} />
+              <Icon name="clock" size={16} color={theme.secondary} />
               <Text style={s.preOrderTitle}>Pre-Order Item</Text>
             </View>
             {product.preOrderClosingDate && (
@@ -111,7 +111,7 @@ export function BuyerProductPreview({ product, testID }: {
 
         {!!product.sizeChartImageUrl && (
           <View style={s.sizeGuideLink}>
-            <Feather name="maximize" size={13} color={theme.accentLight} />
+            <Icon name="maximize" size={13} color={theme.accentLight} />
             <Text style={[s.sizeGuideLinkText, { color: theme.accentLight }]}>Size guide</Text>
           </View>
         )}
@@ -137,7 +137,7 @@ export function BuyerProductPreview({ product, testID }: {
           </View>
           <View style={s.sellerViewStore}>
             <Text style={s.sellerViewStoreText}>View store</Text>
-            <Feather name="chevron-right" size={14} color={theme.muted} />
+            <Icon name="chevron-right" size={14} color={theme.muted} />
           </View>
         </View>
 

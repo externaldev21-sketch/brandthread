@@ -9,7 +9,6 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { HapticSwitch, PrimaryButton, SecondaryButton } from '@/components/BrandthreadUI';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -17,6 +16,7 @@ import type { AppThemePreset } from '@/contexts/AppThemeContext';
 import { FONT, FS, SP } from '@/lib/theme';
 import { Order } from '@/services/orderTypes';
 import { packingSlipItems, printPackingSlips, sharePackingSlips } from '@/lib/packingSlip';
+import { Icon } from '@/components/ui/Icon';
 
 export function PackingSlipSheet({
   visible, orders, itemIds, onClose,
@@ -85,7 +85,7 @@ export function PackingSlipSheet({
 
         {error ? (
           <View style={s.error} accessibilityRole="alert">
-            <Feather name="alert-circle" size={14} color={theme.text} />
+            <Icon name="alert-circle" size={14} color={theme.text} />
             <Text style={s.errorText}>{error}</Text>
           </View>
         ) : null}

@@ -19,7 +19,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Feather } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { PressableScale } from '@/components/BrandthreadUI';
@@ -31,6 +30,7 @@ import { hapticLight, hapticMedium, hapticSuccess, hapticError } from '@/lib/hap
 import { confirmAlert } from '@/lib/actionSheet';
 import { friendlyError } from '@/lib/friendlyError';
 import { NOTE_MAX_CHARS, type NoteAudience } from '@/services/socialTypes';
+import { Icon } from '@/components/ui/Icon';
 
 export const NOTE_AUDIENCE_LABEL: Record<Exclude<NoteAudience, 'followers'>, string> = {
   friends: 'Followers you follow back',
@@ -154,11 +154,11 @@ export function NoteComposerSheet({
             accessibilityHint="Changes who can see your note"
             testID="note-audience"
           >
-            <Feather name={audience === 'close_friends' ? 'star' : 'users'} size={16} color={theme.text} />
+            <Icon name={audience === 'close_friends' ? 'star' : 'users'} size={16} color={theme.text} />
             <Text style={[styles.audienceLabel, { color: theme.text }]} numberOfLines={1}>
               {NOTE_AUDIENCE_LABEL[audience]}
             </Text>
-            <Feather name="chevron-down" size={16} color={theme.text} />
+            <Icon name="chevron-down" size={16} color={theme.text} />
           </PressableScale>
           <View style={styles.barRight}>
             {remaining <= 10 ? (

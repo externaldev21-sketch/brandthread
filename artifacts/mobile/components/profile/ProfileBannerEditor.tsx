@@ -29,7 +29,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActionSheetIOS, ActivityIndicator, Alert, Image as RNImage, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -52,6 +51,7 @@ import {
   BANNER_GIF_MAX_BYTES, bannerHeight, bannerNeedsTrim, bannerSheetOptions, isGifAsset,
   type BannerSheetAction, type ProfileBanner,
 } from './profileBannerRules';
+import { Icon } from '@/components/ui/Icon';
 
 type BannerSource = {
   kind: 'gif' | 'video';
@@ -487,7 +487,7 @@ export function BannerCropScreen({
           </View>
         </GestureDetector>
         <View style={styles.cropHint} testID="banner-crop-hint">
-          <Feather name="move" size={15} color={theme.text} />
+          <Icon name="move" size={15} color={theme.text} />
           <Text style={[styles.cropHintText, { color: theme.text }]}>{canMove ? 'Drag to reposition' : 'Pinch to zoom, then drag to reposition'}</Text>
         </View>
         <View style={styles.cropBar}>
@@ -552,7 +552,7 @@ export function EditProfileBanner({
           style={({ pressed }) => [styles.editPill, pressed && styles.pressed]}
           testID="edit-banner-button"
         >
-          {busy ? <ActivityIndicator size="small" color={MEDIA.background} /> : <Feather name="film" size={14} color={MEDIA.background} />}
+          {busy ? <ActivityIndicator size="small" color={MEDIA.background} /> : <Icon name="film" size={14} color={MEDIA.background} />}
           <Text style={styles.editPillText}>{label}</Text>
         </Pressable>
         )}

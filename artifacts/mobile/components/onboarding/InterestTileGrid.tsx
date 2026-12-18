@@ -8,7 +8,6 @@
  */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { CachedImage } from '@/components/CachedImage';
@@ -16,6 +15,7 @@ import { useAppTheme } from '@/contexts/AppThemeContext';
 import { useApi } from '@/lib/api';
 import { pickInterestPhoto } from '@/lib/onboardingInterests';
 import { SPACE, TYPE } from './onboardingTokens';
+import { Icon } from '@/components/ui/Icon';
 
 const COLUMNS = 3;
 const GAP = 8;
@@ -77,7 +77,7 @@ export function InterestTileGrid({
               ) : null}
               {isOn ? (
                 <View style={[styles.check, {backgroundColor: theme.text}]}>
-                  <Feather name="check" size={14} color={theme.background} />
+                  <Icon name="check" size={14} color={theme.background} />
                 </View>
               ) : null}
             </View>

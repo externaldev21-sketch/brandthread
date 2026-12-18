@@ -7,7 +7,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Feather } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -15,6 +14,7 @@ import { useColors } from '@/hooks/useColors';
 import { TYPE_SCALE } from '@/constants/typography';
 import { SPACING } from '@/constants/spacing';
 import type { WhatsNewNotes } from '@/content/whatsNew';
+import { Icon } from '@/components/ui/Icon';
 
 const APP_ICON = require('../../assets/images/icon.png');
 
@@ -40,7 +40,7 @@ export function WhatsNewSheet({ visible, notes, onClose }: {
         <View style={styles.list}>
           {notes.items.map((item) => (
             <View key={item.title} style={styles.row}>
-              <Feather name={item.icon} size={26} color={palette.text} style={styles.rowIcon} />
+              <Icon name={item.icon} size={26} color={palette.text} style={styles.rowIcon} />
               <View style={styles.rowText}>
                 <Text style={[TYPE_SCALE.headline, { color: palette.text }]}>{item.title}</Text>
                 <Text style={[TYPE_SCALE.footnote, { color: palette.mutedForeground, marginTop: 2 }]}>{item.body}</Text>

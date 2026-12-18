@@ -7,12 +7,12 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { FONT, FS } from '@/lib/theme';
 import type { ProfileSong } from '@/lib/profileSong';
+import { Icon } from '@/components/ui/Icon';
 
 export function ProfileSongPlayButton({ song, label }: { song: ProfileSong; label: string }) {
   const { theme } = useAppTheme();
@@ -68,7 +68,7 @@ export function ProfileSongPlayButton({ song, label }: { song: ProfileSong; labe
       accessibilityLabel={playing ? `Pause ${song.title}` : `Play ${song.title} by ${song.artist}`}
       testID="profile-song"
     >
-      <Feather name={playing ? 'pause' : 'music'} size={13} color={theme.text} />
+      <Icon name={playing ? 'pause' : 'music'} size={13} color={theme.text} />
       <Text style={[styles.text, { color: theme.text }]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );

@@ -6,12 +6,12 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import { PressableScale } from '@/components/BrandthreadUI';
 import { AppThemePreset, useAppTheme } from '@/contexts/AppThemeContext';
 import { FONT, FS, ICON, RADIUS, SP } from '@/lib/theme';
 import { formatCents } from '@/lib/money';
 import { fmtDate, type PayoutOrder } from '@/lib/payoutScheduleView';
+import { Icon } from '@/components/ui/Icon';
 
 export function PayoutOrdersSection({ orders }: { orders: PayoutOrder[] | undefined }) {
   const { theme } = useAppTheme();
@@ -39,7 +39,7 @@ export function PayoutOrdersSection({ orders }: { orders: PayoutOrder[] | undefi
               <Text style={styles.meta} numberOfLines={1}>{fmtDate(order.createdAt)}</Text>
             </View>
             <Text style={styles.net}>{formatCents(order.net)}</Text>
-            <Feather name="chevron-right" size={ICON.sm} color={theme.muted} />
+            <Icon name="chevron-right" size={ICON.sm} color={theme.muted} />
           </PressableScale>
         ))}
       </View>
@@ -51,7 +51,7 @@ const createStyles = (theme: AppThemePreset) => {
   const { text, muted, border, card } = theme;
   return StyleSheet.create({
     titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm, marginTop: SP.sm },
-    sectionTitle: { color: muted, fontSize: FS.xs, fontFamily: FONT.medium, textTransform: 'uppercase', letterSpacing: 0.5 },
+    sectionTitle: { color: muted, fontSize: FS.xs, fontFamily: FONT.medium },
     sectionCount: { color: muted, fontSize: FS.xs, fontFamily: FONT.medium },
     group: { backgroundColor: card, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: border, paddingHorizontal: SP.md, marginBottom: SP.md },
     row: { flexDirection: 'row', alignItems: 'center', paddingVertical: SP.md, gap: SP.sm },

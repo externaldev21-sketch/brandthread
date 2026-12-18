@@ -7,7 +7,6 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 
 import type { AppThemePreset } from '@/contexts/AppThemeContext';
 import { PressableScale } from '@/components/BrandthreadUI';
@@ -17,6 +16,7 @@ import { SellerDashboardSectionTitle } from '@/components/SellerDashboardSection
 import { hasTodo } from '@/lib/sellerDashboardHome';
 import type { DashboardActionCounts } from '@/lib/sellerDashboardStats';
 import { FONT, FS, RADIUS, SP } from '@/lib/theme';
+import { Icon } from '@/components/ui/Icon';
 
 /** Orders tab, pre-filtered to Unfulfilled (orders.tsx reads ?filter= on focus). */
 export const SHIP_NOW_ROUTE = '/(tabs)/orders?filter=unfulfilled';
@@ -73,9 +73,9 @@ export function SellerDashboardTodo({
             accessibilityRole="button"
             accessibilityLabel={row.title(count)}
           >
-            <Feather name={row.icon} size={18} color={theme.text} />
+            <Icon name={row.icon} size={18} color={theme.text} />
             <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>{row.title(count)}</Text>
-            <Feather name="chevron-right" size={18} color={theme.subtle} />
+            <Icon name="chevron-right" size={18} color={theme.subtle} />
           </PressableScale>
         );
       })}

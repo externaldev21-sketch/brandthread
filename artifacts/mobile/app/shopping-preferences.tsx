@@ -61,7 +61,7 @@ const CATEGORIES = [
   { key: 'vintage', label: 'Vintage', emoji: '🕰️' },
   { key: 'athleisure', label: 'Athleisure', emoji: '🏃' },
   { key: 'minimalist', label: 'Minimalist', emoji: '⚪' },
-  { key: 'y2k', label: 'Y2K', emoji: '✨' },
+  { key: 'y2k', label: 'Y2K', emoji: '💿' },
   { key: 'techwear', label: 'Techwear', emoji: '🤖' },
   { key: 'cottagecore', label: 'Cottagecore', emoji: '🌿' },
   { key: 'darkwear', label: 'Dark Fashion', emoji: '🖤' },

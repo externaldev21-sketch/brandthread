@@ -8,8 +8,8 @@
 import React, { useEffect, useState } from 'react';
 import { MEDIA, FONT } from '@/lib/theme';
 import { StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { serviceRequest } from '@/lib/serviceConfig';
+import { Icon } from '@/components/ui/Icon';
 
 type ClerkStatus = { clerkKeyInvalid: boolean };
 
@@ -28,7 +28,7 @@ export function ClerkKeyBanner({ forceInvalid = false }: { forceInvalid?: boolea
   if (!__DEV__ || !(invalid || forceInvalid)) return null;
   return (
     <View testID="clerk-key-invalid-banner" accessibilityRole="alert" style={s.banner}>
-      <Feather name="alert-triangle" size={16} color={MEDIA.background} />
+      <Icon name="alert-triangle" size={16} color={MEDIA.background} />
       <Text style={s.text}>
         <Text style={s.bold}>Dev only: Clerk rejected CLERK_SECRET_KEY (clerk_key_invalid).</Text>
         {' '}Sign-up and log-in won’t work. Paste the Secret key from the same Clerk instance as the publishable key (sk_test_ with pk_test_, sk_live_ with pk_live_) into the server env and restart.

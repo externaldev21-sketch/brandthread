@@ -8,7 +8,6 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '@clerk/expo';
-import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -25,6 +24,7 @@ import {
   untranslatedNotice,
   writeLocalAppLanguage,
 } from '@/lib/appLanguage';
+import { Icon } from '@/components/ui/Icon';
 
 function errorText(error: unknown): string {
   const raw = error instanceof Error ? error.message.replace(/^API \d{3}:\s*/, '').trim() : '';
@@ -104,7 +104,7 @@ export default function AppLanguageScreen() {
           <View style={s.section}>
             <View style={[s.currentCard, { backgroundColor: colors.accent, borderColor: colors.primary }]}>
               <View style={[s.currentIcon, { backgroundColor: colors.accent }]}>
-                <Feather name="globe" size={20} color={colors.primary} />
+                <Icon name="globe" size={20} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[s.currentLabel, { color: colors.primary }]}>Preferred language</Text>
@@ -159,9 +159,9 @@ export default function AppLanguageScreen() {
                     {isSaving ? (
                       <ActivityIndicator size="small" color={colors.primary} />
                     ) : isSelected ? (
-                      <Feather name="check" size={20} color={colors.primary} />
+                      <Icon name="check" size={20} color={colors.primary} />
                     ) : (
-                      <Feather name="circle" size={18} color={colors.mutedForeground} />
+                      <Icon name="circle" size={18} color={colors.mutedForeground} />
                     )}
                   </TouchableOpacity>
                 );
@@ -182,7 +182,7 @@ const s = StyleSheet.create({
   sectionSubtitle: { fontSize: 12, fontFamily: FONT.regular, lineHeight: 16, marginBottom: 14 },
   currentCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: RADIUS.lg, borderWidth: 1, padding: 14 },
   currentIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  currentLabel: { fontSize: FS.xs, fontFamily: FONT.semibold, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 2 },
+  currentLabel: { fontSize: FS.xs, fontFamily: FONT.semibold, marginBottom: 2 },
   currentValue: { fontSize: FS.sm, fontFamily: FONT.bold },
   notice: { fontSize: 12, fontFamily: FONT.regular, lineHeight: 16, marginTop: 10 },
   listCard: { borderRadius: RADIUS.lg, borderWidth: 1, overflow: 'hidden' },
