@@ -13,7 +13,7 @@ import { useStickyState } from '@/lib/stickyState';
 import { DISCOVER_KEYS } from '@/lib/discoverTabData';
 import { SectionHeader } from '@/components/reframe';
 import { X_GUTTER, X_SPACE } from '@/constants/reframe';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApi } from '@/hooks/useApi';
 import { useAppTheme } from '@/contexts/AppThemeContext';
@@ -27,6 +27,7 @@ import { featuredThreadTiles, mergeFeaturedBrands, type FeaturedThreadTile } fro
 import { DiscoverBrandCard } from './DiscoverBrandCard';
 import type { DiscoverBrandCard as BrandCardData } from '@/lib/discoverFeed';
 import { Icon } from '@/components/ui/Icon';
+import { PressScale } from '@/components/motion/PressScale';
 
 const CARD_WIDTH = 130;
 const THREAD_IMAGE_HEIGHT = Math.round((CARD_WIDTH * 4) / 3);
@@ -93,7 +94,7 @@ export function DiscoverFeaturedRail({ brands, threads = [] }: { brands: BrandCa
           testID="discover-featured-threads"
         >
           {threads.map((thread) => (
-            <Pressable
+            <PressScale
               key={thread.postId}
               onPress={() => {
                 hapticLight();
@@ -114,7 +115,7 @@ export function DiscoverFeaturedRail({ brands, threads = [] }: { brands: BrandCa
               {thread.caption ? (
                 <Text style={[styles.caption, { color: theme.muted }]} numberOfLines={2}>{thread.caption}</Text>
               ) : null}
-            </Pressable>
+            </PressScale>
           ))}
         </ScrollView>
       ) : null}

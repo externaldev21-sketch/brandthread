@@ -5,7 +5,7 @@
  * app/(buyer)/discover.tsx so both places share one implementation.
  */
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useThreadPull } from '@/contexts/ThreadPullTransitionContext';
 import { formatCents } from '@/lib/money';
 import { SharedPhotoFrame } from '@/components/sharedPhoto/SharedPhotoFrame';
@@ -24,6 +24,7 @@ import { formatTimeRemaining } from '@/lib/countdown';
 import type { AppThemePreset } from '@/contexts/AppThemeContext';
 import { crispPx } from '@/lib/crispPixel';
 import { formatMoney } from '@/lib/format';
+import { PressScale } from '@/components/motion/PressScale';
 
 export interface EditorialTileItem {
   id: string;
@@ -49,7 +50,7 @@ export const EditorialTile = React.memo(function EditorialTile({ item, theme }: 
   const countdownLabel = formatTimeRemaining(item.endsAt);
   return (
     <View style={{ width: TILE_WIDTH }}>
-    <Pressable
+    <PressScale
       onPress={() => {
         openWithSharedPhoto(item.productId, () => push((`/thread-product-detail?productId=${encodeURIComponent(item.productId)}&productName=${encodeURIComponent(item.name)}&src=feed`) as never));
       }}
@@ -92,7 +93,7 @@ export const EditorialTile = React.memo(function EditorialTile({ item, theme }: 
           {formatMoney(item.priceCents)}
         </Text>
       )}
-    </Pressable>
+    </PressScale>
     {/* Sibling of the tile Pressable (never nested): bottom-right of the photo. */}
     <SaveHeart
       productId={item.productId}

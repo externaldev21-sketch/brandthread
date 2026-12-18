@@ -161,6 +161,8 @@ import { ProductSellerRow } from '@/components/products/ProductSellerRow';
 
 import { SizeSheet } from '@/components/products/SizeSheet';
 
+import { PressScale } from '@/components/motion/PressScale';
+import { prefetchProductOnPressIn } from '@/lib/detailPrefetch';
 import { Icon, Icon as AppIcon, type IconName } from '@/components/ui/Icon';
 
 import { primaryOption, sizeCells } from '@/lib/sizeSheet';
@@ -2682,10 +2684,10 @@ function MoreFromBrand({ productId, sellerId, sellerName, dividerStyle, headerSt
       </TouchableOpacity>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -SP.md }} contentContainerStyle={{ paddingHorizontal: SP.md, gap: SP.md }}>
         {products.map((p) => (
-          <TouchableOpacity
+          <PressScale
             key={p.id}
             style={{ width: 140 }}
-            activeOpacity={0.8}
+            onPressIn={() => prefetchProductOnPressIn(p.id, p.images?.[0])}
             accessibilityRole="button"
             accessibilityLabel={`${p.name}, ${formatCents(p.priceCents)}`}
             onPress={() => {
@@ -2704,7 +2706,7 @@ function MoreFromBrand({ productId, sellerId, sellerName, dividerStyle, headerSt
             </View>
             <Text style={{ fontSize: FS.sm, fontFamily: FONT.semibold, color: FG }} numberOfLines={1}>{p.name}</Text>
             <Text style={{ fontSize: FS.sm, fontFamily: FONT.bold, color: FG, marginTop: 4 }}>{formatCents(p.priceCents)}</Text>
-          </TouchableOpacity>
+          </PressScale>
         ))}
       </ScrollView>
     </View>
@@ -2795,10 +2797,10 @@ function RelatedProducts({ productId, excludeSellerId, sellerId = excludeSellerI
     }
 
     return (
-      <TouchableOpacity
+      <PressScale
         key={p.id}
         style={{ width: 140 }}
-        activeOpacity={0.8}
+        onPressIn={() => prefetchProductOnPressIn(p.id, p.images?.[0])}
         testID={testID}
         onPress={() => {
           haptics.light();
@@ -2823,7 +2825,7 @@ function RelatedProducts({ productId, excludeSellerId, sellerId = excludeSellerI
           {p.sellerDisplayName || 'Independent Seller'}
         </Text>
         <Text style={{ fontSize: FS.sm, fontFamily: FONT.bold, color: FG, marginTop: 4 }}>{formatCents(lowestPriceCents)}</Text>
-      </TouchableOpacity>
+      </PressScale>
     );
   };
 
@@ -2841,10 +2843,10 @@ function RelatedProducts({ productId, excludeSellerId, sellerId = excludeSellerI
         }
 
         return (
-          <TouchableOpacity
+          <PressScale
             key={p.id}
             style={{ width: 140 }}
-            activeOpacity={0.8}
+            onPressIn={() => prefetchProductOnPressIn(p.id, p.images?.[0])}
             accessibilityRole="button"
             accessibilityLabel={`${p.name}, ${formatCents(lowestPriceCents)}`}
             onPress={() => {
@@ -2871,7 +2873,7 @@ function RelatedProducts({ productId, excludeSellerId, sellerId = excludeSellerI
               style={{ fontSize: FS.meta, fontFamily: FONT.medium, color: MUTED, marginTop: 2 }}
             />
             <Text style={{ fontSize: FS.sm, fontFamily: FONT.bold, color: FG, marginTop: 4 }}>{formatCents(lowestPriceCents)}</Text>
-          </TouchableOpacity>
+          </PressScale>
         );
       })}
     </ScrollView>

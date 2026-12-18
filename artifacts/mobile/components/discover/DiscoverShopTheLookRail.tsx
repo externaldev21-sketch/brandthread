@@ -8,7 +8,7 @@
  * (https://mobbin.com/screens/83324318-8b8f-4193-a5e6-78a03b7a5640).
  */
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CachedImage } from '@/components/CachedImage';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { FONT, SP } from '@/lib/theme';
@@ -17,6 +17,7 @@ import { X_GUTTER, X_SPACE } from '@/constants/reframe';
 import { RADII } from '@/constants/radii';
 import type { DiscoverPost } from '@/lib/discoverFeed';
 import { formatMoney } from '@/lib/format';
+import { PressScale } from '@/components/motion/PressScale';
 
 const CARD_WIDTH = 130;
 // 3:4 portrait (item 46) — consistent with every other Discover card/tile so
@@ -34,7 +35,7 @@ export function DiscoverShopTheLookRail({ posts, onPress }: { posts: DiscoverPos
           const tag = post.productTags![0];
           const extra = post.productTags!.length - 1;
           return (
-            <Pressable
+            <PressScale
               key={post.id}
               onPress={() => { onPress(post); }}
               accessibilityRole="button"
@@ -52,7 +53,7 @@ export function DiscoverShopTheLookRail({ posts, onPress }: { posts: DiscoverPos
                 {tag.productName}{extra > 0 ? ` +${extra}` : ''}
               </Text>
               <Text style={[styles.price, { color: theme.muted }]}>{formatMoney(tag.priceCents)}</Text>
-            </Pressable>
+            </PressScale>
           );
         })}
       </ScrollView>
